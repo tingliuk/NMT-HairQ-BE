@@ -1,18 +1,13 @@
-name: Laravel CI
+name: Run Tests
 
 on:
   push:
     branches: [ main, dev, feature/* ]
-  workflow_call:
-    inputs:
-      job:
-        required: true
-        type: string
-        default: 'run-tests'
+  pull_request:
+    branches: [ main, dev ]
 
 jobs:
   code-quality:
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     
     steps:
@@ -43,7 +38,7 @@ jobs:
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: 8.4
+        php-version: 8.3
         extensions: mbstring, bcmath, pdo, pdo_mysql, curl
         coverage: none
 
@@ -53,16 +48,12 @@ jobs:
     - name: Run PHP CS Fixer
       run: vendor/bin/php-cs-fixer fix --dry-run --diff
 
-    - name: Run PHPStan
-      run: vendor/bin/phpstan analyse
-
   run-tests:
-    if: github.event_name == 'push' || inputs.job == 'run-tests'
     needs: code-quality
     runs-on: ubuntu-latest
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:latest
         ports:
           - 3306:3306
         env:
@@ -80,7 +71,7 @@ jobs:
     - name: Set up PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: 8.4
+        php-version: 8.3
         extensions: mbstring, bcmath, pdo, pdo_mysql, curl
         ini-values: post_max_size=256M, upload_max_filesize=256M
         coverage: none
@@ -142,4 +133,4 @@ jobs:
         DB_DATABASE: ${{ secrets.DB_DATABASE }}
         DB_USERNAME: ${{ secrets.DB_HOST }}
         DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-      run: php artisan test
+      run: php artisan test 

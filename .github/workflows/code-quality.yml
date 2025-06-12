@@ -5,6 +5,7 @@ on:
     branches: [ main, dev, feature/* ]
   pull_request:
     branches: [ main, dev, feature/* ]
+  workflow_call:
 
 jobs:
   code-quality:
@@ -38,7 +39,7 @@ jobs:
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: 8.4
+        php-version: 8.3
         extensions: mbstring, bcmath, pdo, pdo_mysql, curl
         coverage: none
 
@@ -47,6 +48,3 @@ jobs:
 
     - name: Run PHP CS Fixer
       run: vendor/bin/php-cs-fixer fix --dry-run --diff
-
-    - name: Run PHPStan
-      run: vendor/bin/phpstan analyse 

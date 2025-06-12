@@ -126,12 +126,6 @@ This project uses several tools to maintain code quality and consistency. Here's
     composer cs-fix
     ```
 
-2. **PHPStan** - For static analysis
-    ```bash
-    # Run static analysis
-    composer phpstan
-    ```
-
 ### VS Code Integration
 
 Install these VS Code extensions:
