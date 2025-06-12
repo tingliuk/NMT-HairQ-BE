@@ -9,6 +9,7 @@
 ## Key Features
 
 ### For Staff
+
 - Secure login with staff access
 - View personal daily schedule
 - Mark clients as **arrived**, **no-show**, or **done**
@@ -17,6 +18,7 @@
 - Add notes for future reference
 
 ### For Admin
+
 - Admin login and dashboard
 - Manage branch locations and staff profiles
 - Assign and edit staff working hours
@@ -42,7 +44,7 @@
 
 To ensure consistency across all development environments, please use the following software versions:
 
-- **PHP:** 8.4.x
+- **PHP:** 8.3.x
 - **Laravel Herd:** 12.17.x
 - **Docker:** 25.0.x
 - **MySQL:** latest
@@ -55,19 +57,23 @@ To ensure consistency across all development environments, please use the follow
 ## Local Setup
 
 ### 1. Clone the Repo
+
 ```bash
     git clone https://github.com/NM-TAFE/NMT-HairQ-BE.git
     cd NMT-HairQ-BE
 ```
 
 ### 2. Set up .env
+
 ```bash
     cp .env.example .env
     php artisan key:generate
 ```
-__Note:__ Add database details for **Docker** by referring to the database section in .env.example
+
+**Note:** Add database details for **Docker** by referring to the database section in .env.example
 
 ### 3. Start MySQL
+
 ```bash
     docker-compose up -d
 ```
@@ -75,6 +81,87 @@ __Note:__ Add database details for **Docker** by referring to the database secti
 ### 4. Connect to MySQL with TablePlus
 
 ### 5. Run default migrations
+
 ```bash
     php artisan migrate
 ```
+
+---
+
+## Code Quality Tools
+
+This project uses several tools to maintain code quality and consistency. Here's how to use them:
+
+### JavaScript Code Quality
+
+1. **ESLint** - For code linting
+
+    ```bash
+    # Check for issues
+    npm run lint
+
+    # Automatically fix issues
+    npm run lint:fix
+    ```
+
+2. **Prettier** - For code formatting
+
+    ```bash
+    # Check formatting
+    npm run format:check
+
+    # Automatically format code
+    npm run format
+    ```
+
+### PHP Code Quality
+
+1. **PHP CS Fixer** - For PHP code formatting
+
+    ```bash
+    # Check formatting
+    composer cs-check
+
+    # Automatically fix formatting
+    composer cs-fix
+    ```
+
+2. **PHPStan** - For static analysis
+    ```bash
+    # Run static analysis
+    composer phpstan
+    ```
+
+### VS Code Integration
+
+Install these VS Code extensions:
+
+- ESLint
+- Prettier
+- PHP CS Fixer
+
+Recommended VS Code settings (add to `.vscode/settings.json`):
+
+```json
+{
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+        "source.fixAll.eslint": "explicit"
+    },
+    "prettier.requireConfig": true,
+    "php-cs-fixer.executablePath": "${workspaceFolder}/vendor/bin/php-cs-fixer",
+    "php-cs-fixer.onsave": true,
+    "php-cs-fixer.rules": "@PSR2"
+}
+```
+
+### Pre-commit Hooks
+
+The project includes pre-commit hooks that automatically run code quality checks before each commit. If any checks fail, the commit will be blocked until the issues are fixed.
+
+### CI/CD Pipeline
+
+The project uses GitHub Actions to automatically run code quality checks and tests on:
+
+- Every push to main, dev, and feature branches
+- Every pull request to main and dev branches
