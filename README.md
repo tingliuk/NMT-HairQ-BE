@@ -149,10 +149,6 @@ Recommended VS Code settings (add to `.vscode/settings.json`):
 }
 ```
 
-### Pre-commit Hooks
-
-The project includes pre-commit hooks that automatically run code quality checks before each commit. If any checks fail, the commit will be blocked until the issues are fixed.
-
 ### CI/CD Pipeline
 
 The project uses GitHub Actions to automatically run code quality checks and tests on:
