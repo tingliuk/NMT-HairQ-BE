@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'super_admin@example.com',
             'role' => 'super admin',
             'password' => Hash::make('superadmin123'),
+            'status' => true,
         ]);
 
         // Create 5 admin users and assign each to a different location
@@ -35,13 +36,14 @@ class DatabaseSeeder extends Seeder
                 'email' => 'admin' . ($index + 1) . '@example.com',
                 'role' => 'admin',
                 'password' => Hash::make('admin123'),
+                'status' => true,
             ]);
 
             $location->users()->attach($admin->id);
         }
 
         // Create 20 barbers and assign them randomly to locations
-        User::factory(20)->create(['role' => 'barber'])->each(function ($barber) use ($locations) {
+        User::factory(20)->create(['role' => 'barber', 'status' => true])->each(function ($barber) use ($locations) {
             $randomLocation = $locations->random();
             Barber::factory()->create([
                 'user_id' => $barber->id,
