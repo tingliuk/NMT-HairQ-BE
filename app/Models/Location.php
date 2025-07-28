@@ -28,8 +28,13 @@ class Location extends Model
         return $this->users()->where('role', '=', 'barber');
     }
 
+    public function clients()
+    {
+        return $this->users()->where('role', '=', 'client');
+    }
+
     public function admins()
     {
-        return $this->users()->where('role', '=', 'admin');
+        return $this->users()->whereIn('role', ['admin', 'super admin']);
     }
 }
