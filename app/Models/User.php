@@ -81,7 +81,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === 'client';
     }
 
-
     public function isActive(): bool
     {
         return $this->status;

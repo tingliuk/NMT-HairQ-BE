@@ -25,6 +25,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
+
             return redirect()->intended('/dashboard');
         }
 
@@ -38,6 +39,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect('/login');
     }
 
@@ -76,7 +78,7 @@ class AuthController extends Controller
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
                 $user->forceFill([
-                    'password' => Hash::make($password)
+                    'password' => Hash::make($password),
                 ])->setRememberToken(Str::random(60));
                 $user->save();
             }
@@ -102,6 +104,7 @@ class AuthController extends Controller
     public function adminCreate()
     {
         $this->authorize('manage-admins');
+
         return view('admin.create');
     }
 
@@ -129,6 +132,7 @@ class AuthController extends Controller
     public function adminEdit(User $admin)
     {
         $this->authorize('manage-admins');
+
         return view('admin.edit', compact('admin'));
     }
 
@@ -165,6 +169,7 @@ class AuthController extends Controller
         }
 
         $admin->delete();
+
         return redirect()->route('admin.index')->with('success', 'Admin user deleted successfully.');
     }
 
@@ -176,9 +181,9 @@ class AuthController extends Controller
             return back()->withErrors(['error' => 'You cannot deactivate your own account.']);
         }
 
-        $admin->update(['status' => !$admin->status]);
+        $admin->update(['status' => ! $admin->status]);
         $status = $admin->status ? 'activated' : 'deactivated';
         
         return redirect()->route('admin.index')->with('success', "Admin user {$status} successfully.");
     }
-} 
+}

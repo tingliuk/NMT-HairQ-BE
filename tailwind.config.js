@@ -1,5 +1,5 @@
-import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
+import defaultTheme from 'tailwindcss/defaultTheme';
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -13,6 +13,15 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+            },
+            colors: {
+                blueberry: '#6b7a8f',
+                lemon: '#dcB239',
+                apricot: '#f7882f',
+                citrus: '#f7c331',
+                beige: '#dcc7aa',
+                charcoal: '#3c3c3c',
+                indigo: '#c7d2fe',
             },
         },
     },

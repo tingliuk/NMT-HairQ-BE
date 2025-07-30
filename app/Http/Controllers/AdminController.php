@@ -4,17 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 
 class AdminController extends Controller
 {
-    public function __construct()
-    {
-        $this->middleware('auth');
-        $this->authorizeResource(User::class, 'admin');
-    }
-
     /**
      * Display a listing of admin users.
      */
@@ -96,11 +90,8 @@ class AdminController extends Controller
      */
     public function destroy(User $admin)
     {
-        if ($admin->id === Auth::id()) {
-            return back()->withErrors(['error' => 'You cannot delete your own account.']);
-        }
-
         $admin->delete();
+
         return redirect()->route('admin.index')->with('success', 'Admin user deleted successfully.');
     }
 
@@ -109,11 +100,9 @@ class AdminController extends Controller
      */
     public function toggleStatus(User $admin)
     {
-        if ($admin->id === Auth::id()) {
-            return back()->withErrors(['error' => 'You cannot deactivate your own account.']);
-        }
-
-        $admin->update(['status' => !$admin->status]);
+        Gate::authorize('toggleStatus', $admin);
+        
+        $admin->update(['status' => ! $admin->status]);
         $status = $admin->status ? 'activated' : 'deactivated';
         
         return redirect()->route('admin.index')->with('success', "Admin user {$status} successfully.");

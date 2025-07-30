@@ -1,5 +1,5 @@
 <x-guest-layout>
-    <div class="mb-4 text-sm text-gray-600">
+    <div class="mb-4 pt-4 text-sm text-gray-600">
         {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
     </div>
 
@@ -9,12 +9,13 @@
         </div>
     @endif
 
-    <div class="mt-4 flex items-center justify-between">
+    <div class="mt-4 py-4 flex items-center justify-between">
         <form method="POST" action="{{ route('verification.send') }}">
             @csrf
 
             <div>
-                <x-primary-button>
+                <x-primary-button class="bg-lemon text-white px-6 py-3 rounded-lg font-medium hover:bg-citrus transition-colors duration-200 flex items-center space-x-2">
+                    <i class="fa-solid fa-envelope mr-3"></i>
                     {{ __('Resend Verification Email') }}
                 </x-primary-button>
             </div>

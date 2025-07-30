@@ -1,98 +1,158 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl leading-tight" style="color: #524f48;">
-            {{ __('Admin Management') }}
-        </h2>
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-charcoal mb-2">Admin Management</h1>
+                <p class="text-gray-600">Manage system administrators and user permissions</p>
+            </div>
+            <a href="{{ route('admin.create') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
+                <i class="fa-solid fa-plus mr-2"></i>
+                Add New Admin
+            </a>
+        </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    <div class="flex justify-between items-center mb-6">
-                        <h3 class="text-lg font-semibold" style="color: #524f48;">Admin Users</h3>
-                        <a href="{{ route('admin.create') }}" class="px-4 py-2" style="background-color: #c79408; color: white; border-radius: 0.375rem; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f2e2b6';this.style.color='#524f48';" onmouseout="this.style.backgroundColor='#c79408';this.style.color='white';">
-                            Add New Admin
-                        </a>
+    <div class="space-y-6">
+        @if(session('success'))
+            <div x-data="{ show: true }" x-show="show" class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg relative">
+                <div class="flex items-center">
+                    <i class="fa-solid fa-circle-check w-5 h-5 mr-2 text-green-500"></i>
+                    {{ session('success') }}
+                </div>
+                <button type="button" @click="show = false" class="absolute top-3 right-3 text-green-700 hover:text-green-900">
+                    <i class="fa-solid fa-xmark w-5 h-5 text-gray-600"></i>
+                </button>
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div x-data="{ show: true }" x-show="show" class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg relative">
+                <div class="flex items-center">
+                <i class="fa-solid fa-circle-info w-5 h-5 mr-2 text-blue-500"></i>
+                    {{ session('error') }}
+                </div>
+                <button type="button" @click="show = false" class="absolute top-3 right-3 text-red-700 hover:text-red-900">
+                    <i class="fa-solid fa-xmark w-5 h-5 text-gray-600"></i>
+                </button>
+            </div>
+        @endif
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">Total Admins</p>
+                        <p class="text-3xl font-bold text-charcoal">{{ $admins->count() }}</p>
                     </div>
-
-                    @if(session('success'))
-                        <div x-data="{ show: true }" x-show="show" class="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded relative">
-                            {{ session('success') }}
-                            <button type="button" @click="show = false" class="absolute top-2 right-2 text-green-700 hover:text-green-900 text-xl font-bold leading-none focus:outline-none">&times;</button>
-                        </div>
-                    @endif
-
-                    @if(session('error'))
-                        <div x-data="{ show: true }" x-show="show" class="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded relative">
-                            {{ session('error') }}
-                            <button type="button" @click="show = false" class="absolute top-2 right-2 text-red-700 hover:text-red-900 text-xl font-bold leading-none focus:outline-none">&times;</button>
-                        </div>
-                    @endif
-
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Name</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Email</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Role</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Status</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Created At</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style="color: #524f48;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                @foreach($admins as $admin)
-                                    <tr>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-medium" style="color: #524f48;">{{ $admin->name }}</div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm" style="color: #524f48;">{{ $admin->email }}</div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                                {{ $admin->role === 'super admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
-                                                {{ ucfirst($admin->role) }}
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                                {{ $admin->status ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
-                                                {{ $admin->status ? 'Active' : 'Inactive' }}
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm" style="color: #524f48;">
-                                            {{ $admin->created_at->format('M d, Y') }}
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                            <div class="flex space-x-2">
-                                                <a href="{{ route('admin.edit', $admin) }}" style="color: #c79408;" onmouseover="this.style.color='#f2e2b6';" onmouseout="this.style.color='#c79408';">Edit</a>
-                                                @if($admin->id !== auth()->id())
-                                                    <form method="POST" action="{{ route('admin.toggle-status', $admin) }}" class="inline">
-                                                        @csrf
-                                                        @method('PATCH')
-                                                        <button type="submit" style="color: #c79408;" onmouseover="this.style.color='#f2e2b6';" onmouseout="this.style.color='#c79408';">
-                                                            {{ $admin->status ? 'Deactivate' : 'Activate' }}
-                                                        </button>
-                                                    </form>
-                                                    <form method="POST" action="{{ route('admin.destroy', $admin) }}" class="inline">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" style="color: #c79408;" onmouseover="this.style.color='#f2e2b6';" onmouseout="this.style.color='#c79408';" onclick="return confirm('Are you sure you want to delete this admin?')">
-                                                            Delete
-                                                        </button>
-                                                    </form>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div class="w-12 h-12 bg-blueberry rounded-lg flex items-center justify-center">
+                        <i class="fa-solid fa-people-line text-white"></i>
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">Active Admins</p>
+                        <p class="text-3xl font-bold text-charcoal">{{ $admins->where('status', true)->count() }}</p>
+                    </div>
+                    <div class="w-12 h-12 bg-citrus rounded-lg flex items-center justify-center">
+                        <i class="fa-solid fa-circle-check text-white"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">Super Admins</p>
+                        <p class="text-3xl font-bold text-charcoal">{{ $admins->where('role', 'super admin')->count() }}</p>
+                    </div>
+                    <div class="w-12 h-12 bg-apricot rounded-lg flex items-center justify-center">
+                        <i class="fa-solid fa-lock text-white"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Table -->
+        <div class="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-semibold text-charcoal">Admin Users</h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Name</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Email</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Role</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Created At</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @foreach($admins as $admin)
+                            <tr class="hover:bg-gray-50 transition-colors duration-200">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <div class="w-10 h-10 bg-lemon rounded-full flex items-center justify-center mr-3">
+                                            <span class="text-white font-medium text-sm">{{ strtoupper(substr($admin->name, 0, 2)) }}</span>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-charcoal">{{ $admin->name }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-600">{{ $admin->email }}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
+                                        {{ $admin->role === 'super admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                                        {{ ucfirst($admin->role) }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
+                                        {{ $admin->status ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                        {{ $admin->status ? 'Active' : 'Inactive' }}
+                                    </span>
+                                    @if($admin->id !== auth()->id())
+                                    <form method="POST" action="{{ route('admin.toggle-status', $admin) }}" class="inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="text-blueberry hover:text-blue-700 transition-colors duration-200">
+                                            <i class="fa-solid {{ $admin->status ? 'fa-toggle-on' : 'fa-toggle-off' }} text-blueberry"></i>
+                                        </button>
+                                    </form>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                                    {{ $admin->created_at->format('M d, Y') }}
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                    <div class="flex space-x-3">
+                                        <a href="{{ route('admin.edit', $admin) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
+                                            <i class="fa-solid fa-pen-to-square text-lemon"></i>
+                                        </a>
+                                        @if($admin->id !== auth()->id())
+                                            <form method="POST" action="{{ route('admin.destroy', $admin) }}" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="text-red-600 hover:text-red-800 transition-colors duration-200" onclick="return confirm('Are you sure you want to delete this admin?')">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
