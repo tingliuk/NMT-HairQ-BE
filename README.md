@@ -59,7 +59,7 @@ To ensure consistency across all development environments, please use the follow
 ### 1. Clone the Repo
 
 ```bash
-    git clone https://github.com/NM-TAFE/NMT-HairQ-BE.git
+    git clone https://github.com/tongjong/NMT-HairQ-BE.git
     cd NMT-HairQ-BE
 ```
 
@@ -83,7 +83,7 @@ To ensure consistency across all development environments, please use the follow
 ### 5. Run default migrations
 
 ```bash
-    php artisan migrate
+    php artisan migrate --seed
 ```
 
 ---

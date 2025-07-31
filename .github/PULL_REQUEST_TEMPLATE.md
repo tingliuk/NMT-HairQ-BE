@@ -3,11 +3,9 @@
 Please go through these steps before submitting your PR:
 
 1. **Check for duplicates**
-
     - Ensure your PR is not a duplicate of an existing one.
 
 2. **Before you submit:**
-
     - [ ] Your changes are made in a separate branch. Branch names should be descriptive and start with either the `fix/` or `feature/` prefix.  
            _Examples: `fix/signin-issue`, `feature/issue-templates`_
 
@@ -18,7 +16,6 @@ Please go through these steps before submitting your PR:
     - [ ] You’ve run linting and formatting checks. If any errors appear, fix them and amend the commit using `git commit --amend`.
 
 3. **When opening the PR:**
-
     - [ ] Do **not** target the `main` branch. You should probably target `dev`.
 
     - [ ] Provide a clear and descriptive title.
