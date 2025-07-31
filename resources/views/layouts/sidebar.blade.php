@@ -13,7 +13,7 @@
     </div>
 
     <!-- User Info Section -->
-    <div class="bg-indigo px-4 py-6">
+    <div class="px-4 py-6">
         <div class="flex items-center space-x-3">
             <div class="w-10 h-10 bg-blueberry rounded-full flex items-center justify-center">
                 <i class="fa-solid fa-user text-white text-sm"></i>
@@ -89,7 +89,7 @@
             
             {{-- Super admin only sections --}}
             @can('manageAdmins')
-            <div class="border border-white border-dashed mt-2"></div>
+            <div class="border border-white border-solid mt-2"></div>
             <li class="pt-4 border-t border-gray-700">
                 <a href="{{ route('admin.index') }}" class="flex items-center px-3 py-3 rounded-lg text-gray-300 hover:text-white hover:bg-blueberry transition-colors duration-200 {{ request()->routeIs('admin.*') ? 'bg-blueberry text-white' : '' }}">
                 <i class="fa-solid fa-lock mr-3"></i>
@@ -98,7 +98,7 @@
             </li>
             @endcan
 
-            <div class="border border-white border-dashed mt-2"></div>
+            <div class="border border-white border-solid mt-2"></div>
 
             <li>
                 <a href="{{ route('profile.edit') }}" class="flex items-center px-3 py-3 rounded-lg text-gray-300 hover:text-white transition-colors duration-200 {{ request()->routeIs('profile.edit') ? 'bg-blueberry text-white' : '' }}">

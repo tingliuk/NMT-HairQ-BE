@@ -11,7 +11,7 @@
         <div class="flex flex-wrap gap-4 items-center">
             <div class="flex items-center space-x-2">
                 <label class="text-sm font-medium text-charcoal">Location:</label>
-                <select style="width: 160px;" class="w-40 border border-gray-300 rounded-lg px-3 py-2 bg-white text-charcoal focus:ring-2 focus:ring-lemon focus:border-transparent">
+                <select class="w-40 border border-gray-300 rounded-lg px-3 py-2 bg-white text-charcoal focus:ring-2 focus:ring-lemon focus:border-transparent">
                     <option>All Locations</option>
                     <option>Leederville</option>
                     <option>Mt Hawthorn</option>
