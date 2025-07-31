@@ -1,8 +1,8 @@
 <x-guest-layout>
-    <div class="py-2 flex items-center justify-center">
+    <div class="pt-6 flex items-center justify-center">
         <div class="max-w-md w-full">
             <div class="text-center">
-                <div class="flex justify-center mb-6">
+                <div class="flex justify-center mb-2">
                     <div class="w-16 h-16 bg-lemon rounded-lg flex items-center justify-center">
                         <span class="px-4 text-white font-bold text-2xl">HQ</span>
                     </div>
@@ -17,7 +17,7 @@
             </div>
             
             <div class="p-8">
-                <form method="POST" action="{{ route('register') }}" class="space-y-4">
+                <form method="POST" action="{{ route('register') }}" class="space-y-2">
                     @csrf
 
                     <!-- Name -->
@@ -52,7 +52,7 @@
                         <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
                     </div>
 
-                    <div class="flex items-center justify-between pt-4">
+                    <div class="flex items-center justify-between pt-2">
                         <a class="text-sm text-gray-600 underline hover:text-gray-900" href="{{ route('login') }}">
                             {{ __('Already registered?') }}
                         </a>
