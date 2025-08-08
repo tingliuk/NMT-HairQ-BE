@@ -25,16 +25,22 @@ class Location extends Model
 
     public function barbers()
     {
-        return $this->users()->where('role', '=', 'barber');
+        return $this->users()->whereHas('roles', function ($query) {
+            $query->where('name', 'barber');
+        });
     }
 
     public function clients()
     {
-        return $this->users()->where('role', '=', 'client');
+        return $this->users()->whereHas('roles', function ($query) {
+            $query->where('name', 'client');
+        });
     }
 
     public function admins()
     {
-        return $this->users()->whereIn('role', ['admin', 'super admin']);
+        return $this->users()->whereHas('roles', function ($query) {
+            $query->whereIn('name', ['admin', 'super admin']);
+        });
     }
 }

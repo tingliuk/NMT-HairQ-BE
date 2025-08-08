@@ -34,15 +34,20 @@
                                     Dashboard
                                 </div>
                             </a>
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="bg-apricot text-white hover:text-lemon transition-colors duration-200 font-medium px-4 py-2 rounded-lg hover:bg-gray-50">  
+                                Log Out
+                                </button>
+                            </form>
                         @else
-                            <a href="{{ route('login') }}" class="text-white hover:text-lemon transition-colors duration-200 font-medium px-4 py-2 rounded-lg hover:bg-gray-50">
-                            <i class="fa-regular fa-arrow-right-to-bracket mr-1"></i>    
-                            Sign In
-                            </a>
                             <a href="{{ route('register') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-semibold transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5">
                                 <div class="flex items-center space-x-2">
                                   Get Started
                                 </div>
+                            </a>                 
+                            <a href="{{ route('login') }}" class="bg-apricot text-white hover:text-lemon transition-colors duration-200 font-medium px-4 py-2 rounded-lg hover:bg-gray-50">  
+                            Sign In
                             </a>
                         @endauth
                     </nav>

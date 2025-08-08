@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center space-x-4">
-            <a href="{{ route('admin.index') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
+            <a href="{{ route('admins.index') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                 <i class="fa-solid fa-arrow-left mr-2"></i>
             </a>
             <div>
@@ -17,7 +17,7 @@
                 <h3 class="text-lg font-semibold text-charcoal">Admin Information</h3>
             </div>
             <div class="p-6">
-                <form method="POST" action="{{ route('admin.store') }}" class="space-y-6">
+                <form method="POST" action="{{ route('admins.store') }}" class="space-y-6">
                     @csrf
 
                     <!-- Name -->
@@ -75,7 +75,7 @@
                     </div>
 
                     <div class="flex items-center justify-between pt-6 border-t border-gray-200">
-                        <a href="{{ route('admin.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
+                        <a href="{{ route('admins.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
                             <i class="fa-solid fa-arrow-left mr-2"></i>Back to Admin List
                         </a>
 

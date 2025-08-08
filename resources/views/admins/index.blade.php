@@ -3,9 +3,9 @@
         <div class="flex justify-between items-center">
             <div>
                 <h1 class="text-3xl font-bold text-charcoal mb-2">Admin Management</h1>
-                <p class="text-gray-600">Manage system administrators and user permissions</p>
+                <p class="text-gray-600">Manage system administrators</p>
             </div>
-            <a href="{{ route('admin.create') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
+            <a href="{{ route('admins.create') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
                 <i class="fa-solid fa-plus mr-2"></i>
                 Add New Admin
             </a>
@@ -67,7 +67,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <p class="text-sm font-medium text-gray-600">Super Admins</p>
-                        <p class="text-3xl font-bold text-charcoal">{{ $admins->where('role', 'super admin')->count() }}</p>
+                        <p class="text-3xl font-bold text-charcoal">{{ $admins->filter(function($admin) { return $admin->hasRole('super admin'); })->count() }}</p>
                     </div>
                     <div class="w-12 h-12 bg-apricot rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-lock text-white"></i>
@@ -111,8 +111,8 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                        {{ $admin->role === 'super admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
-                                        {{ ucfirst($admin->role) }}
+                                        {{ $admin->hasRole('super admin') ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                                        {{ ucfirst($admin->roles->first()?->name ?? 'No Role') }}
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
@@ -121,7 +121,7 @@
                                         {{ $admin->status ? 'Active' : 'Inactive' }}
                                     </span>
                                     @if($admin->id !== auth()->id())
-                                    <form method="POST" action="{{ route('admin.toggle-status', $admin) }}" class="inline">
+                                    <form method="POST" action="{{ route('admins.toggle-status', $admin) }}" class="inline">
                                         @csrf
                                         @method('PATCH')
                                         <button type="submit" class="text-blueberry hover:text-blue-700 transition-colors duration-200">
@@ -135,11 +135,11 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <div class="flex space-x-3">
-                                        <a href="{{ route('admin.edit', $admin) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
+                                        <a href="{{ route('admins.edit', $admin) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
                                             <i class="fa-solid fa-pen-to-square text-lemon"></i>
                                         </a>
                                         @if($admin->id !== auth()->id())
-                                            <form method="POST" action="{{ route('admin.destroy', $admin) }}" class="inline">
+                                            <form method="POST" action="{{ route('admins.destroy', $admin) }}" class="inline">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="text-red-600 hover:text-red-800 transition-colors duration-200" onclick="return confirm('Are you sure you want to delete this admin?')">
