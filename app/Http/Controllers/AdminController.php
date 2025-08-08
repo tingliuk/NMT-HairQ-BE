@@ -4,21 +4,28 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 
 class AdminController extends Controller
 {
     /**
+     * Create a new controller instance.
+     */
+    public function __construct()
+    {
+        $this->middleware('permission:manage_admins');
+    }
+
+    /**
      * Display a listing of admin users.
      */
     public function index()
     {
-        $admins = User::whereIn('role', ['admin', 'super admin'])
-            ->orderBy('created_at', 'desc')
-            ->get();
+        $admins = User::whereHas('roles', function ($query) {
+            $query->whereIn('name', ['admin', 'super admin']);
+        })->orderBy('created_at', 'desc')->get();
             
-        return view('admin.index', compact('admins'));
+        return view('admins.index', compact('admins'));
     }
 
     /**
@@ -26,7 +33,7 @@ class AdminController extends Controller
      */
     public function create()
     {
-        return view('admin.create');
+        return view('admins.create');
     }
 
     /**
@@ -41,15 +48,16 @@ class AdminController extends Controller
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        User::create([
+        $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
             'password' => Hash::make($validated['password']),
             'status' => true,
         ]);
 
-        return redirect()->route('admin.index')->with('success', 'Admin user created successfully.');
+        $user->assignRole($validated['role']);
+
+        return redirect()->route('admins.index')->with('success', 'Admin user created successfully.');
     }
 
     /**
@@ -57,7 +65,7 @@ class AdminController extends Controller
      */
     public function edit(User $admin)
     {
-        return view('admin.edit', compact('admin'));
+        return view('admins.edit', compact('admin'));
     }
 
     /**
@@ -75,14 +83,15 @@ class AdminController extends Controller
         $admin->update([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'role' => $validated['role'],
         ]);
+
+        $admin->syncRoles([$validated['role']]);
 
         if ($validated['password']) {
             $admin->update(['password' => Hash::make($validated['password'])]);
         }
 
-        return redirect()->route('admin.index')->with('success', 'Admin user updated successfully.');
+        return redirect()->route('admins.index')->with('success', 'Admin user updated successfully.');
     }
 
     /**
@@ -90,9 +99,14 @@ class AdminController extends Controller
      */
     public function destroy(User $admin)
     {
+        // Prevent users from deleting themselves
+        if ($admin->id === auth()->id()) {
+            return back()->withErrors(['error' => 'You cannot delete your own account.']);
+        }
+        
         $admin->delete();
 
-        return redirect()->route('admin.index')->with('success', 'Admin user deleted successfully.');
+        return redirect()->route('admins.index')->with('success', 'Admin user deleted successfully.');
     }
 
     /**
@@ -100,11 +114,14 @@ class AdminController extends Controller
      */
     public function toggleStatus(User $admin)
     {
-        Gate::authorize('toggleStatus', $admin);
+        // Prevent users from deactivating themselves
+        if ($admin->id === auth()->id()) {
+            return back()->withErrors(['error' => 'You cannot deactivate your own account.']);
+        }
         
         $admin->update(['status' => ! $admin->status]);
         $status = $admin->status ? 'activated' : 'deactivated';
         
-        return redirect()->route('admin.index')->with('success', "Admin user {$status} successfully.");
+        return redirect()->route('admins.index')->with('success', "Admin user {$status} successfully.");
     }
 }
