@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BarberController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolePermission\PermissionController;
 use App\Http\Controllers\RolePermission\RoleController;
@@ -26,15 +27,20 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::patch('/admins/{admin}/toggle-status', [AdminController::class, 'toggleStatus'])->name('admins.toggle-status');
     });
 
+    // Barber Management Routes
+    Route::middleware('permission:manage_barbers')->group(function () {
+        Route::resource('barbers', BarberController::class);
+    });
+
     // Role & Permission Management Routes (Super Admin only)
     Route::middleware('permission:manage_roles_permissions')->group(function () {
         // Overview
         Route::get('/role-permission', [RolePermissionController::class, 'index'])->name('role-permission.index');
-    
+
         // User role management
         Route::get('/role-permission/user-roles', [RolePermissionController::class, 'userRoles'])->name('role-permission.user-roles');
         Route::put('/role-permission/user-roles/{user}', [RolePermissionController::class, 'updateUserRoles'])->name('role-permission.update-user-roles');
-    
+
         // User permission management
         Route::get('/role-permission/user-permissions', [RolePermissionController::class, 'userPermissions'])->name('role-permission.user-permissions');
         Route::put('/role-permission/user-permissions/{user}', [RolePermissionController::class, 'updateUserPermissions'])->name('role-permission.update-user-permissions');
@@ -46,7 +52,7 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])->name('role.edit');
         Route::put('/roles/{role}', [RoleController::class, 'update'])->name('role.update');
         Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->name('role.destroy');
-    
+
         // Permissions
         Route::get('/permissions', [PermissionController::class, 'index'])->name('permission.index');
         Route::get('/permissions/create', [PermissionController::class, 'create'])->name('permission.create');

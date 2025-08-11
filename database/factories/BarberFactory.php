@@ -31,10 +31,25 @@ class BarberFactory extends Factory
             'Mullet',
         ];
 
+        $titles = [
+            'Barber',
+            'Sr. Barber',
+            'Barber Apprentice',
+            'Stylist',
+        ];
+
+        $availability = [
+            'Available',
+            'Busy',
+            'Sick Leave',
+            'Off Day',
+        ];
+
         return [
             'user_id' => User::inRandomOrder()->first()?->id,
-            'experience_years' => fake()->numberBetween(1, 20),
+            'title' => Arr::random($titles),
             'specialties' => Arr::random($specialties, 3),
+            'availability' => Arr::random($availability),
         ];
     }
 }
