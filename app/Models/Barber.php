@@ -9,6 +9,7 @@ class Barber extends Model
 {
     /** @use HasFactory<\Database\Factories\BarberFactory> */
     use HasFactory;
+    
     protected $casts = [
         'specialties' => 'array',
     ];
@@ -24,8 +25,8 @@ class Barber extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function location()
+    public function locations()
     {
-        return $this->belongsTo(Location::class);
+        return $this->belongsToMany(Location::class);
     }
 }

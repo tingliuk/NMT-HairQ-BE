@@ -83,7 +83,7 @@ To ensure consistency across all development environments, please use the follow
 ### 5. Run default migrations
 
 ```bash
-    php artisan migrate
+    php artisan migrate --seed
 ```
 
 ---

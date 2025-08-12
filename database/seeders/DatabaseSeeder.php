@@ -16,32 +16,37 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Seed roles and permissions first
+        $this->call(RolePermissionSeeder::class);
+
         // Create locations
         $locationNames = ['Mt Hawthorn', 'Leederville', 'Victoria Park', 'Claremont', 'Burswood'];
         $locations = collect($locationNames)->map(fn ($name) => Location::factory()->create(['name' => $name]));
 
         // Create Super Admin
-        User::factory()->create([
+        $superAdmin = User::factory()->create([
             'name' => 'Super Admin',
             'email' => 'super_admin@example.com',
-            'role' => 'super admin',
             'password' => Hash::make('superadmin123'),
+            'status' => true,
         ]);
+        $superAdmin->assignRole('super admin');
 
         // Create 5 admin users and assign each to a different location
         foreach ($locations as $index => $location) {
             $admin = User::factory()->create([
                 'name' => 'admin_' . ($index + 1),
                 'email' => 'admin' . ($index + 1) . '@example.com',
-                'role' => 'admin',
                 'password' => Hash::make('admin123'),
+                'status' => true,
             ]);
-
+            $admin->assignRole('admin');
             $location->users()->attach($admin->id);
         }
 
         // Create 20 barbers and assign them randomly to locations
-        User::factory(20)->create(['role' => 'barber'])->each(function ($barber) use ($locations) {
+        User::factory(20)->create(['status' => true])->each(function ($barber) use ($locations) {
+            $barber->assignRole('barber');
             $randomLocation = $locations->random();
             Barber::factory()->create([
                 'user_id' => $barber->id,
