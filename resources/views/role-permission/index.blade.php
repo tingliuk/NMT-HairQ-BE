@@ -1,13 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center space-x-4">
-            <a href="{{ route('dashboard') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
-                <i class="fa-solid fa-arrow-left mr-2"></i>
-            </a>
-            <div>
-                <h1 class="text-3xl font-bold text-charcoal mb-2">Role & Permission Management</h1>
-                <p class="text-gray-600">Manage roles and permissions</p>
-            </div>
+        <div>
+            <h1 class="text-3xl font-bold text-charcoal mb-2">Role & Permission Management</h1>
+            <p class="text-gray-600">Manage roles and permissions</p>
         </div>
     </x-slot>
 

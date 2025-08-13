@@ -150,7 +150,7 @@
 
             @can('view_locations')
             <li>
-                <a href="#" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200">
+                <a href="{{ route('locations.index') }}" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200">
                 <i class="fa-solid fa-location-dot mr-3"></i>
                     {{ __('Locations') }}
                 </a>

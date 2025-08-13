@@ -55,6 +55,44 @@
                         @enderror
                     </div>
 
+                    <!-- Status -->
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-charcoal mb-2">Status</label>
+                        <select id="status" name="status" required 
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal bg-white transition-colors duration-200">
+                            <option value="1" {{ old('status', $admin->status) == 1 ? 'selected' : '' }}>Active</option>
+                            <option value="0" {{ old('status', $admin->status) == 0 ? 'selected' : '' }}>Inactive</option>
+                        </select>
+                        @error('status')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Location Assignment -->
+                    <div>
+                        <label class="block text-sm font-medium text-charcoal">Manage Locations</label>         
+                        <p class="text-xs text-gray-500">* Select one or more locations for this admin to manage</p>
+                        <div class="space-y-2 max-h-40 overflow-y-auto border border-gray-200 rounded-lg p-3">
+                            @if($locations->count() > 0)
+                                @foreach($locations as $location)
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" name="location_ids[]" value="{{ $location->id }}" 
+                                               class="rounded border-gray-300 text-lemon focus:ring-lemon"
+                                               {{ in_array($location->id, old('location_ids', $assignedLocationIds)) ? 'checked' : '' }}>
+                                        <span class="text-sm text-charcoal">
+                                            {{ $location->name }}
+                                        </span>
+                                    </label>
+                                @endforeach
+                            @else
+                                <p class="text-sm text-gray-500 italic">No active locations available for assignment</p>
+                            @endif
+                        </div>
+                        @error('location_ids')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <!-- Password -->
                     <div>
                         <label for="password" class="block text-sm font-medium text-charcoal mb-2">Password (leave blank to keep current)</label>
