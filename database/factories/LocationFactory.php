@@ -21,7 +21,8 @@ class LocationFactory extends Factory
             'address' => fake()->address(),
             'phone' => fake()->phoneNumber(),
             'email' => fake()->companyEmail(),
-            'opening_hours' => '09:00-18:00',
+            'status' => fake()->randomElement(['active', 'inactive', 'maintenance']),
+            'opening_hours' => Location::getDefaultOpeningHours(),
         ];
     }
 }
