@@ -13,6 +13,7 @@ class Barber extends Model
 
     protected $casts = [
         'specialties' => 'array',
+        'date_started' => 'date',
     ];
 
     protected $fillable = [

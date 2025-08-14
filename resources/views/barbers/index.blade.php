@@ -38,7 +38,7 @@
         @endif
 
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6 border border-red-500">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
             <div class="col-span-3 flex justify-between">
 
                 <!-- Heading (left side) -->
@@ -88,23 +88,27 @@
             </div>
 
             <!-- List barbers -->
-            <div class="bg-white border rounded-xl col-span-3">
-                <div class="grid grid-cols-12 grid-rows-4 items-center gap-4 p-6">
+            <div class="col-span-3">
+                <div class="grid grid-cols-12 grid-rows-4 gap-4">
                     @foreach ($barbers as $barber)
-                        <div class="col-span-2 row-span-2 border flex flex-col border-red-600 w-100 h-100">
-                            <section id="actions" class="border flex justify-between">
-                                <p>Edit</p>
-                                <p>Show</p>
+                        <div class="col-span-2 row-span-2 border bg-white p-2 rounded-lg flex gap-2 flex-col border-white w-100 h-100">
+                            <section id="actions" class="flex items-center gap-2 justify-end">
+                                <a href="{{ route("barbers.edit", $barber) }}">
+                                    <i class="fa-solid fa-pen-to-square text-lemon"></i>
+                                </a>
+                                <a href="{{ route("barbers.show", $barber) }}">
+                                    <i class="fa-solid fa-eye text-gray-400"></i>
+                                </a>
                             </section>
 
-                            <section id="profile-img" class="border self-center">
+                            <section id="profile-img" class="self-center">
                                 <div class="flex bg-gray-600 justify-center items-center border border-gray-500 rounded-full w-[70px] h-[70px] text-center">
                                     <p class="text-4xl text-white">{{ ucfirst($barber->user->name)[0] }}</p>
                                 </div>
                             </section>
 
-                            <section id="barber-info" class="border gap-3 flex flex-col items-center">
-                                <section class="border flex flex-col items-center">
+                            <section id="barber-info" class="gap-3 flex flex-col items-center">
+                                <section class="flex flex-col items-center">
                                     <p class="font-bold text-xl">{{ $barber->user->name }}</p>
                                     <p class="font-bold text-xl">{{ $barber->title }}</p>
                                 </section>

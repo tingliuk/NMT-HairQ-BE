@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Barber;
 use App\Models\Location;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class BarberController extends Controller
 {
@@ -15,27 +18,49 @@ class BarberController extends Controller
     /**
      * Display all barbers
      */
-    public function index()
+    public function index(Request $request): View
     {
-        $barbers = Barber::paginate(12);
-        $locations = Location::all();
+        // Validate user input.
+        $validated = $request->validate([
+            'search' => ['nullable', 'string'],
+        ]);
 
-        // Map availability status to colors.
-        foreach ($barbers as $barber) {
-            $availability = $barber->availability;
-            $availability_color = 'text-green-600';
+        $query = Barber::query()->with('user');
+        $search = $validated['search'] ?? '';
 
-            if ($availability == 'Sick Leave') {
-                $availability_color = 'text-lemon';
-            } elseif ($availability == 'Off Day') {
-                $availability_color = 'text-blueberry';
-            } elseif ($availability == 'Busy') {
-                $availability_color = 'text-red-500';
-            }
-
-            $barber['availability_color'] = $availability_color;
+        if (! empty($search)) {
+            $query = Barber::query()
+                ->whereHas('user', function ($query) use ($search) {
+                    $query->whereAny(['name', 'email'], 'LIKE', "%$search%");
+                })
+                ->with('user');
         }
 
-        return view('barbers.index', compact('barbers', 'locations'));
+        $barbers = $query->latest()
+            ->paginate(12)
+            ->appends(['search' => $search]);
+
+        // Get all locations.
+        $locations = Location::all();
+
+        return view('barbers.index', compact('barbers', 'locations', 'search'));
+    }
+
+    /**
+     * Display a barber's information
+     */
+    public function show(Barber $barber): View
+    {
+        return view('barbers.show', compact(['barber']));
+    }
+
+    /**
+     * Delete a barber
+     */
+    public function destroy(Barber $barber): RedirectResponse
+    {
+        $barber->delete();
+
+        return redirect()->route('barbers.index')->with('success', 'Barber deleted successfully.');
     }
 }
