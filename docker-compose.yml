@@ -13,5 +13,20 @@ services:
       - hairq-data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
 
+  mqtt:
+    image: eclipse-mosquitto:latest
+    container_name: hairq-mqtt
+    ports:
+      - "1883:1883"      # MQTT default port
+      - "9001:9001"      # WebSocket port for web clients
+    volumes:
+      - ./mqtt/config:/mosquitto/config:ro
+      - ./mqtt/data:/mosquitto/data
+      - ./mqtt/logs:/mosquitto/logs
+    environment:
+      - TZ=Australia/Perth
+    restart: unless-stopped
+    user: "1883:1883"  # Use mosquitto user for proper permissions
+
 volumes:
   hairq-data:
