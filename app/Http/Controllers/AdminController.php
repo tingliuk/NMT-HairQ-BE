@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -62,7 +63,7 @@ class AdminController extends Controller
 
         $user->assignRole($validated['role']);
 
-        if (!empty($validated['location_ids'])) {
+        if (! empty($validated['location_ids'])) {
             $user->locations()->attach($validated['location_ids']);
         }
 
@@ -122,7 +123,7 @@ class AdminController extends Controller
     public function showDeleteWithReassignment(User $admin)
     {
         // Only super admins can access this
-        if (!auth()->user()->hasRole('super admin')) {
+        if (! auth()->user()->hasRole('super admin')) {
             abort(403, 'Only super admins can delete admin users.');
         }
 
@@ -131,7 +132,7 @@ class AdminController extends Controller
             return back()->withErrors(['error' => 'You cannot delete your own account.']);
         }
 
-        // Ensure the admin is not a super admin 
+        // Ensure the admin is not a super admin
         if ($admin->hasRole('super admin')) {
             return back()->withErrors(['error' => 'Super admins cannot be deleted.']);
         }
@@ -162,7 +163,7 @@ class AdminController extends Controller
     public function destroy(Request $request, User $admin)
     {
         // Only super admins can delete admins
-        if (!auth()->user()->hasRole('super admin')) {
+        if (! auth()->user()->hasRole('super admin')) {
             abort(403, 'Only super admins can delete admin users.');
         }
 

@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 
 class LocationController extends Controller
 {
@@ -18,12 +18,13 @@ class LocationController extends Controller
             // First sort: operational and open locations by busiest first
             function ($location) {
                 if ($location->status === 'active' && $location->isCurrentlyOpen()) {
-                    return -$location->getCurrentWaitTime(); 
+                    return -$location->getCurrentWaitTime();
                 }
-                return 999; 
+
+                return 999;
             },
             // Second sort: by name for locations with same priority
-            'name'
+            'name',
         ]);
         
         return view('locations.index', compact('locations'));
@@ -54,7 +55,7 @@ class LocationController extends Controller
             'opening_hours.*.closed' => 'boolean',
         ]);
 
-        if (!isset($validated['opening_hours'])) {
+        if (! isset($validated['opening_hours'])) {
             $validated['opening_hours'] = Location::getDefaultOpeningHours();
         }
 
@@ -97,7 +98,7 @@ class LocationController extends Controller
             'opening_hours.*.closed' => 'boolean',
         ]);
 
-        if (!isset($validated['opening_hours'])) {
+        if (! isset($validated['opening_hours'])) {
             $validated['opening_hours'] = Location::getDefaultOpeningHours();
         }
 
@@ -113,11 +114,11 @@ class LocationController extends Controller
     public function destroy(Location $location): RedirectResponse
     {
         // Only super admins can delete locations
-        if (!auth()->user()->hasRole('super admin')) {
+        if (! auth()->user()->hasRole('super admin')) {
             abort(403, 'Only super admins can delete locations.');
         }
 
-        // Check if location has associated users 
+        // Check if location has associated users
         if ($location->users()->count() > 0) {
             return back()->withErrors(['error' => 'Cannot delete location. It has associated users. Please reassign or remove all users first.']);
         }
