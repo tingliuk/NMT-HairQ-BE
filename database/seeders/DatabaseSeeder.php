@@ -19,6 +19,10 @@ class DatabaseSeeder extends Seeder
         // Seed roles and permissions first
         $this->call(RolePermissionSeeder::class);
 
+        // Seed categories, services
+        $this->call(CategorySeeder::class);
+        $this->call(ServiceSeeder::class);
+
         // Create locations
         $locationNames = ['Mt Hawthorn', 'Leederville', 'Victoria Park', 'Claremont', 'Burswood'];
         $locations = collect($locationNames)->map(fn ($name) => Location::factory()->create(['name' => $name]));
@@ -53,5 +57,9 @@ class DatabaseSeeder extends Seeder
             ]);
             $randomLocation->users()->attach($barber->id);
         });
+
+        // Seed pivot tables after all models are created
+        $this->call(BarberServiceSeeder::class);
+        $this->call(LocationServiceSeeder::class);
     }
 }
