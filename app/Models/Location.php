@@ -5,7 +5,7 @@ namespace App\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Location extends Model
 {
@@ -57,6 +57,14 @@ class Location extends Model
     }
 
     /**
+     * Get the services this location offers.
+     */
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class, 'location_service');
+    }
+
+    /**
      * Get formatted opening hours for a specific day
      */
     public function getDayHours($day)
@@ -64,11 +72,7 @@ class Location extends Model
         $day = strtolower($day);
         $hours = $this->opening_hours[$day] ?? null;
 
-<<<<<<< HEAD
-        if (!$hours || ($hours['closed'] ?? false)) {
-=======
         if (! $hours || ($hours['closed'] ?? false)) {
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
             return 'Closed';
         }
 
@@ -85,11 +89,7 @@ class Location extends Model
     public function getAllOpeningHours()
     {
         return collect(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
-<<<<<<< HEAD
-            ->mapWithKeys(fn($day) => [ucfirst($day) => $this->getDayHours($day)])
-=======
             ->mapWithKeys(fn ($day) => [ucfirst($day) => $this->getDayHours($day)])
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
             ->toArray();
     }
 
@@ -98,13 +98,9 @@ class Location extends Model
      */
     private function formatTime($time)
     {
-<<<<<<< HEAD
-        if (!$time) return '';
-=======
         if (! $time) {
             return '';
         }
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
         
         return Carbon::createFromFormat('H:i', $time)->format('H:i');
     }
@@ -124,11 +120,7 @@ class Location extends Model
         
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
 
-<<<<<<< HEAD
-        if (!$hours || ($hours['closed'] ?? false)) {
-=======
         if (! $hours || ($hours['closed'] ?? false)) {
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
             return false;
         }
 
@@ -136,11 +128,7 @@ class Location extends Model
             $openTime = Carbon::createFromFormat('H:i', $hours['open']);
             $closeTime = Carbon::createFromFormat('H:i', $hours['close']);
             
-<<<<<<< HEAD
-            return $now->between($openTime, $closeTime);  
-=======
             return $now->between($openTime, $closeTime);
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
         }
 
         return false;
@@ -188,10 +176,6 @@ class Location extends Model
      */
     public function getTodayCustomerCount()
     {
-<<<<<<< HEAD
-        return 0;  
-=======
         return 0;
->>>>>>> 96674f768ef5a42653654153a871b4066f538b85
     }
 }
