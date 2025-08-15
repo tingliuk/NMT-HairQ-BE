@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Location extends Model
 {
@@ -53,6 +54,14 @@ class Location extends Model
         return $this->users()->whereHas('roles', function ($query) {
             $query->whereIn('name', ['admin', 'super admin']);
         });
+    }
+
+    /**
+     * Get the services this location offers.
+     */
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class, 'location_service');
     }
 
     /**
