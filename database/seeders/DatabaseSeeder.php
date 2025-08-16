@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Barber;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\CustomerPreference;
 use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -49,6 +50,15 @@ class DatabaseSeeder extends Seeder
                 'user_id' => $barber->id,
             ]);
             $randomLocation->users()->attach($barber->id);
+        });
+
+        // Create 50 customers and their preferences
+        User::factory(50)->create(['role' => 'client', 'status' => true])->each(function ($customer) use ($locations) {
+            $locations->random()->users()->attach($customer->id);
+
+            CustomerPreference::factory()->create([
+                'customer_id' => $customer->id,
+            ]);
         });
     }
 }
