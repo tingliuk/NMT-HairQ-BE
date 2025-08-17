@@ -18,8 +18,8 @@ class Barber extends Model
 
     protected $fillable = [
         'user_id',
-        'experience_years',
-        'specialties',
+        'title_id',
+        'availability',
     ];
 
     // Compute years of experience for barbers.
@@ -59,16 +59,16 @@ class Barber extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function locations()
-    {
-        return $this->belongsToMany(Location::class);
-    }
-
     /**
      * Get the services this barber can perform.
      */
     public function services()
     {
         return $this->belongsToMany(Service::class, 'barber_service');
+    }
+
+    public function title()
+    {
+        return $this->belongsTo(Title::class);
     }
 }

@@ -71,6 +71,11 @@
                             </div>
 
                             <div>
+                                <div class="font-bold">Title:</div>
+                                <p>{{ $barber->title->name }}</p>
+                            </div>
+
+                            <div>
                                 <div class="font-bold">Years of exp:</div>
                                 <p>{{ $barber->experience_years }}</p>
                             </div>
@@ -78,18 +83,18 @@
                             <div>
                                 <div class="font-bold">Specialties:</div>
                                 <p>
-                                    @foreach ($barber->specialties as $specialty)
+                                    @foreach ($barber->services as $service)
                                         @if ($loop->last)
-                                            {{ $specialty }}.
+                                            {{ $service->name }}.
                                         @else
-                                            {{ $specialty }},
+                                            {{ $service->name }},
                                         @endif
                                     @endforeach
                                 </p>
                             </div>
 
                             <div>
-                                <div class="font-bold">Location:</div>
+                                <div class="font-bold">Location(s):</div>
                                 <p>
                                     @foreach ($barber->user->locations as $location)
                                         @if ($loop->last)
@@ -98,6 +103,13 @@
                                             {{ $location->name }},
                                         @endif
                                     @endforeach
+                                </p>
+                            </div>
+
+                            <div>
+                                <div class="font-bold">Status</div>
+                                <p class="{{ $barber->user->status == 1 ? 'text-green-600' : 'text-red-600' }}">
+                                    {{ $barber->user->status == 1 ? 'Active' : 'Inactive' }}
                                 </p>
                             </div>
                         </section>

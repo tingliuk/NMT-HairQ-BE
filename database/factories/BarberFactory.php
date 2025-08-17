@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Title;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use illuminate\Support\Arr;
@@ -31,13 +32,6 @@ class BarberFactory extends Factory
             'Mullet',
         ];
 
-        $titles = [
-            'Barber',
-            'Sr. Barber',
-            'Barber Apprentice',
-            'Stylist',
-        ];
-
         $availability = [
             'Available',
             'Busy',
@@ -45,10 +39,12 @@ class BarberFactory extends Factory
             'Off Day',
         ];
 
+        $titles = Title::all();
+
         return [
             'user_id' => User::inRandomOrder()->first()?->id,
-            'title' => Arr::random($titles),
-            'specialties' => Arr::random($specialties, 3),
+            'title_id' => $titles->random()->id,
+            'date_started' => '2010-01-01',
             'availability' => Arr::random($availability),
         ];
     }
