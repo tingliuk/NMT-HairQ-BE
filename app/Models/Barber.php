@@ -71,4 +71,12 @@ class Barber extends Model
     {
         return $this->belongsTo(Title::class);
     }
+
+    /**
+     * Get the services this barber can perform.
+     */
+    public function services()
+    {
+        return $this->belongsToMany(Service::class, 'barber_service');
+    }
 }
