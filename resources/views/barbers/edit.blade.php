@@ -70,7 +70,7 @@
 
                         <!-- Phone Number -->
                         <div>
-                            <label for="phone" class="block text-sm font-medium text-charcoal mb-2">Phone No.</label>
+                            <label for="phone" class="block text-sm font-medium text-charcoal mb-2">Phone No (e.g 0412345678)</label>
                             <input id="phone" type="tel" name="phone" pattern="^0[0-9]{9}$" value="{{ old('phone', $barber->user->phone) }}" required
                                    minlength="10" maxlength="10" placeholder="0423456789" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal placeholder-gray-400 transition-colors duration-200">
                             @error('phone')

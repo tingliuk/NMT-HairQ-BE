@@ -8,7 +8,9 @@ const specialtyLocations = Array.from(document.querySelectorAll('div[data-name="
 locations.forEach((location) => {
     location.addEventListener('change', () => {
         // Get all checked options
-        const checkedLocationsId = locations.filter(input => input.checked).map(input => parseInt(input.value));
+        const checkedLocationsId = locations
+            .filter((input) => input.checked)
+            .map((input) => parseInt(input.value));
 
         specialtyLocations.forEach((div) => {
             div.classList.add('hidden');
