@@ -22,7 +22,7 @@
                     </x-nav-link>
                     
                     @can('manageAdmins')
-                        <x-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.*')" class="text-charcoal">
+                        <x-nav-link :href="route('admins.index')" :active="request()->routeIs('admins.*')" class="text-charcoal">
                             {{ __('Admin Management') }}
                         </x-nav-link>
                     @endcan
@@ -83,7 +83,7 @@
             </x-responsive-nav-link>
             
             @can('manageAdmins')
-                <x-responsive-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.*')">
+                <x-responsive-nav-link :href="route('admins.index')" :active="request()->routeIs('admins.*')">
                     {{ __('Admin Management') }}
                 </x-responsive-nav-link>
             @endcan

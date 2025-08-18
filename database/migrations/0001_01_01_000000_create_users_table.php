@@ -16,7 +16,7 @@ return new class extends Migration {
             $table->string('phone')->nullable();
             $table->string('email')->unique();
             $table->string('password');
-            $table->enum('role', ['admin', 'barber', 'super admin', 'client']);
+            $table->enum('role', ['admin', 'barber', 'super admin', 'client'])->default('client');
             $table->rememberToken();
             $table->timestamps();
         });

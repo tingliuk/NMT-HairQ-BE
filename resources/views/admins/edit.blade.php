@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center space-x-4">
-            <a href="{{ route('admin.index') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
+            <a href="{{ route('admins.index') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                 <i class="fa-solid fa-arrow-left mr-2"></i>
             </a>
             <div>
@@ -17,7 +17,7 @@
                 <h3 class="text-lg font-semibold text-charcoal">Admin Information</h3>
             </div>
             <div class="p-6">
-                <form method="POST" action="{{ route('admin.update', $admin) }}" class="space-y-6">
+                <form method="POST" action="{{ route('admins.update', $admin) }}" class="space-y-6">
                     @csrf
                     @method('PUT')
 
@@ -47,10 +47,48 @@
                         <select id="role" name="role" required 
                                 class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal bg-white transition-colors duration-200">
                             <option value="">Select Role</option>
-                            <option value="admin" {{ old('role', $admin->role) === 'admin' ? 'selected' : '' }}>Admin</option>
-                            <option value="super admin" {{ old('role', $admin->role) === 'super admin' ? 'selected' : '' }}>Super Admin</option>
+                            <option value="admin" {{ old('role', $admin->roles->first()?->name) === 'admin' ? 'selected' : '' }}>Admin</option>
+                            <option value="super admin" {{ old('role', $admin->roles->first()?->name) === 'super admin' ? 'selected' : '' }}>Super Admin</option>
                         </select>
                         @error('role')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Status -->
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-charcoal mb-2">Status</label>
+                        <select id="status" name="status" required 
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal bg-white transition-colors duration-200">
+                            <option value="1" {{ old('status', $admin->status) == 1 ? 'selected' : '' }}>Active</option>
+                            <option value="0" {{ old('status', $admin->status) == 0 ? 'selected' : '' }}>Inactive</option>
+                        </select>
+                        @error('status')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- Location Assignment -->
+                    <div>
+                        <label class="block text-sm font-medium text-charcoal">Manage Locations</label>         
+                        <p class="text-xs text-gray-500">* Select one or more locations for this admin to manage</p>
+                        <div class="space-y-2 max-h-40 overflow-y-auto border border-gray-200 rounded-lg p-3">
+                            @if($locations->count() > 0)
+                                @foreach($locations as $location)
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" name="location_ids[]" value="{{ $location->id }}" 
+                                               class="rounded border-gray-300 text-lemon focus:ring-lemon"
+                                               {{ in_array($location->id, old('location_ids', $assignedLocationIds)) ? 'checked' : '' }}>
+                                        <span class="text-sm text-charcoal">
+                                            {{ $location->name }}
+                                        </span>
+                                    </label>
+                                @endforeach
+                            @else
+                                <p class="text-sm text-gray-500 italic">No active locations available for assignment</p>
+                            @endif
+                        </div>
+                        @error('location_ids')
                             <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
@@ -76,7 +114,7 @@
                     </div>
 
                     <div class="flex items-center justify-between pt-6 border-t border-gray-200">
-                        <a href="{{ route('admin.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
+                        <a href="{{ route('admins.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
                             <i class="fa-solid fa-arrow-left mr-2"></i>
                             Back to Admin List
                         </a>

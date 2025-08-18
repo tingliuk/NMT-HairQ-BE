@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Barber;
 use App\Models\Location;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,11 +20,11 @@ class CustomerPreferenceFactory extends Factory
      */
     public function definition(): array
     {
-        $customer = User::where('role', 'client')->inRandomOrder()->first();
+        $customer = User::role('client')->inRandomOrder()->first();
 
         $locationIds = Location::pluck('id')->toArray();
         $barberIds = Barber::pluck('id')->toArray();
-        $services = ['Haircut', 'Beard Trim', 'Shave', 'Coloring'];
+        $services = Service::pluck('id')->toArray();
 
 
         return [

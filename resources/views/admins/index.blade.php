@@ -3,9 +3,9 @@
         <div class="flex justify-between items-center">
             <div>
                 <h1 class="text-3xl font-bold text-charcoal mb-2">Admin Management</h1>
-                <p class="text-gray-600">Manage system administrators and user permissions</p>
+                <p class="text-gray-600">Manage system administrators</p>
             </div>
-            <a href="{{ route('admin.create') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
+            <a href="{{ route('admins.create') }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
                 <i class="fa-solid fa-plus mr-2"></i>
                 Add New Admin
             </a>
@@ -67,7 +67,7 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <p class="text-sm font-medium text-gray-600">Super Admins</p>
-                        <p class="text-3xl font-bold text-charcoal">{{ $admins->where('role', 'super admin')->count() }}</p>
+                        <p class="text-3xl font-bold text-charcoal">{{ $admins->filter(function($admin) { return $admin->hasRole('super admin'); })->count() }}</p>
                     </div>
                     <div class="w-12 h-12 bg-apricot rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-lock text-white"></i>
@@ -88,6 +88,7 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Name</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Email</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Role</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Managed Locations</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Status</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Created At</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-charcoal uppercase tracking-wider">Actions</th>
@@ -111,41 +112,42 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                        {{ $admin->role === 'super admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
-                                        {{ ucfirst($admin->role) }}
+                                        {{ $admin->hasRole('super admin') ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                                        {{ ucfirst($admin->roles->first()?->name ?? 'No Role') }}
                                     </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    @if($admin->locations->count() > 0)
+                                        <div class="space-y-1">
+                                            @foreach($admin->locations as $location)
+                                                <span class="px-2 py-1 inline-flex text-xs font-medium rounded-full bg-gray-100 text-gray-800">
+                                                    {{ $location->name }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-gray-500">No locations assigned</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
                                         {{ $admin->status ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                         {{ $admin->status ? 'Active' : 'Inactive' }}
                                     </span>
-                                    @if($admin->id !== auth()->id())
-                                    <form method="POST" action="{{ route('admin.toggle-status', $admin) }}" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="text-blueberry hover:text-blue-700 transition-colors duration-200">
-                                            <i class="fa-solid {{ $admin->status ? 'fa-toggle-on' : 'fa-toggle-off' }} text-blueberry"></i>
-                                        </button>
-                                    </form>
-                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                     {{ $admin->created_at->format('M d, Y') }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                    <div class="flex space-x-3">
-                                        <a href="{{ route('admin.edit', $admin) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
+                                    <div class="flex items-center space-x-3">
+                                        <a href="{{ route('admins.edit', $admin) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
                                             <i class="fa-solid fa-pen-to-square text-lemon"></i>
                                         </a>
-                                        @if($admin->id !== auth()->id())
-                                            <form method="POST" action="{{ route('admin.destroy', $admin) }}" class="inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-red-600 hover:text-red-800 transition-colors duration-200" onclick="return confirm('Are you sure you want to delete this admin?')">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </form>
+                                        @if(auth()->user()->hasRole('super admin'))
+                                            <a href="{{ route('admins.delete-with-reassignment', $admin) }}" 
+                                               class="text-red-600 hover:text-red-800 transition-colors duration-200">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </a>
                                         @endif
                                     </div>
                                 </td>

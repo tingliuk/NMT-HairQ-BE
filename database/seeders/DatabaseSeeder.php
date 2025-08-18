@@ -17,34 +17,41 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Seed roles and permissions first
+        $this->call(RolePermissionSeeder::class);
+
+        // Seed categories, services
+        $this->call(CategorySeeder::class);
+        $this->call(ServiceSeeder::class);
+
         // Create locations
         $locationNames = ['Mt Hawthorn', 'Leederville', 'Victoria Park', 'Claremont', 'Burswood'];
         $locations = collect($locationNames)->map(fn ($name) => Location::factory()->create(['name' => $name]));
 
         // Create Super Admin
-        User::factory()->create([
+        $superAdmin = User::factory()->create([
             'name' => 'Super Admin',
             'email' => 'super_admin@example.com',
-            'role' => 'super admin',
             'password' => Hash::make('superadmin123'),
             'status' => true,
         ]);
+        $superAdmin->assignRole('super admin');
 
         // Create 5 admin users and assign each to a different location
         foreach ($locations as $index => $location) {
             $admin = User::factory()->create([
                 'name' => 'admin_' . ($index + 1),
                 'email' => 'admin' . ($index + 1) . '@example.com',
-                'role' => 'admin',
                 'password' => Hash::make('admin123'),
                 'status' => true,
             ]);
-
+            $admin->assignRole('admin');
             $location->users()->attach($admin->id);
         }
 
         // Create 20 barbers and assign them randomly to locations
-        User::factory(20)->create(['role' => 'barber', 'status' => true])->each(function ($barber) use ($locations) {
+        User::factory(20)->create(['status' => true])->each(function ($barber) use ($locations) {
+            $barber->assignRole('barber');
             $randomLocation = $locations->random();
             Barber::factory()->create([
                 'user_id' => $barber->id,
@@ -52,13 +59,15 @@ class DatabaseSeeder extends Seeder
             $randomLocation->users()->attach($barber->id);
         });
 
-        // Create 50 customers and their preferences
-        User::factory(50)->create(['role' => 'client', 'status' => true])->each(function ($customer) use ($locations) {
-            $locations->random()->users()->attach($customer->id);
-
-            CustomerPreference::factory()->create([
-                'customer_id' => $customer->id,
-            ]);
+        // Create 50 clients and assign them random preferences
+        User::factory(50) -> create(['status' => true]) -> each(function ($customer) use ($locations) {
+            $customer->assignRole('client');
+            $customer->locations()->attach($locations->random()->id);
+            CustomerPreference::factory()->create(['customer_id' => $customer->id]);
         });
+
+        // Seed pivot tables after all models are created
+        $this->call(BarberServiceSeeder::class);
+        $this->call(LocationServiceSeeder::class);
     }
 }
