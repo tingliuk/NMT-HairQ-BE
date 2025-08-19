@@ -41,11 +41,11 @@ class Barber extends Model
                 $availability = $attributes['availability'];
                 $availability_color = 'text-green-600';
 
-                if ($availability == 'Sick Leave') {
+                if ($availability == BarberAvailability::SICK_LEAVE->value) {
                     $availability_color = 'text-lemon';
-                } elseif ($availability == 'Off Day') {
+                } elseif ($availability == BarberAvailability::OFF_DAY->value) {
                     $availability_color = 'text-blueberry';
-                } elseif ($availability == 'Busy') {
+                } elseif ($availability == BarberAvailability::BUSY->value) {
                     $availability_color = 'text-red-500';
                 }
 
