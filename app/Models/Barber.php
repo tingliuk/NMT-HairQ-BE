@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\BarberAvailability;
+use App\Enums\BarberTitles;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,20 +14,23 @@ class Barber extends Model
     use HasFactory;
 
     protected $casts = [
-        'date_started' => 'date',
+        'barber_since' => 'date',
+        'title' => BarberTitles::class,
+        'availability' => BarberAvailability::class,
     ];
 
     protected $fillable = [
         'user_id',
         'title',
         'availability',
+        'barber_since',
     ];
 
     // Compute years of experience for barbers.
     protected function experienceYears(): Attribute
     {
         return Attribute::make(
-            get: fn ($value, array $attributes) => now()->diff($attributes['date_started'])->y
+            get: fn ($value, array $attributes) => now()->diff($attributes['barber_since'])->y
         );
     }
 
@@ -37,11 +42,11 @@ class Barber extends Model
                 $availability = $attributes['availability'];
                 $availability_color = 'text-green-600';
 
-                if ($availability == 'Sick Leave') {
+                if ($availability == BarberAvailability::SICK_LEAVE->value) {
                     $availability_color = 'text-lemon';
-                } elseif ($availability == 'Off Day') {
+                } elseif ($availability == BarberAvailability::OFF_DAY->value) {
                     $availability_color = 'text-blueberry';
-                } elseif ($availability == 'Busy') {
+                } elseif ($availability == BarberAvailability::BUSY->value) {
                     $availability_color = 'text-red-500';
                 }
 

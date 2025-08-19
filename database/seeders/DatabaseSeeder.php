@@ -22,7 +22,6 @@ class DatabaseSeeder extends Seeder
         // Seed categories, services, titles
         $this->call(CategorySeeder::class);
         $this->call(ServiceSeeder::class);
-        $this->call(TitleSeeder::class);
 
         // Create locations
         $locationNames = ['Mt Hawthorn', 'Leederville', 'Victoria Park', 'Claremont', 'Burswood'];

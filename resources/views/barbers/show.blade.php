@@ -66,13 +66,13 @@
                             </div>
 
                             <div>
-                                <div class="font-bold">Date started:</div>
-                                <p>{{ $barber->date_started->format('F j, Y') }}</p>
+                                <div class="font-bold">Barber Since:</div>
+                                <p>{{ $barber->barber_since->format('F j, Y') }}</p>
                             </div>
 
                             <div>
                                 <div class="font-bold">Title:</div>
-                                <p>{{ $barber->title->name }}</p>
+                                <p>{{ $barber->title }}</p>
                             </div>
 
                             <div>
@@ -81,7 +81,7 @@
                             </div>
 
                             <div>
-                                <div class="font-bold">Specialties:</div>
+                                <div class="font-bold">Services:</div>
                                 <p>
                                     @foreach ($barber->services as $service)
                                         @if ($loop->last)

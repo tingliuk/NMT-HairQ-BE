@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BarberAvailability;
+use App\Enums\BarberTitles;
 use App\Models\Barber;
 use App\Models\Location;
-use App\Models\Title;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,9 +73,10 @@ class BarberController extends Controller
     public function create(): View
     {
         $locations = Location::with('services')->get();
-        $titles = Title::all();
+        $titles = BarberTitles::cases();
+        $services = Service::all();
 
-        return view('barbers.create', compact(['locations', 'titles']));
+        return view('barbers.create', compact(['locations', 'titles', 'services']));
     }
 
     /**
@@ -85,14 +88,14 @@ class BarberController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
             'phone' => 'required|string|max:10|unique:users',
-            'date_started' => 'required|string',
+            'barber_since' => 'required|string|before_or_equal:now',
             'status' => 'required|boolean',
-            'title' => 'required|int',
+            'title' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
             'location_ids' => 'required|array',
             'location_ids.*' => 'exists:locations,id',
-            'specialties_ids' => 'required|array',
-            'specialties_ids.*' => 'exists:services,id',
+            'services_ids' => 'required|array',
+            'services_ids.*' => 'exists:services,id',
         ]);
 
         $user = User::create([
@@ -107,14 +110,14 @@ class BarberController extends Controller
 
         $barber = Barber::create([
             'user_id' => $user->id,
-            'title_id' => $validated['title'],
-            'date_started' => $validated['date_started'],
-            'availability' => 'Available',
+            'title' => $validated['title'],
+            'barber_since' => $validated['barber_since'],
+            'availability' => BarberAvailability::AVAILABLE->value,
         ]);
 
-        $barber->services()->attach(array_unique($validated['specialties_ids']));
+        $barber->services()->attach(array_unique($validated['services_ids']));
 
-        return redirect()->route('barbers.index')->with('success', 'Barber user created successfully.');
+        return redirect()->route('barbers.index')->with('success', 'Barber created successfully.');
     }
 
     /**
@@ -123,13 +126,14 @@ class BarberController extends Controller
     public function edit(Barber $barber): View
     {
         $locations = Location::all();
-        $titles = Title::all();
+        $titles = BarberTitles::cases();
+        $services = Service::all();
 
         $user = User::find($barber->user_id);
         $assignedLocationIds = $user->locations->pluck('id')->toArray();
-        $specialties = $barber->services->pluck('id')->toArray();
+        $assignedServiceIds = $barber->services->pluck('id')->toArray();
 
-        return view('barbers.edit', compact('barber', 'titles', 'locations', 'assignedLocationIds', 'specialties'));
+        return view('barbers.edit', compact('barber', 'services', 'titles', 'locations', 'assignedLocationIds', 'assignedServiceIds'));
     }
 
     /**
@@ -143,21 +147,20 @@ class BarberController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
             'phone' => 'required|string|max:10|unique:users,phone,' . $user->id,
-            'date_started' => 'required|string',
+            'barber_since' => 'required|string|before_or_equal:now',
             'status' => 'required|boolean',
-            'title' => 'required|int',
+            'title' => 'required|string',
             'password' => 'nullable|string|min:8|confirmed',
             'location_ids' => 'required|array',
             'location_ids.*' => 'exists:locations,id',
-            'specialties_ids' => 'required|array',
-            'specialties_ids.*' => 'exists:services,id',
+            'services_ids' => 'required|array',
+            'services_ids.*' => 'exists:services,id',
         ]);
 
         $user->update([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'],
-            'date_started' => $validated['date_started'],
             'status' => $validated['status'],
         ]);
 
@@ -166,16 +169,17 @@ class BarberController extends Controller
         }
 
         $barber->update([
-            'title_id' => $validated['title'],
+           'title' => $validated['title'],
+           'barber_since' => $validated['barber_since'],
         ]);
 
         $locationIds = $validated['location_ids'] ?? [];
         $user->locations()->sync($locationIds);
 
-        $specialtiesIds = $validated['specialties_ids'] ?? [];
-        $barber->services()->sync($specialtiesIds);
+        $servicesIds = $validated['services_ids'] ?? [];
+        $barber->services()->sync($servicesIds);
 
-        return redirect()->route('barbers.index')->with('success', 'Barber user updated successfully.');
+        return redirect()->route('barbers.index')->with('success', $user->name . ' updated successfully.');
     }
 
     /**

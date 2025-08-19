@@ -1,6 +1,4 @@
 <x-app-layout>
-    @vite('resources/js/getSpecialtiesBasedOnLocation.js')
-
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div class="flex gap-3">
@@ -69,7 +67,7 @@
 
                         <!-- Phone Number -->
                         <div>
-                            <label for="phone" class="block text-sm font-medium text-charcoal mb-2">Phone No.</label>
+                            <label for="phone" class="block text-sm font-medium text-charcoal mb-2">Phone No. (e.g 0412345678)</label>
                             <input id="phone" type="tel" name="phone" pattern="^0[0-9]{9}$" value="{{ old('phone') }}" required
                                    minlength="10" maxlength="10" placeholder="0423456789" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal placeholder-gray-400 transition-colors duration-200">
                             @error('phone')
@@ -77,12 +75,12 @@
                             @enderror
                         </div>
 
-                        <!-- Date Started -->
+                        <!-- Barber Since -->
                         <div>
-                            <label for="date_started" class="block text-sm font-medium text-charcoal mb-2">Date Started</label>
-                            <input id="date_started" type="date" name="date_started" value="{{ old('date_started') }}" required
+                            <label for="barber_since" class="block text-sm font-medium text-charcoal mb-2">Barber Since</label>
+                            <input id="barber_since" type="date" name="barber_since" value="{{ old('barber_since') }}" required
                                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal placeholder-gray-400 transition-colors duration-200">
-                            @error('date_started')
+                            @error('barber_since')
                             <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                             @enderror
                         </div>
@@ -106,7 +104,7 @@
                             <select id="title" name="title" required
                                     class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal bg-white transition-colors duration-200">
                                 @foreach ($titles as $title)
-                                    <option value="{{ $title->id }}">{{ $title->name }}</option>
+                                    <option value="{{ $title }}">{{ $title }}</option>
                                 @endforeach
                             </select>
                             @error('status')
@@ -159,36 +157,27 @@
                             @enderror
                         </div>
 
-                        <!-- Specialties -->
+                        <!-- Services -->
                         <div>
-                            <label class="block text-sm font-medium text-charcoal">Assign Specialties</label>
-                            <p class="text-xs text-gray-500">* Select one or more specialties for this barber.</p>
+                            <label class="block text-sm font-medium text-charcoal">Assign Services</label>
+                            <p class="text-xs text-gray-500">* Select one or more services for this barber.</p>
                             <div class="space-y-2 max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-3">
-                                @if($locations->count() > 0)
-                                    @foreach($locations as $location)
-                                        <div id="{{ $location->id }}" data-name="locations" class="mb-3">
-                                            <div class="text-md text-black border-b mb-2">
-                                                {{ $location->name }}
-                                            </div>
-
-                                            <section class="flex flex-col gap-2 mb-2">
-                                                @foreach($location->services as $service)
-                                                    <label for="specialties_ids[]" class="flex items-center gap-2">
-                                                        <input type="checkbox" name="specialties_ids[]" value="{{ $service->id }}"
-                                                               class="rounded border-gray-300 text-lemon focus:ring-lemon"
-                                                            {{ in_array($service->id, old('specialties_id', [])) ? 'checked' : '' }} />
-                                                        <span class="text-sm text-charcoal">{{ $service->name }}</span>
-                                                    </label>
-                                                @endforeach
-                                            </section>
-                                        </div>
-
+                                @if($services->count() > 0)
+                                    @foreach($services as $service)
+                                        <section class="flex flex-col gap-2 mb-2">
+                                            <label for="services_ids[]" class="flex items-center gap-2">
+                                                <input type="checkbox" name="services_ids[]" value="{{ $service->id }}"
+                                                       class="rounded border-gray-300 text-lemon focus:ring-lemon"
+                                                    {{ in_array($service->id, old('services_id', [])) ? 'checked' : '' }} />
+                                                <span class="text-sm text-charcoal">{{ $service->name }}</span>
+                                            </label>
+                                        </section>
                                     @endforeach
                                 @else
-                                    <p class="text-sm text-gray-500 italic">No active locations available for assignment</p>
+                                    <p class="text-sm text-gray-500 italic">No services available for assignment</p>
                                 @endif
                             </div>
-                            @error('location_ids')
+                            @error('services_ids')
                             <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                             @enderror
                         </div>

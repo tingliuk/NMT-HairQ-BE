@@ -117,7 +117,7 @@
                                 <section id="barber-info" class="gap-3 flex flex-col items-center">
                                     <section class="flex flex-col items-center">
                                         <p class="font-bold text-xl text-center">{{ $barber->user->name }}</p>
-                                        <p class="font-medium text-xl text-gray-500">{{ $barber->title->name }}</p>
+                                        <p class="font-medium text-xl text-gray-500">{{ $barber->title }}</p>
                                     </section>
 
                                     <section class="flex flex-col items-center">
