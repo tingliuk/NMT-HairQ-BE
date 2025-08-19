@@ -12,13 +12,12 @@ class Barber extends Model
     use HasFactory;
 
     protected $casts = [
-        'specialties' => 'array',
         'date_started' => 'date',
     ];
 
     protected $fillable = [
         'user_id',
-        'title_id',
+        'title',
         'availability',
     ];
 
@@ -59,16 +58,16 @@ class Barber extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function locations()
+    {
+        return $this->belongsToMany(Location::class);
+    }
+
     /**
      * Get the services this barber can perform.
      */
     public function services()
     {
         return $this->belongsToMany(Service::class, 'barber_service');
-    }
-
-    public function title()
-    {
-        return $this->belongsTo(Title::class);
     }
 }

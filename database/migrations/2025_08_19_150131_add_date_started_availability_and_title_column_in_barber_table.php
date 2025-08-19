@@ -11,7 +11,9 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('barbers', function (Blueprint $table) {
-            $table->dropColumn('experience_years');
+            $table->enum('title', ['Barber', 'Sr. Barber', 'Barber Apprentice', 'Stylist']);
+            $table->enum('availability', ['Available', 'Busy', 'Off Day','Sick Leave']);
+            $table->date('date_started')->default('2010-01-01');
         });
     }
 
@@ -21,7 +23,9 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::table('barbers', function (Blueprint $table) {
-            $table->integer('experience_years');
+            $table->dropColumn('title');
+            $table->dropColumn('availability');
+            $table->dropColumn('date_started');
         });
     }
 };
