@@ -18,7 +18,6 @@ class CustomerFactory extends Factory
      *
      * @return array<string, mixed>
      */
-
     public function definition(): array
     {
         $customer = User::role('customer')->inRandomOrder()->first();

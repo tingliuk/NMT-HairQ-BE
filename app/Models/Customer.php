@@ -29,6 +29,4 @@ class Customer extends User
     {
         return $query->role('customer');
     }
-
-
 }
