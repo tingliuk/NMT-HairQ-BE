@@ -1,7 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center space-x-4">
-            
+            <a href="{{ route('categories-services.index') }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
+                <i class="fa-solid fa-arrow-left mr-2"></i>
+            </a>
             <div>
                 <h1 class="text-3xl font-bold text-charcoal mb-2">Edit Category: {{ $category->name }}</h1>
                 <p class="text-gray-600">Update category information</p>

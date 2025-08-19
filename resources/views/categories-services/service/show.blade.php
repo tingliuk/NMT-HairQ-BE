@@ -45,7 +45,7 @@
                         <div class="p-3 bg-gray-50 rounded-md border">
                             <div class="flex items-center space-x-2">
                                 @if($service->category)
-                                    <div class="w-4 h-4 rounded" style="background-color: {{ $service->category->color ?? '#F59E0B' }}";></div>
+                                    
                                     <p class="text-gray-900">{{ $service->category->name }}</p>
                                 @else
                                     <p class="text-gray-500">No category assigned</p>
@@ -82,7 +82,7 @@
                         <div class="p-3 bg-gray-50 rounded-md border">
                             <p class="text-gray-900">
                                 @if($service->barbers->count())
-                                    {{ $service->barbers->pluck('name')->join(', ') }}
+                                    {{ $service->barbers->pluck('user.name')->join(', ') }}
                                 @else
                                     Any available barber
                                 @endif
@@ -123,20 +123,10 @@
                 </div>
 
                 <div class="flex items-center justify-end mt-8 pt-6 border-t border-gray-200 space-x-3">
-                    <a href="{{ route('categories-services.index') }}" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
+                    <a href="{{ route('locations.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
                         <i class="fa-solid fa-arrow-left mr-2"></i>
-                        Back to service overview
+                        Back to Service Overview
                     </a>
-                    <a href="{{ route('services.edit', $service) }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
-                        Edit
-                    </a>
-                    <form action="{{ route('services.destroy', $service) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this service? This action cannot be undone.')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
-                            Delete
-                        </button>
-                    </form>
                 </div>
             </div>
         </div>

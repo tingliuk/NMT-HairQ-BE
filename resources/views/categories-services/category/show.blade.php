@@ -56,22 +56,11 @@
                 </div>
 
                 <div class="flex items-center justify-end mt-8 pt-6 border-t border-gray-200 space-x-3">
-                    <a href="{{ route('categories-services.index') }}" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
+                    <a href="{{ route('locations.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
                         <i class="fa-solid fa-arrow-left mr-2"></i>
-                        Back to Categories
+                        Back to Category Overview
                     </a>
-                    <a href="{{ route('categories.edit', $category) }}" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
-                        <i class="fa-solid fa-edit mr-2"></i>
-                        Edit Category
-                    </a>
-                    <form action="{{ route('categories.destroy', $category) }}" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete this category? This action cannot be undone.')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200">
-                            <i class="fa-solid fa-trash mr-2"></i>
-                            Delete
-                        </button>
-                    </form>
+                    
                 </div>
             </div>
         </div>

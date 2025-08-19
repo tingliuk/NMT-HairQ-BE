@@ -19,7 +19,10 @@ class CategoryServiceController extends Controller
         $locationId = $request->integer('location_id'); // when set, ignore category
 
         // Left: categories with service counts
-        $categories = Category::withCount('services')->get();
+        $categories = Category::withCount('services')
+        ->orderBy('status', 'asc')       // assumes status = 1 (active), 0 (inactive)
+        ->orderBy('created_at', 'desc')
+        ->get();
 
         // Totals for ratios (X/Y)
         $totalLocations = Location::count();
@@ -28,8 +31,9 @@ class CategoryServiceController extends Controller
         // Build services query (right pane)
         $servicesQuery = Service::query()
             ->with('category')
-            ->withCount(['locations', 'barbers']); // gives locations_count & barbers_count
-
+            ->withCount(['locations', 'barbers'])// gives locations_count & barbers_count
+            ->orderBy('status', 'asc')
+            ->orderBy('created_at', 'desc');
         // If location filter is set, list services offered at that location (ignore category)
         if ($locationId) {
             $servicesQuery->whereHas('locations', fn ($q) => $q->where('locations.id', $locationId));
@@ -39,9 +43,9 @@ class CategoryServiceController extends Controller
 
         // Status filter
         if ($status === 'active') {
-            $servicesQuery->where('status', 1);
+            $servicesQuery->where('status', 'active');
         } elseif ($status === 'inactive') {
-            $servicesQuery->where('status', 0);
+            $servicesQuery->where('status', 'inactive');
         }
 
         // Search by name/description
@@ -53,20 +57,14 @@ class CategoryServiceController extends Controller
         }
 
         // Pagination, keep query string for filters
-        $services = Service::query()
-            ->with(['category']) // if you show category name somewhere
-            ->withCount(['locations', 'barbers'])
-            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->category_id))
-            ->when($request->filled('location_id'), fn ($q) => $q->whereHas('locations', fn ($qq) => $qq->where('locations.id', $request->location_id)))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->when($request->filled('q'), fn ($q) => $q->where(function ($w) use ($request) {
-                $w->where('name', 'like', '%'.$request->q.'%')
-                ->orWhere('description', 'like', '%'.$request->q.'%');
-            }))
-            ->paginate(25);
+        $services = $servicesQuery->paginate(25)->withQueryString();
 
         // For filters dropdowns
-        $locations = Location::orderBy('name')->get();
+        $locations = Location::select('id', 'name')
+            ->orderBy('name')
+            ->get()
+            ->unique('name')
+            ->values();
 
         // Selected category (for header)
         $selectedCategory = $categoryId ? $categories->firstWhere('id', $categoryId) : null;

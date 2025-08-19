@@ -30,12 +30,12 @@
 
                         <!-- Duration -->
                         <div>
-                            <x-input-label for="duration" :value="__('Duration')" class="text-charcoal font-medium" />
+                            <x-input-label for="duration_minutes" :value="__('Duration')" class="text-charcoal font-medium" />
                             <div class="flex items-center space-x-2 mt-1">
-                                <x-text-input id="duration" class="flex-1 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="number" name="duration" :value="old('duration')" required min="1" step="1" placeholder="30" />
+                                <x-text-input id="duration_minustes" class="flex-1 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="number" name="duration_minutes" :value="old('duration_minutes')" required min="0" step="5" placeholder="30" />
                                 <span class="text-gray-500 text-sm">mins</span>
                             </div>
-                            <x-input-error :messages="$errors->get('duration')" class="mt-2" />
+                            <x-input-error :messages="$errors->get('duration_minutes')" class="mt-2" />
                         </div>
 
                         <!-- Category -->
@@ -63,30 +63,35 @@
                         </div>
 
                         <!-- Location -->
-                        <div>
-                            <x-input-label for="location" :value="__('Location')" class="text-charcoal font-medium" />
-                            <select id="location" name="location" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
-                                <option value="">Select location</option>
-                                <option value="Victoria Park, Burswood" {{ old('location') === 'Victoria Park, Burswood' ? 'selected' : '' }}>Victoria Park, Burswood</option>
-                                <option value="Leaderville, Victoria Park" {{ old('location') === 'Leaderville, Victoria Park' ? 'selected' : '' }}>Leaderville, Victoria Park</option>
-                                <option value="Perth CBD" {{ old('location') === 'Perth CBD' ? 'selected' : '' }}>Perth CBD</option>
-                                <option value="Fremantle" {{ old('location') === 'Fremantle' ? 'selected' : '' }}>Fremantle</option>
+                        <div class="md:col-span-1">
+                            <x-input-label for="locations" :value="__('Locations (hold Ctrl/Cmd to select multiple)')" class="text-charcoal font-medium" />
+                            <select id="locations" name="locations[]" multiple
+                                    class="block mt-1 w-full h-36 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
+                                @foreach($locations as $location)
+                                    <option value="{{ $location->id }}"
+                                        @if(collect(old('locations', []))->contains($location->id)) selected @endif>
+                                        {{ $location->name }}
+                                    </option>
+                                @endforeach
                             </select>
-                            <x-input-error :messages="$errors->get('location')" class="mt-2" />
+                            <x-input-error :messages="$errors->get('locations')" class="mt-2" />
                         </div>
-
                         <!-- Barber -->
-                        <div>
-                            <x-input-label for="barber" :value="__('Barber')" class="text-charcoal font-medium" />
-                            <select id="barber" name="barber" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
-                                <option value="">Any available barber</option>
-                                <option value="Harry Johnson" {{ old('barber') === 'Harry Johnson' ? 'selected' : '' }}>Harry Johnson</option>
-                                <option value="Amy Ling" {{ old('barber') === 'Amy Ling' ? 'selected' : '' }}>Amy Ling</option>
-                                <option value="Mike Wilson" {{ old('barber') === 'Mike Wilson' ? 'selected' : '' }}>Mike Wilson</option>
-                                <option value="Sarah Chen" {{ old('barber') === 'Sarah Chen' ? 'selected' : '' }}>Sarah Chen</option>
+                        <div class="md:col-span-1">
+                            <x-input-label for="barbers" :value="__('Barbers (hold Ctrl/Cmd to select multiple)')" class="text-charcoal font-medium" />
+                            <select id="barbers" name="barbers[]" multiple
+                                    class="block mt-1 w-full h-36 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
+                                @foreach($barbers as $barber)
+                                    <option value="{{ $barber->id }}"
+                                        @if(collect(old('barbers', []))->contains($barber->id)) selected @endif>
+                                        {{ $barber->user->name ?? 'Unknown Barber' }}
+                                    </option>
+                                @endforeach
                             </select>
-                            <x-input-error :messages="$errors->get('barber')" class="mt-2" />
+                            <x-input-error :messages="$errors->get('barbers')" class="mt-2" />
                         </div>
+                                
+
 
                         <!-- Status -->
                         <div class="md:col-span-2">

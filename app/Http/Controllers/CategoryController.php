@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use Illuminate\Http\Request;
 
-class CategoryController
+class CategoryController extends Controller
 {
     /**
      * Display a listing of categories with their services.
@@ -29,15 +29,15 @@ class CategoryController
     /**
      * Store a newly created category in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, Category $category)
     {
-        $validate = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name',
+        $validated = $request->validate([
+             'name' => 'required|string|max:255|unique:categories,name,' . $category->id . ',id',
             'description' => 'nullable|string',
             'status' => 'required|in:active,inactive',
         ]);
 
-        Category::create($validate);
+        Category::create($validated);
 
         return redirect()->route('categories-services.index')
                          ->with('success', 'Category created successfully.');
@@ -68,13 +68,13 @@ class CategoryController
      */
     public function update(Request $request, Category $category)
     {
-        $validate = $request->validate([
-            'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:categories,name,' . $category->id . ',id',
             'description' => 'nullable|string',
             'status' => 'required|in:active,inactive',
         ]);
 
-        $category->update($validate);
+        $category->update($validated);
 
         return redirect()->route('categories-services.index')
                          ->with('success', 'Category updated successfully.');
@@ -85,6 +85,15 @@ class CategoryController
      */
     public function destroy(Category $category)
     {
+        // Only super admins can delete categories
+        if (! auth()->user()->hasRole('super admin')) {
+            abort(403, 'Only super admins can delete categories.');
+        }
+        // Check if location has associated services
+        if ($category->services()->count() > 0) {
+            return redirect()->route('categories-services.index')
+                             ->with('error', 'Cannot delete category. Please delete or reassign all services in this category first.');
+        }
         $category->delete();
 
         return redirect()->route('categories-services.index')

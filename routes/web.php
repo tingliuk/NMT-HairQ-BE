@@ -34,7 +34,6 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::get('/categories-services', [CategoryServiceController::class, 'index'])->name('categories-services.index');
         // Categories
         Route::resource('categories', CategoryController::class);
-        Route::get('/categories/{category}', [CategoryController::class, 'show'])->name('categories.show');
         // Services
         Route::resource('services', ServiceController::class);
     });

@@ -30,7 +30,7 @@
         <div class="space-y-4">
             <div class="flex justify-between items-center">
                 <h2 class="text-xl font-semibold">Categories</h2>
-                @can('manage_services')
+                @can('manage_categories')
                     <a href="{{ route('categories.create') }}"
                        class="bg-lemon hover:bg-citrus text-white px-4 py-2 rounded-lg text-sm flex items-center space-x-1">
                         <i class="fa-solid fa-plus mr-1"></i>
@@ -69,12 +69,15 @@
 
                         {{-- Category Actions --}}
                         <div class="flex justify-end space-x-2 mt-2">
-                            <a href="{{ route('categories.show', $category) }}" class="text-blue-500 hover:text-blue-700">
+                            <a href="{{ route('categories.show', $category) }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                                 <i class="fa-solid fa-eye"></i>
                             </a>
-                            <a href="{{ route('categories.edit', $category) }}" class="text-yellow-500 hover:text-yellow-700">
+                            @can('manage_categories')
+                            <a href="{{ route('categories.edit', $category) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
                                 <i class="fa-solid fa-pen"></i>
                             </a>
+                            @endcan
+                            @if(auth()->user()->hasRole('super admin'))
                             <form action="{{ route('categories.destroy', $category) }}" method="POST"
                                   onsubmit="return confirm('Delete this category?');">
                                 @csrf @method('DELETE')
@@ -82,6 +85,7 @@
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </form>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -124,7 +128,6 @@
                     Reset
                 </a>
             </div>
-
             {{-- Search and Filters - All on same line --}}
             <div class="flex items-center gap-2 mb-4 flex-wrap">
                 {{-- Search --}}
@@ -157,15 +160,7 @@
                     </button>
                     <div x-show="openLoc" @click.outside="openLoc=false"
                          class="absolute z-10 mt-2 w-56 bg-white border rounded-lg shadow-lg p-2 max-h-80 overflow-auto">
-                        <a href="{{ route('categories-services.index', [
-                                // clear category when filtering by location (per your requirement)
-                                'location_id' => null,
-                                'status'      => $selectedStatus,
-                                'q'           => $q,
-                            ]) }}"
-                           class="block px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                            All locations
-                        </a>
+                        
                         @foreach($locations as $loc)
                             <a href="{{ route('categories-services.index', [
                                     'location_id' => $loc->id,
@@ -190,14 +185,7 @@
                     </button>
                     <div x-show="openStatus" @click.outside="openStatus=false"
                          class="absolute z-10 mt-2 w-56 bg-white border rounded-lg shadow-lg p-2">
-                        <a href="{{ route('categories-services.index', [
-                                'category_id' => $selectedCategoryId,
-                                'location_id' => $selectedLocationId,
-                                'q'           => $q,
-                            ]) }}"
-                           class="block px-3 py-2 rounded hover:bg-gray-100 text-sm">
-                            All statuses
-                        </a>
+                        
                         <a href="{{ route('categories-services.index', [
                                 'category_id' => $selectedCategoryId,
                                 'location_id' => $selectedLocationId,
@@ -219,6 +207,7 @@
                     </div>
                 </div>
             </div>
+            
 
             {{-- Services Table --}}
             <div class="bg-white rounded-xl shadow overflow-hidden">
@@ -253,12 +242,15 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-2 space-x-2">
-                                    <a href="{{ route('services.show', $service) }}" class="text-blue-500 hover:text-blue-700">
+                                    <a href="{{ route('services.show', $service) }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                                         <i class="fa-solid fa-eye"></i>
                                     </a>
-                                    <a href="{{ route('services.edit', $service) }}" class="text-yellow-500 hover:text-yellow-700">
+                                    @can('manage_services')
+                                    <a href="{{ route('services.edit', $service) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
                                         <i class="fa-solid fa-pen"></i>
                                     </a>
+                                    @endcan
+                                    @can('manage_services')
                                     <form action="{{ route('services.destroy', $service) }}" method="POST" class="inline"
                                           onsubmit="return confirm('Delete this service?');">
                                         @csrf @method('DELETE')
@@ -266,6 +258,7 @@
                                             <i class="fa-solid fa-trash"></i>
                                         </button>
                                     </form>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty

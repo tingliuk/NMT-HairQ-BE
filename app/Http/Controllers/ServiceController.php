@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Barber;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Service;
@@ -28,8 +29,10 @@ class ServiceController
     {
         $categories = Category::all();
         $locations = Location::all();
+        $barbers = Barber::with('user')->get();
+        
 
-        return view('categories-services.service.create', compact('categories', 'locations'));
+        return view('categories-services.service.create', compact('categories', 'locations', 'barbers'));
     }
 
     /**
@@ -63,16 +66,11 @@ class ServiceController
         return redirect()->route('categories-services.index')->with('success', 'Service created successfully.');
     }
 
-    // public function show(Service $services)
-    // {
-    //     if (! $services->exists) {
-    //         abort(404, 'Service not found');
-    //     }
-    //     $services->load(['category']);
-
-    //     return view('categories-services.service.show', compact('services'));
-    // }
-    // In your ServiceController.php
+    /**
+     * Summary of show
+     * @param mixed $id
+     * @return \Illuminate\Contracts\View\View
+     */
     public function show($id)  // Change from Service $service to $id
     {
         $service = Service::with('category')->findOrFail($id);
@@ -89,8 +87,9 @@ class ServiceController
     {
         $categories = Category::all();
         $locations = Location::all();
+        $barbers = Barber::with('user')->get();
 
-        return view('categories-services.service.edit', compact('service', 'categories', 'locations'));
+        return view('categories-services.service.edit', compact('service', 'categories', 'locations', 'barbers'));
     }
 
     /**
@@ -132,6 +131,30 @@ class ServiceController
      */
     public function destroy(Service $service)
     {
+        // $issues = [];
+    
+        // // check if the service has any bookings
+        // $bookingsCount = $service->bookings()->count();
+        // if ($bookingsCount > 0) {
+        //     $issues[] = "{$bookingsCount} bookings";
+        // }
+        
+        // // check if there are any active bookings
+        // $activeBookingsCount = $service->bookings()->where('status', 'confirmed')->count();
+        // if ($activeBookingsCount > 0) {
+        //     $issues[] = "{$activeBookingsCount} active bookings";
+        // }
+        
+        // if (!empty($issues)) {
+        //     $issueText = implode(', ', $issues);
+        //     return redirect()->route('categories-services.index')
+        //                     ->with('error', "Cannot delete service '{$service->name}'. It has {$issueText}. Please resolve these first.");
+        // }
+
+        // Detach locations and barbers before deleting
+        $service->locations()->detach();
+        $service->barbers()->detach();
+
         $service->delete();
 
         return redirect()->route('categories-services.index')->with('success', 'Service deleted successfully.');
