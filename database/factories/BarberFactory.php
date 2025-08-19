@@ -18,23 +18,24 @@ class BarberFactory extends Factory
      */
     public function definition(): array
     {
-        $specialties = [
-            'Classic Cut',
-            'Skin Fade',
-            'Taper Fade',
-            'Scissor Cut',
-            'Crew Cut',
-            'Buzz Cut',
-            'Undercut',
-            'Pompadour',
-            'Crop Cut',
-            'Mullet',
+        $titles = [
+            'Barber',
+            'Sr. Barber',
+            'Barber Apprentice',
+            'Stylist',
+        ];
+
+        $availability = [
+            'Available',
+            'Busy',
+            'Sick Leave',
+            'Off Day',
         ];
 
         return [
             'user_id' => User::inRandomOrder()->first()?->id,
-            'experience_years' => fake()->numberBetween(1, 20),
-            'specialties' => Arr::random($specialties, 3),
+            'title' => Arr::random($titles),
+            'availability' => Arr::random($availability),
         ];
     }
 }
