@@ -14,7 +14,7 @@ class Barber extends Model
     use HasFactory;
 
     protected $casts = [
-        'date_started' => 'date',
+        'barber_since' => 'date',
         'title' => BarberTitles::class,
         'availability' => BarberAvailability::class,
     ];
@@ -29,7 +29,7 @@ class Barber extends Model
     protected function experienceYears(): Attribute
     {
         return Attribute::make(
-            get: fn ($value, array $attributes) => now()->diff($attributes['date_started'])->y
+            get: fn ($value, array $attributes) => now()->diff($attributes['barber_since'])->y
         );
     }
 
