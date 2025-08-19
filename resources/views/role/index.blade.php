@@ -45,7 +45,7 @@
                                     <a href="{{ route('role.edit', $role) }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </a>
-                                    @if(!in_array($role->name, ['super admin', 'admin', 'barber', 'client']))
+                                    @if(!in_array($role->name, ['super admin', 'admin', 'barber', 'customer']))
                                         <form method="POST" action="{{ route('role.destroy', $role) }}" class="inline">
                                             @csrf
                                             @method('DELETE')

@@ -42,10 +42,10 @@ class Location extends Model
         });
     }
 
-    public function clients()
+    public function customers()
     {
         return $this->users()->whereHas('roles', function ($query) {
-            $query->where('name', 'client');
+            $query->where('name', 'customer');
         });
     }
 

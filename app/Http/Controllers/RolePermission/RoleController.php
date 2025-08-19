@@ -97,7 +97,7 @@ class RoleController extends Controller
     public function destroy(Role $role)
     {
         // Prevent deletion of system roles
-        if (in_array($role->name, ['super admin', 'admin', 'barber', 'client'])) {
+        if (in_array($role->name, ['super admin', 'admin', 'barber', 'customer'])) {
             return redirect()->route('role.index')
                 ->with('error', 'System roles cannot be deleted.');
         }
