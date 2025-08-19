@@ -12,7 +12,7 @@ return new class extends Migration {
     {
         Schema::create('customer_preferences', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('customer_id')
+            $table->foreignId('user_id')
                 ->constrained('users')
                 ->onDelete('cascade');
 
@@ -21,8 +21,6 @@ return new class extends Migration {
             $table->json('preferred_services')->nullable();
 
             $table->text('haircut_notes')->nullable();
-
-            $table->dateTime('last_visit')->nullable();
 
             $table->timestamps();
         });
