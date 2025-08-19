@@ -70,7 +70,7 @@ class RolePermissionSeeder extends Seeder
         $superAdmin = Role::firstOrCreate(['name' => 'super admin']);
         $admin = Role::firstOrCreate(['name' => 'admin']);
         $barber = Role::firstOrCreate(['name' => 'barber']);
-        $client = Role::firstOrCreate(['name' => 'client']);
+        $customer = Role::firstOrCreate(['name' => 'customer']);
 
         // Super Admin permissions (everything except my schedule)
         $superAdminPermissions = [
@@ -134,11 +134,11 @@ class RolePermissionSeeder extends Seeder
         ];
         $barber->givePermissionTo($barberPermissions);
 
-        // Client permissions
-        $clientPermissions = [
+        // Customer permissions
+        $customerPermissions = [
             'edit_profile',
             'view_queues',
         ];
-        $client->givePermissionTo($clientPermissions);
+        $customer->givePermissionTo($customerPermissions);
     }
 }
