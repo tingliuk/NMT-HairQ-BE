@@ -23,6 +23,7 @@ class Barber extends Model
         'user_id',
         'title',
         'availability',
+        'barber_since',
     ];
 
     // Compute years of experience for barbers.
