@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\BarberAvailability;
+use App\Enums\BarberTitles;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use illuminate\Support\Arr;
@@ -18,23 +20,11 @@ class BarberFactory extends Factory
      */
     public function definition(): array
     {
-        $specialties = [
-            'Classic Cut',
-            'Skin Fade',
-            'Taper Fade',
-            'Scissor Cut',
-            'Crew Cut',
-            'Buzz Cut',
-            'Undercut',
-            'Pompadour',
-            'Crop Cut',
-            'Mullet',
-        ];
-
         return [
             'user_id' => User::inRandomOrder()->first()?->id,
-            'experience_years' => fake()->numberBetween(1, 20),
-            'specialties' => Arr::random($specialties, 3),
+            'title' => Arr::random(BarberTitles::cases()),
+            'availability' => Arr::random(BarberAvailability::cases()),
+            'barber_since' => '2010-01-01',
         ];
     }
 }
