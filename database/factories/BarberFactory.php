@@ -24,6 +24,7 @@ class BarberFactory extends Factory
             'user_id' => User::inRandomOrder()->first()?->id,
             'title' => Arr::random(BarberTitles::cases()),
             'availability' => Arr::random(BarberAvailability::cases()),
+            'barber_since' => '2010-01-01',
         ];
     }
 }
