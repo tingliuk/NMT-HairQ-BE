@@ -3,13 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
-class Customer extends User
+class Customer extends Model
 {
     /** @use HasFactory<\Database\Factories\CustomerFactory> */
     use HasFactory;
-
-    protected $table = 'customers';
 
     protected $fillable = [
         'user_id',
@@ -25,8 +24,8 @@ class Customer extends User
         'preferred_services' => 'array',
     ];
 
-    public function scopeCustomers($query)
+    public function user()
     {
-        return $query->role('customer');
+        return $this->hasOne(User::class);
     }
 }

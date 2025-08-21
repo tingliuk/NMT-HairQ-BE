@@ -28,7 +28,6 @@ class CustomerFactory extends Factory
 
 
         return [
-            'user_id' => $customer?->id,
             'preferred_locations' => $this->faker->randomElements($locationIds, rand(1, 3)),
             'preferred_barbers' => $this->faker->randomElements($barberIds, rand(1, 2)),
             'preferred_services' => $this->faker->randomElements($services, rand(1, 3)),
