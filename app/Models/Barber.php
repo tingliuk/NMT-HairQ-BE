@@ -63,11 +63,6 @@ class Barber extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function locations()
-    {
-        return $this->belongsToMany(Location::class);
-    }
-
     /**
      * Get the services this barber can perform.
      */
