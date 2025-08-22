@@ -9,7 +9,7 @@
 
         @auth
         <div class="px-3 py-1 bg-blueberry text-gray-300 text-xs rounded-md font-medium">
-            {{ Auth::user()->roles?->first()?->name ?? 'No Role' }}    
+            {{ Auth::user()->roles?->first()?->name ?? 'No Role' }}
         </div>
         @endauth
     </div>
@@ -143,7 +143,7 @@
                             </a>
                         </li>
                         @endcan
-                    </ul>   
+                    </ul>
                 </details>
             </li>
             @endcan
@@ -186,7 +186,7 @@
                         @endcan
                         @can('manage_customers')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('customers.index') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
                                 <i class="fa-solid fa-people-group mr-3 text-xs"></i>
                                 {{ __('Customers') }}
                             </a>
@@ -254,4 +254,4 @@
         </ul>
     </nav>
     @endauth
-</aside> 
+</aside>

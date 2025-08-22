@@ -24,8 +24,67 @@ class Customer extends Model
         'preferred_services' => 'array',
     ];
 
+    public function scopeSearch($query, $term)
+    {
+        if (! $term) {
+            return $query;
+        }
+
+        return $query->whereHas(
+            'user',
+            fn ($q) =>
+        $q->where('name', 'like', "%{$term}%")
+            ->orWhere('email', 'like', "{$term}%")
+            ->orWhere('phone', 'like', "{$term}%")
+        );
+    }
+
+    public function scopeStatus($query, $status)
+    {
+        if (is_null($status)) {
+            return $query;
+        }
+
+        return $query->whereHas('user', fn ($q) => $q->where('status', $status));
+    }
+
+    public function scopeMemberYears($query, $years)
+    {
+        // Calculate the cutoff date: X years ago from today
+        $cutoffDate = now()->subYears($years);
+
+        // Return users created before or on that cutoff date
+        return $query->whereHas('user', function ($q) use ($cutoffDate) {
+            $q->where('created_at', '<=', $cutoffDate);
+        });
+    }
+
+    public function scopePreferredLocation($query, $location)
+    {
+        if (! $location) {
+            return $query;
+        }
+
+        return $query->whereJsonContains('preferred_locations', (int)$location);
+    }
+
+    public function preferredLocationsList()
+    {
+        return collect($this->preferred_locations ?? []);
+    }
+
+    public function preferredBarbersList()
+    {
+        return collect($this->preferred_barbers ?? []);
+    }
+
+    public function preferredServicesList()
+    {
+        return collect($this->preferred_services ?? []);
+    }
+
     public function user()
     {
-        return $this->hasOne(User::class);
+        return $this->belongsTo(User::class);
     }
 }
