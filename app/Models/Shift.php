@@ -109,8 +109,8 @@ class Shift extends Model
     public function scopeOverlapping(Builder $builder, Carbon $from, Carbon $to): Builder
     {
         return $builder
-            ->where('starts_at', '<', $to->format('Y-m-d H:i:s'))
-            ->where('ends_at', '>', $from->format('Y-m-d H:i:s'));
+            ->where('starts_at', '<', $to->toDateTimeString())
+            ->where('ends_at', '>', $from->toDateTimeString());
     }
 
     /**
@@ -122,8 +122,8 @@ class Shift extends Model
      */
     public function scopeBetweenLocal(Builder $builder, Carbon $from, Carbon $to): Builder
     {
-        return $builder->where('starts_at', '>=', $from->format('Y-m-d H:i:s'))
-            ->where('starts_at', '<', $to->format('Y-m-d H:i:s'));
+        return $builder->where('starts_at', '>=', $from->toDateTimeString())
+            ->where('starts_at', '<', $to->toDateTimeString());
     }
 
     /**
@@ -137,8 +137,8 @@ class Shift extends Model
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
 
-        return $builder->where('starts_at', '>=', $start->format('Y-m-d H:i:s'))
-            ->where('ends_at', '<', $end->format('Y-m-d H:i:s'));
+        return $builder->where('starts_at', '>=', $start->toDateTimeString())
+            ->where('ends_at', '<', $end->toDateTimeString());
     }
 
     /**
@@ -156,7 +156,7 @@ class Shift extends Model
         $hoursByDay = (array)($location->opening_hours ?? []);
 
         $weekStart = $weekStartLocal->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
-        $weekEnd = $weekStartLocal->copy()->addWeek()->startOfDay();
+        $weekEnd = $weekStart->copy()->addWeek()->startOfDay();
 
         $shifts = static::query()
             ->forBarber($barberId)
@@ -181,27 +181,17 @@ class Shift extends Model
             }
 
             $cursor = $sStart->copy()->startOfDay();
-
             while ($cursor->lt($sEnd)) {
-                $key = $dowToKey[$cursor->dayOfWeek];
+                $key = strtolower($cursor->format('l'));
                 $hours = $hoursByDay[$key] ?? null;
 
-                if ($hours && empty($hours['closed'])) {
-                    $openStr = $hours['open'] ?? null;
-                    $closeStr = $hours['close'] ?? null;
+                if ($hours && empty($hours['closed']) && ! empty($hours['open']) && ! empty($hours['close'])) {
+                    $open = $cursor->copy()->setTimeFromTimeString($hours['open']);
+                    $close = $cursor->copy()->setTimeFromTimeString($hours['close']);
 
-                    if ($openStr && $closeStr) {
-                        $open = $cursor->copy()->setTimeFromTimeString($openStr);
-                        $close = $cursor->copy()->setTimeFromTimeString($closeStr);
-
-                        if ($close->lessThanOrEqualTo($open)) {
-                            $cursor->addDay();
-
-                            continue;
-                        }
-
+                    if ($close->gt($open)) {
                         $winStart = $sStart->greaterThan($open) ? $sStart : $open;
-                        $winEnd = $sEnd->lessThan($close) ? $sEnd : $close;
+                        $winEnd = $sEnd->lessThan($close)     ? $sEnd   : $close;
 
                         if ($winEnd->gt($winStart)) {
                             $total += $winStart->diffInMinutes($winEnd);
