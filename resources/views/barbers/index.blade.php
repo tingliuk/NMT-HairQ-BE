@@ -1,4 +1,6 @@
 <x-app-layout>
+    @vite(['resources/js/locationFilter.js'])
+
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div>
@@ -37,20 +39,18 @@
             </div>
         @endif
 
-        <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-            <div class="col-span-3 flex justify-between">
+        <!-- Heading -->
+        <div class="flex flex-col md:grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+            <div class="col-span-3 flex flex-col xl:flex-row justify-between items-center">
 
                 <!-- Heading (left side) -->
-                <div class="">
-                    <div>
-                        <p class="text-3xl text-charcoal font-bold">All Barbers</p>
-                    </div>
+                <div class="mb-2 xl:mb-0 w-96">
+                    <p class="text-3xl text-charcoal font-bold">All Barbers</p>
                 </div>
 
                 <!-- Filter, search bar (right side) -->
-                <div class="flex gap-2 items-center">
-                    <form action="{{ route('barbers.index') }}" name="searchForm" id="searchForm" method="GET" class="flex flex-row gap-0">
+                <div class="flex gap-2 w-full items-center">
+                    <form action="{{ route('barbers.index') }}" name="searchForm" id="searchForm" method="GET" class="flex w-full flex-row justify-between lg:justify-end">
                         <section class="flex items-center gap-2 mr-2">
                             <label for="location_select" class="text-charcoal font-semibold">Locations:</label>
                             <select name="location_select" id="location_select" class="rounded-lg focus:border-transparent focus:ring-citrus border border-gray-300">
@@ -63,32 +63,33 @@
                                     @endif
                                 @endforeach
                             </select>
+                            <button id="clear_filter" type="button" class="border text-white border-transparent hover:bg-citrus transition duration-150 bg-lemon p-2 rounded-lg">Clear Filter</button>
                         </section>
 
-                        <x-text-input id="search"
-                                      type="text"
-                                      name="search"
-                                      placeholder="Search by barber name"
-                                      class="border border-gray-200 rounded-r-none shadow-transparent w-80 focus:border-lemon focus:ring-transparent"
-                                      :value="$search??''"
-                        />
+                        <section class="flex items-center">
+                            <x-text-input id="search"
+                                          type="text"
+                                          name="search"
+                                          placeholder="Search by barber name"
+                                          class="border border-gray-200 rounded-r-none shadow-transparent w-full lg:w-80 focus:border-lemon focus:ring-transparent"
+                                          :value="$search ?? ''"
+                            />
 
-                        <button type="submit"
-                                form="searchForm"
-                                class="text-white hover:text-gray-100
-                         bg-citrus hover:bg-lemon
-                           border border-gray-300
-                           rounded-lg
-                           transition ease-in-out duration-200
-                           px-4 py-1
-                           rounded-l-none">
-                            <i class="fa-solid fa-magnifying-glass pr-1 aria-hidden:true"></i>
-                            Search
-                        </button>
+                            <button type="submit"
+                                    form="searchForm"
+                                    class="text-white hover:text-gray-100
+                                        hover:bg-citrus bg-lemon
+                                            border border-gray-300
+                                            rounded-lg
+                                            transition ease-in-out duration-200
+                                            px-4 py-1
+                                            rounded-l-none flex h-full items-center">
+                                <i class="fa-solid fa-magnifying-glass pr-1 aria-hidden:true"></i>
+                                Search
+                            </button>
+                        </section>
                     </form>
                 </div>
-
-
             </div>
 
             <!-- List barbers -->
@@ -96,9 +97,9 @@
                 @if ($barbers->isEmpty())
                     <div>No barbers found...</div>
                 @else
-                    <div class="grid grid-cols-12 grid-rows-4 gap-4">
+                    <div class="grid grid-cols-6 lg:grid-cols-8 2xl:grid-cols-12 grid-rows-4 gap-4">
                         @foreach ($barbers as $barber)
-                            <div class="col-span-2 row-span-2 border bg-white p-2 rounded-lg flex gap-2 flex-col border-white w-100 h-100">
+                            <div class="col-span-2 row-span-2 border bg-white p-2 rounded-lg flex gap-2 flex-col border-white">
                                 <section id="actions" class="flex items-center gap-2 justify-end">
                                     <a href="{{ route("barbers.edit", $barber) }}">
                                         <i class="fa-solid fa-pen-to-square text-lemon"></i>

@@ -76,11 +76,6 @@
                             </div>
 
                             <div>
-                                <div class="font-bold">Years of exp:</div>
-                                <p>{{ $barber->experience_years }}</p>
-                            </div>
-
-                            <div>
                                 <div class="font-bold">Services:</div>
                                 <p>
                                     @foreach ($barber->services as $service)
@@ -114,7 +109,7 @@
                             </div>
                         </section>
 
-                        <!-- Profile picture -->
+                        <!-- Avatar (could possibly be a profile picture in the future) -->
                         <section class="">
                             <div class="flex bg-gray-600 justify-center items-center border border-gray-500 rounded-full w-[80px] h-[80px] text-center">
                                 <p class="text-5xl text-white">{{ ucfirst($barber->user->name)[0] }}</p>

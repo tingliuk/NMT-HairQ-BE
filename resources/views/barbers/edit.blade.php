@@ -1,4 +1,6 @@
 <x-app-layout>
+    @vite(['resources/js/barberServices.js'])
+
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <div class="flex gap-3">
@@ -106,9 +108,9 @@
                                     class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-lemon focus:border-transparent text-charcoal bg-white transition-colors duration-200">
                                 @foreach ($titles as $title)
                                     @if ($barber->title == $title)
-                                        <option value="{{ $title }}" selected>{{ $title }}</option>
+                                        <option value="{{ $title }}" {{ old('title') ? 'selected' : '' }}>{{ $title }}</option>
                                     @else
-                                        <option value="{{ $title }}">{{ $title }}</option>
+                                        <option value="{{ $title }}" {{ old('title') ? 'selected' : '' }}>{{ $title }}</option>
                                     @endif
                                 @endforeach
                             </select>
@@ -168,16 +170,23 @@
                             <p class="text-xs text-gray-500">* Select one or more services for this barber.</p>
                             <div class="space-y-2 max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-3">
                                 @if($services->count() > 0)
-                                    @foreach($services as $service)
-                                        <section class="flex flex-col gap-2 mb-2">
+                                    <section class="flex flex-col gap-2 mb-2">
+                                        <label for="select_all_services" class="flex items-center gap-2">
+                                            <input type="checkbox" id="select_all_services" name="select_all_services" value="all"
+                                                   class="rounded border-gray-300 text-lemon focus:ring-lemon"
+                                                {{ count($services) === count($assignedServiceIds) ? 'checked' : '' }} />
+                                            <span class="text-sm text-charcoal">Select All</span>
+                                        </label>
+
+                                        @foreach($services as $service)
                                             <label for="services_ids[]" class="flex items-center gap-2">
                                                 <input type="checkbox" name="services_ids[]" value="{{ $service->id }}"
                                                        class="rounded border-gray-300 text-lemon focus:ring-lemon"
                                                     {{ in_array($service->id, old('services_id', $assignedServiceIds)) ? 'checked' : '' }} />
                                                 <span class="text-sm text-charcoal">{{ $service->name }}</span>
                                             </label>
-                                        </section>
-                                    @endforeach
+                                        @endforeach
+                                    </section>
                                 @else
                                     <p class="text-sm text-gray-500 italic">No services available for assignment</p>
                                 @endif

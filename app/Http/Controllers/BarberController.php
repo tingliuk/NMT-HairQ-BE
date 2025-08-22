@@ -37,7 +37,7 @@ class BarberController extends Controller
 
         if (! empty($search)) {
             $query->whereHas('user', function ($query) use ($search) {
-                $query->where('name', 'LIKE', "%$search%");
+                $query->where('name', 'LIKE', "%{$search}%");
             });
         }
 
