@@ -76,22 +76,8 @@
                         </div>
                     </div>
 
-                    <!-- Barber -->
+                    <!-- status -->
                     <div>
-                        <label class="block text-sm font-medium text-charcoal mb-2">Barber:</label>
-                        <div class="p-3 bg-gray-50 rounded-md border">
-                            <p class="text-gray-900">
-                                @if($service->barbers->count())
-                                    {{ $service->barbers->pluck('user.name')->join(', ') }}
-                                @else
-                                    Any available barber
-                                @endif
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- Status -->
-                    <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-charcoal mb-2">Status:</label>
                         <div class="p-3 bg-gray-50 rounded-md border">
                             <div class="flex items-center space-x-2">
@@ -123,7 +109,7 @@
                 </div>
 
                 <div class="flex items-center justify-end mt-8 pt-6 border-t border-gray-200 space-x-3">
-                    <a href="{{ route('locations.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
+                    <a href="{{ route('categories-services.index') }}" class="text-gray-500 hover:text-gray-900 transition-colors duration-200 flex items-center space-x-2">
                         <i class="fa-solid fa-arrow-left mr-2"></i>
                         Back to Service Overview
                     </a>

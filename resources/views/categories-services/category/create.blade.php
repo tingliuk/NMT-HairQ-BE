@@ -24,7 +24,7 @@
                         <!-- Category Name -->
                         <div>
                             <x-input-label for="name" :value="__('Category Name')" class="text-charcoal font-medium" />
-                            <x-text-input id="name" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="text" name="name" :value="old('name')" required autofocus placeholder="e.g., Hair Cuts, Beard Services" />
+                            <x-text-input id="name" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="text" name="name" :value="old('name')"  />
                             <x-input-error :messages="$errors->get('name')" class="mt-2" />
                         </div>
 
@@ -42,7 +42,7 @@
                         <!-- Description -->
                         <div class="md:col-span-2">
                             <x-input-label for="description" :value="__('Description')" class="text-charcoal font-medium" />
-                            <textarea id="description" name="description" rows="3" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm" placeholder="Brief description of the category (optional)">{{ old('description') }}</textarea>
+                            <textarea id="description" name="description" rows="3" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm" placeholder="optional" >{{ old('description') }}</textarea>
                             <x-input-error :messages="$errors->get('description')" class="mt-2" />
                         </div>
                     </div>
@@ -51,11 +51,10 @@
 
                     <div class="flex items-center justify-end mt-8 pt-6 border-t border-gray-200">
                         <a href="{{ route('categories-services.index') }}" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 mr-3">
-                            Cancel
+                            Back to Categories overview
                         </a>
                         <button type="submit" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
-                            <i class="fa-solid fa-plus mr-2"></i>
-                            Create Category
+                            Save
                         </button>
                     </div>
                 </form>

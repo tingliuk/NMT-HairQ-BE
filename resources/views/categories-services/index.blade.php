@@ -5,13 +5,6 @@
                 <h1 class="text-3xl font-bold text-charcoal mb-2">Categories and Services</h1>
                 <p class="text-gray-600">Manage Categories and Services</p>
             </div>
-            @can('manage_services')
-                <a href="{{ route('services.create') }}"
-                   class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
-                    <i class="fa-solid fa-plus mr-2"></i>
-                    Add Service
-                </a>
-            @endcan
         </div>
     </x-slot>
 
@@ -25,37 +18,51 @@
         $totalBarbers       = $totalBarbers ?? (\App\Models\Barber::count() ?? 0);
     @endphp
 
-    <div x-data="{ showAllCategories: false, openLoc:false, openStatus:false }" class="grid grid-cols-1 md:grid-cols-4 gap-6">
+    <div x-data="{ openLoc:false, openStatus:false }" class="grid grid-cols-1 md:grid-cols-4 gap-6">
         {{-- Categories Sidebar --}}
-        <div class="space-y-4">
+        <div class="bg-gray-50 rounded-xl p-6 border border-gray-200 shadow-sm">
+          <div class="space-y-4">
             <div class="flex justify-between items-center">
                 <h2 class="text-xl font-semibold">Categories</h2>
-                @can('manage_categories')
-                    <a href="{{ route('categories.create') }}"
-                       class="bg-lemon hover:bg-citrus text-white px-4 py-2 rounded-lg text-sm flex items-center space-x-1">
-                        <i class="fa-solid fa-plus mr-1"></i>
-                        Add Category
+                <div class="flex items-center space-x-2">
+                    @can('manage_categories')
+                        <a href="{{ route('categories.create') }}"
+                           class="bg-lemon hover:bg-citrus text-white px-3 py-2 rounded-lg text-sm flex items-center space-x-1">
+                            <i class="fa-solid fa-plus mr-1"></i>
+                            Add Category
+                        </a>
+                    @endcan
+                    {{-- Reset button for categories --}}
+                    <a href="{{ route('categories-services.index', [
+                            'status' => $selectedStatus,
+                            'location_id' => $selectedLocationId,
+                            // Don't keep search term when resetting category
+                        ]) }}"
+                       class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-2 rounded-lg text-sm">
+                        Reset
                     </a>
-                @endcan
+                </div>
             </div>
 
-            <div class="space-y-3">
-                @foreach($categories as $i => $category)
+            {{-- Instruction text --}}
+            <p class="text-sm text-gray-500 italic">Click on one category to show the services</p>
+
+            {{-- Categories with scroll --}}
+            <div class="space-y-3 {{ $categories->count() > 5 ? 'max-h-[40rem] overflow-y-auto' : '' }}">
+                @foreach($categories as $category)
                     <div
-                        x-show="showAllCategories || {{ $i }} < 8"
-                        class="p-4 bg-white rounded-xl shadow hover:shadow-md transition relative border
-                            {{ (string)$selectedCategoryId === (string)$category->id ? 'ring-2 ring-lemon' : '' }}">
+                        class="mt-3 p-4 rounded-xl shadow hover:shadow-md transition relative border cursor-pointer
+                            {{ (string)$selectedCategoryId === (string)$category->id ? 'bg-gray-300 ' : 'bg-white' }}"
+                        onclick="window.location.href='{{ route('categories-services.index', [
+                                'category_id' => $category->id,
+                                'status'      => $selectedStatus,
+                                'location_id' => $selectedLocationId,
+                                // Don't keep search term when selecting category
+                            ]) }}'">
                         <div class="flex justify-between items-center">
-                            <a
-                                href="{{ route('categories-services.index', [
-                                        'category_id' => $category->id,
-                                        // clear location when picking a category (per your requirement)
-                                        'status'      => $selectedStatus,
-                                        'q'           => $q,
-                                    ]) }}"
-                                class="font-bold text-gray-800 hover:text-citrus">
+                            <span class="font-bold text-gray-800">
                                 {{ $category->name }}
-                            </a>
+                            </span>
 
                             <span class="px-2 py-1 text-xs rounded-full
                                 {{ $category->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
@@ -68,7 +75,7 @@
                         </p>
 
                         {{-- Category Actions --}}
-                        <div class="flex justify-end space-x-2 mt-2">
+                        <div class="flex justify-end space-x-2 mt-2" onclick="event.stopPropagation();">
                             <a href="{{ route('categories.show', $category) }}" class="text-blueberry hover:text-citrus transition-colors duration-200">
                                 <i class="fa-solid fa-eye"></i>
                             </a>
@@ -90,22 +97,14 @@
                     </div>
                 @endforeach
             </div>
-
-            @if($categories->count() > 6)
-                <button type="button"
-                        @click="showAllCategories = !showAllCategories"
-                        class="w-full mt-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg py-2 text-sm">
-                    <span x-show="!showAllCategories">More</span>
-                    <span x-show="showAllCategories">Show Less</span>
-                </button>
-            @endif
+          </div>
         </div>
 
         {{-- Services Table --}}
         <div class="md:col-span-3">
-            {{-- Services Header - Aligned with Categories Header --}}
+            {{-- Services Header with Add Service Button --}}
             <div class="flex justify-between items-center mb-4">
-                {{-- Context heading - aligned with Categories --}}
+                {{-- Context heading --}}
                 <div>
                     @if($selectedCategoryId)
                         <h2 class="text-xl font-semibold">
@@ -122,31 +121,25 @@
                     @endif
                 </div>
 
-                {{-- Reset Button --}}
-                <a href="{{ route('categories-services.index') }}"
-                   class="bg-gray-100 hover:bg-gray-200 px-3 py-2 rounded-lg text-sm">
-                    Reset
-                </a>
+                {{-- Add Service Button - Same line as heading --}}
+                @can('manage_services')
+                    <a href="{{ route('services.create') }}"
+                       class="bg-lemon hover:bg-citrus text-white px-3 py-2 rounded-lg text-sm transition-colors duration-200 flex items-center space-x-1">
+                        <i class="fa-solid fa-plus mr-1"></i>
+                        Add Service
+                    </a>
+                @endcan
             </div>
-            {{-- Search and Filters - All on same line --}}
-            <div class="flex items-center gap-2 mb-4 flex-wrap">
+
+            {{-- Search and Filters - All on same line with better spacing --}}
+            <div class="flex items-center gap-4 mb-4 flex-wrap">
                 {{-- Search --}}
                 <form method="GET" action="{{ route('categories-services.index') }}" class="flex items-center gap-2">
-                    {{-- Keep current selections --}}
-                    @if($selectedCategoryId)
-                        <input type="hidden" name="category_id" value="{{ $selectedCategoryId }}">
-                    @endif
-                    @if($selectedLocationId)
-                        <input type="hidden" name="location_id" value="{{ $selectedLocationId }}">
-                    @endif
-                    @if($selectedStatus)
-                        <input type="hidden" name="status" value="{{ $selectedStatus }}">
-                    @endif
-
+                    {{-- Don't keep current selections for search - search from all services --}}
                     <input type="text" name="q" value="{{ $q }}" placeholder="Search name or description"
-                           class="border rounded-lg px-3 py-2 text-sm w-72"
+                           class="border rounded-lg px-3 py-2 text-sm w-80"
                            autocomplete="off">
-                    <button class="bg-gray-200 hover:bg-gray-300 px-3 py-2 rounded-lg text-sm transition-colors">
+                    <button class="bg-lemon hover:bg-citrus text-white px-3 py-2 rounded-lg text-sm transition-colors">
                         Search
                     </button>
                 </form>
@@ -155,7 +148,11 @@
                 <div class="relative">
                     <button type="button" @click="openLoc=!openLoc; openStatus=false"
                             class="bg-gray-200 hover:bg-gray-300 px-3 py-2 rounded-lg text-sm flex items-center transition-colors">
-                        Filter by Location
+                        @if($selectedLocationId && isset($locations))
+                            {{ optional($locations->firstWhere('id', $selectedLocationId))->name }}
+                        @else
+                            Filter by Location
+                        @endif
                         <i class="fa-solid fa-chevron-down ml-2 text-xs"></i>
                     </button>
                     <div x-show="openLoc" @click.outside="openLoc=false"
@@ -163,10 +160,10 @@
                         
                         @foreach($locations as $loc)
                             <a href="{{ route('categories-services.index', [
+                                    'category_id' => $selectedCategoryId,
                                     'location_id' => $loc->id,
-                                    // requirement: no category should be selected when filtering by location
                                     'status'      => $selectedStatus,
-                                    'q'           => $q,
+                                    // Don't keep search term when filtering by location
                                 ]) }}"
                                class="block px-3 py-2 rounded hover:bg-gray-100 text-sm
                                       {{ (string)$selectedLocationId === (string)$loc->id ? 'bg-lemon text-white hover:bg-lemon' : '' }}">
@@ -180,7 +177,11 @@
                 <div class="relative">
                     <button type="button" @click="openStatus=!openStatus; openLoc=false"
                             class="bg-gray-200 hover:bg-gray-300 px-3 py-2 rounded-lg text-sm flex items-center transition-colors">
-                        Filter by Status
+                        @if($selectedStatus)
+                            {{ ucfirst($selectedStatus) }}
+                        @else
+                            Filter by Status
+                        @endif
                         <i class="fa-solid fa-chevron-down ml-2 text-xs"></i>
                     </button>
                     <div x-show="openStatus" @click.outside="openStatus=false"
@@ -190,7 +191,7 @@
                                 'category_id' => $selectedCategoryId,
                                 'location_id' => $selectedLocationId,
                                 'status'      => 'active',
-                                'q'           => $q,
+                                // Don't keep search term when filtering by status
                             ]) }}"
                            class="block px-3 py-2 rounded hover:bg-gray-100 text-sm {{ $selectedStatus==='active' ? 'bg-lemon text-white hover:bg-lemon' : '' }}">
                             Active
@@ -199,13 +200,22 @@
                                 'category_id' => $selectedCategoryId,
                                 'location_id' => $selectedLocationId,
                                 'status'      => 'inactive',
-                                'q'           => $q,
+                                // Don't keep search term when filtering by status
                             ]) }}"
                            class="block px-3 py-2 rounded hover:bg-gray-100 text-sm {{ $selectedStatus==='inactive' ? 'bg-lemon text-white hover:bg-lemon' : '' }}">
                             Inactive
                         </a>
                     </div>
                 </div>
+
+                {{-- Reset Button for filters only --}}
+                <a href="{{ route('categories-services.index', [
+                        'category_id' => $selectedCategoryId,
+                        'q' => $q,
+                    ]) }}"
+                   class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-2 rounded-lg text-sm">
+                    Reset Filters
+                </a>
             </div>
             
 

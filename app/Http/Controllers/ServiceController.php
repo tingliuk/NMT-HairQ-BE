@@ -11,28 +11,19 @@ use Illuminate\Http\Request;
 class ServiceController
 {
     /**
-     * Display a listing of services.
-     */
-    public function index()
-    {
-        // Eager load services to avoid N+1 queries
-        $services = Service::with('category')->get();
-
-        return view('categories-services.index', compact('services'));
-    }
-
-    /**
      * Summary of create
      * @return \Illuminate\Contracts\View\View
      */
-    public function create()
+    public function create(Request $request)
     {
         $categories = Category::all();
         $locations = Location::all();
         $barbers = Barber::with('user')->get();
         
+        // Get the pre-selected category ID from URL parameter
+        $preSelectedCategoryId = $request->get('category_id');
 
-        return view('categories-services.service.create', compact('categories', 'locations', 'barbers'));
+        return view('categories-services.service.create', compact('categories', 'locations', 'barbers', 'preSelectedCategoryId'));
     }
 
     /**
@@ -131,26 +122,7 @@ class ServiceController
      */
     public function destroy(Service $service)
     {
-        // $issues = [];
     
-        // // check if the service has any bookings
-        // $bookingsCount = $service->bookings()->count();
-        // if ($bookingsCount > 0) {
-        //     $issues[] = "{$bookingsCount} bookings";
-        // }
-        
-        // // check if there are any active bookings
-        // $activeBookingsCount = $service->bookings()->where('status', 'confirmed')->count();
-        // if ($activeBookingsCount > 0) {
-        //     $issues[] = "{$activeBookingsCount} active bookings";
-        // }
-        
-        // if (!empty($issues)) {
-        //     $issueText = implode(', ', $issues);
-        //     return redirect()->route('categories-services.index')
-        //                     ->with('error', "Cannot delete service '{$service->name}'. It has {$issueText}. Please resolve these first.");
-        // }
-
         // Detach locations and barbers before deleting
         $service->locations()->detach();
         $service->barbers()->detach();

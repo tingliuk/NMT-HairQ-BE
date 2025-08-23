@@ -120,7 +120,7 @@
             <li>
                 <a href="{{ route('categories-services.index') }}" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200">
                 <i class="fa-solid fa-list mr-3"></i>
-                    {{ __('Categories&Services') }}
+                    {{ __('Categories & Services') }}
                 </a>
             </li>
             @endcan

@@ -24,7 +24,7 @@
                         <!-- Service Name -->
                         <div>
                             <x-input-label for="name" :value="__('Service Name')" class="text-charcoal font-medium" />
-                            <x-text-input id="name" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="text" name="name" :value="old('name')" required autofocus placeholder="e.g., Buzz Cuts, Beard Trim" />
+                            <x-text-input id="name" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="text" name="name" :value="old('name')"  />
                             <x-input-error :messages="$errors->get('name')" class="mt-2" />
                         </div>
 
@@ -44,7 +44,8 @@
                             <select id="category_id" name="category_id" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm" required>
                                 <option value="">Select a category</option>
                                 @foreach($categories as $category)
-                                    <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>
+                                    <option value="{{ $category->id }}" 
+                                        {{ (old('category_id') == $category->id || $preSelectedCategoryId == $category->id) ? 'selected' : '' }}>
                                         {{ $category->name }}
                                     </option>
                                 @endforeach
@@ -62,9 +63,20 @@
                             <x-input-error :messages="$errors->get('price')" class="mt-2" />
                         </div>
 
+                        
+
                         <!-- Location -->
                         <div class="md:col-span-1">
-                            <x-input-label for="locations" :value="__('Locations (hold Ctrl/Cmd to select multiple)')" class="text-charcoal font-medium" />
+                            <x-input-label for="locations" :value="__('Locations')" class="text-charcoal font-medium" />
+                            
+                            <!-- Select All checkbox -->
+                            <div class="mt-2 mb-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="select-all-locations" class="rounded border-gray-300 text-lemon focus:ring-lemon">
+                                    <span class="ml-2 text-sm text-gray-700 font-medium">Select All Locations</span>
+                                </label>
+                            </div>
+                            
                             <select id="locations" name="locations[]" multiple
                                     class="block mt-1 w-full h-36 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
                                 @foreach($locations as $location)
@@ -74,24 +86,16 @@
                                     </option>
                                 @endforeach
                             </select>
+                            <p class="text-xs text-gray-500 mt-1">Hold Ctrl to select multiple locations</p>
                             <x-input-error :messages="$errors->get('locations')" class="mt-2" />
                         </div>
-                        <!-- Barber -->
-                        <div class="md:col-span-1">
-                            <x-input-label for="barbers" :value="__('Barbers (hold Ctrl/Cmd to select multiple)')" class="text-charcoal font-medium" />
-                            <select id="barbers" name="barbers[]" multiple
-                                    class="block mt-1 w-full h-36 border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm">
-                                @foreach($barbers as $barber)
-                                    <option value="{{ $barber->id }}"
-                                        @if(collect(old('barbers', []))->contains($barber->id)) selected @endif>
-                                        {{ $barber->user->name ?? 'Unknown Barber' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <x-input-error :messages="$errors->get('barbers')" class="mt-2" />
-                        </div>
-                                
 
+                        <!-- Description -->
+                        <div class="md:col-span-1">
+                            <x-input-label for="description" :value="__('Description')" class="text-charcoal font-medium mt-8" />
+                            <textarea id="description" name="description" rows="5" class="block mt-2 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm" placeholder="optional">{{ old('description') }}</textarea>
+                            <x-input-error :messages="$errors->get('description')" class="mt-2" />
+                        </div>
 
                         <!-- Status -->
                         <div class="md:col-span-2">
@@ -102,13 +106,6 @@
                             </select>
                             <x-input-error :messages="$errors->get('status')" class="mt-2" />
                         </div>
-
-                        <!-- Description -->
-                        <div class="md:col-span-2">
-                            <x-input-label for="description" :value="__('Description')" class="text-charcoal font-medium" />
-                            <textarea id="description" name="description" rows="3" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent rounded-md shadow-sm" placeholder="Brief description of the service (optional)">{{ old('description') }}</textarea>
-                            <x-input-error :messages="$errors->get('description')" class="mt-2" />
-                        </div>
                     </div>
 
                     <div class="flex items-center justify-end mt-8 pt-6 border-t border-gray-200">
@@ -117,7 +114,6 @@
                             Back to service overview
                         </a>
                         <button type="submit" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
-                            <i class="fa-solid fa-save mr-2"></i>
                             Save
                         </button>
                     </div>
@@ -126,3 +122,23 @@
         </div>
     </div>
 </x-app-layout>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAllCheckbox = document.getElementById('select-all-locations');
+    const locationsSelect = document.getElementById('locations');
+    
+    selectAllCheckbox.addEventListener('change', function() {
+        const options = locationsSelect.querySelectorAll('option');
+        options.forEach(option => {
+            option.selected = this.checked;
+        });
+    });
+    
+    // Update "Select All" checkbox when individual options change
+    locationsSelect.addEventListener('change', function() {
+        const allOptions = this.querySelectorAll('option');
+        const selectedOptions = this.querySelectorAll('option:checked');
+        selectAllCheckbox.checked = allOptions.length === selectedOptions.length;
+    });
+});
+</script>

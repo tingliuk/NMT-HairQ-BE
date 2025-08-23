@@ -16,7 +16,7 @@ class CategoryServiceController extends Controller
         $categoryId = $request->integer('category_id');
         $q = $request->string('q')->toString();
         $status = $request->input('status');       // 'active', 'inactive', or null
-        $locationId = $request->integer('location_id'); // when set, ignore category
+        $locationId = $request->integer('location_id');
 
         // Left: categories with service counts
         $categories = Category::withCount('services')
@@ -34,11 +34,15 @@ class CategoryServiceController extends Controller
             ->withCount(['locations', 'barbers'])// gives locations_count & barbers_count
             ->orderBy('status', 'asc')
             ->orderBy('created_at', 'desc');
-        // If location filter is set, list services offered at that location (ignore category)
+
+        // Apply category filter first if set
+        if ($categoryId) {
+            $servicesQuery->where('category_id', $categoryId);
+        }
+
+        // Apply location filter (works with or without category filter)
         if ($locationId) {
             $servicesQuery->whereHas('locations', fn ($q) => $q->where('locations.id', $locationId));
-        } elseif ($categoryId) {
-            $servicesQuery->where('category_id', $categoryId);
         }
 
         // Status filter
@@ -57,14 +61,25 @@ class CategoryServiceController extends Controller
         }
 
         // Pagination, keep query string for filters
-        $services = $servicesQuery->paginate(25)->withQueryString();
+        $services = $servicesQuery->paginate(15)->withQueryString();
 
-        // For filters dropdowns
-        $locations = Location::select('id', 'name')
-            ->orderBy('name')
-            ->get()
-            ->unique('name')
-            ->values();
+        // For filters dropdowns - if category is selected, only show locations that have services in that category
+        if ($categoryId) {
+            $locations = Location::select('id', 'name')
+                ->whereHas('services', function ($q) use ($categoryId) {
+                    $q->where('category_id', $categoryId);
+                })
+                ->orderBy('name')
+                ->get()
+                ->unique('name')
+                ->values();
+        } else {
+            $locations = Location::select('id', 'name')
+                ->orderBy('name')
+                ->get()
+                ->unique('name')
+                ->values();
+        }
 
         // Selected category (for header)
         $selectedCategory = $categoryId ? $categories->firstWhere('id', $categoryId) : null;
