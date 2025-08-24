@@ -69,7 +69,6 @@ class Location extends Model
      */
     public function getDayHours($day)
     {
-        $day = strtolower($day);
         $hours = $this->opening_hours[$day] ?? null;
 
         if (! $hours || ($hours['closed'] ?? false)) {
@@ -77,7 +76,7 @@ class Location extends Model
         }
 
         if (isset($hours['open']) && isset($hours['close'])) {
-            return $this->formatTime($hours['open']) . ' - ' . $this->formatTime($hours['close']);
+            return $hours['open'] . ' - ' . $hours['close'];
         }
 
         return 'Not set';
@@ -88,21 +87,9 @@ class Location extends Model
      */
     public function getAllOpeningHours()
     {
-        return collect(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
-            ->mapWithKeys(fn ($day) => [ucfirst($day) => $this->getDayHours($day)])
+        return collect(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+            ->mapWithKeys(fn ($day) => [$day => $this->getDayHours($day)])
             ->toArray();
-    }
-
-    /**
-     * Format time for display
-     */
-    private function formatTime($time)
-    {
-        if (! $time) {
-            return '';
-        }
-        
-        return Carbon::createFromFormat('H:i', $time)->format('H:i');
     }
 
     /**
@@ -115,8 +102,7 @@ class Location extends Model
             return false;
         }
 
-        $now = Carbon::now();
-        $dayOfWeek = strtolower($now->format('l'));
+        $dayOfWeek = Carbon::now()->format('l');
         
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
 
@@ -124,10 +110,7 @@ class Location extends Model
             return false;
         }
 
-        if (isset($hours['open']) && isset($hours['close'])) {
-            $openTime = Carbon::createFromFormat('H:i', $hours['open']);
-            $closeTime = Carbon::createFromFormat('H:i', $hours['close']);
-            
+        if (isset($hours['open']) && isset($hours['close'])) {        
             return $now->between($openTime, $closeTime);
         }
 
@@ -153,14 +136,38 @@ class Location extends Model
     public static function getDefaultOpeningHours()
     {
         return [
-            'monday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'tuesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'wednesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
-            'sunday' => ['open' => null, 'close' => null, 'closed' => true],
+            'Monday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Tuesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Wednesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
+            'Sunday' => ['open' => null, 'close' => null, 'closed' => true],
         ];
+    }
+
+      /**
+     * Get business status class
+     */
+    public function getStatusClass()
+    {
+        return match($this->status) {
+            'active' => 'bg-green-100 text-green-800',
+            'maintenance' => 'bg-yellow-100 text-yellow-800',
+            'inactive' => 'bg-red-100 text-red-800',
+            default => 'bg-gray-100 text-gray-800'
+        };
+    }
+
+    /**
+     * Get business open status class
+     */
+    public function getOpenClass()
+    {
+        return match($this->isCurrentlyOpen()) {
+            true => 'bg-blue-100 text-blue-800',
+            false => 'bg-gray-100 text-gray-800',
+        };
     }
 
     /**

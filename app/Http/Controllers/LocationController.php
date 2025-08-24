@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Http\Requests\LocationRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -14,18 +15,22 @@ class LocationController extends Controller
      */
     public function index(): View
     {
-        $locations = Location::all()->sortBy([
-            // First sort: operational and open locations by busiest first
-            function ($location) {
-                if ($location->status === 'active' && $location->isCurrentlyOpen()) {
-                    return -$location->getCurrentWaitTime();
-                }
+        $locations = Location::with(['users', 'barbers', 'admins'])
+            ->get()
+            ->sortBy([
+                // Active locations first
+                fn($location) => match($location->status) {
+                    'active' => 0,
+                    'maintenance' => 1,                 
+                    'inactive' => 2,
+                },
 
-                return 999;
-            },
-            // Second sort: by name for locations with same priority
-            'name',
-        ]);
+                // Open locations second
+                fn($location) => $location->isCurrentlyOpen()? 0 : 1,
+
+                // Busiest locations third
+                fn($location) =>  -$location->getCurrentWaitTime(),
+            ]);
         
         return view('locations.index', compact('locations'));
     }
@@ -41,19 +46,9 @@ class LocationController extends Controller
     /**
      * Store a newly created location in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(LocationRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'address' => 'nullable|string|max:500',
-            'phone' => 'nullable|string|max:20',
-            'email' => 'nullable|email|max:255',
-            'status' => 'required|in:active,inactive,maintenance',
-            'opening_hours' => 'nullable|array',
-            'opening_hours.*.open' => 'nullable|date_format:H:i',
-            'opening_hours.*.close' => 'nullable|date_format:H:i|after:opening_hours.*.open',
-            'opening_hours.*.closed' => 'boolean',
-        ]);
+        $validated = $request->validated();
 
         if (! isset($validated['opening_hours'])) {
             $validated['opening_hours'] = Location::getDefaultOpeningHours();
@@ -84,19 +79,9 @@ class LocationController extends Controller
     /**
      * Update the specified location in storage.
      */
-    public function update(Request $request, Location $location): RedirectResponse
+    public function update(LocationRequest $request, Location $location): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'address' => 'nullable|string|max:500',
-            'phone' => 'nullable|string|max:20',
-            'email' => 'nullable|email|max:255',
-            'status' => 'required|in:active,inactive,maintenance',
-            'opening_hours' => 'nullable|array',
-            'opening_hours.*.open' => 'nullable|date_format:H:i',
-            'opening_hours.*.close' => 'nullable|date_format:H:i|after:opening_hours.*.open',
-            'opening_hours.*.closed' => 'boolean',
-        ]);
+        $validated = $request->validated();
 
         if (! isset($validated['opening_hours'])) {
             $validated['opening_hours'] = Location::getDefaultOpeningHours();
