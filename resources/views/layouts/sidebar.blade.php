@@ -9,7 +9,7 @@
 
         @auth
         <div class="px-3 py-1 bg-blueberry text-gray-300 text-xs rounded-md font-medium">
-            {{ Auth::user()->roles?->first()?->name ?? 'No Role' }}    
+            {{ Auth::user()->roles?->first()?->name ?? 'No Role' }}
         </div>
         @endauth
     </div>
@@ -117,11 +117,34 @@
             @endcan
 
             @canany(['manage_services', 'manage_categories', 'view_services', 'view_categories'])
-            <li>
-                <a href="{{ route('categories-services.index') }}" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200">
-                <i class="fa-solid fa-list mr-3"></i>
-                    {{ __('Categories & Services') }}
-                </a>
+            <li class="text-gray-300 hover:text-white transition-colors duration-200">
+                <details class="group">
+                    <summary class="flex items-center justify-between px-3 py-3 cursor-pointer">
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-list mr-3"></i>
+                            {{ __('Services & Categories') }}
+                        </div>
+                        <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200"></i>
+                    </summary>
+                    <ul class="ml-6 mt-2 space-y-1">
+                        @can('view_services')
+                        <li>
+                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                                <i class="fa-solid fa-list mr-3 text-xs"></i>
+                                {{ __('Services') }}
+                            </a>
+                        </li>
+                        @endcan
+                        @can('view_categories')
+                        <li>
+                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                                <i class="fa-solid fa-list mr-3 text-xs"></i>
+                                {{ __('Categories') }}
+                            </a>
+                        </li>
+                        @endcan
+                    </ul>
+                </details>
             </li>
             @endcan
 
@@ -155,7 +178,7 @@
                         @endcan
                         @can('manage_barbers')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('barbers.index') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
                                 <i class="fa-solid fa-scissors mr-3 text-xs"></i>
                                 {{ __('Barbers') }}
                             </a>
@@ -231,4 +254,4 @@
         </ul>
     </nav>
     @endauth
-</aside> 
+</aside>
