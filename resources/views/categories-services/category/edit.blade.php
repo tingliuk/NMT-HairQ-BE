@@ -54,7 +54,6 @@
                             Back to Category List
                         </a>
                         <button type="submit" class="bg-lemon hover:bg-citrus text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200 flex items-center space-x-2">
-                            <i class="fa-solid fa-save mr-2"></i>
                             Save Changes
                         </button>
                     </div>

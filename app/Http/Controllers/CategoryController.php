@@ -7,17 +7,7 @@ use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
-    /**
-     * Display a listing of categories with their services.
-     */
-    public function index()
-    {
-        // Eager load services to avoid N+1 queries
-        $categories = Category::with('services')->get();
-
-        return view('categories-services.index', compact('categories'));
-    }
-
+   
     /**
          * Show the form for creating a new category.
          */
