@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Location;
 use App\Http\Requests\LocationRequest;
+use App\Models\Location;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class LocationController extends Controller
@@ -19,17 +18,17 @@ class LocationController extends Controller
             ->get()
             ->sortBy([
                 // Active locations first
-                fn($location) => match($location->status) {
+                fn ($location) => match($location->status) {
                     'active' => 0,
-                    'maintenance' => 1,                 
+                    'maintenance' => 1,
                     'inactive' => 2,
                 },
 
                 // Open locations second
-                fn($location) => $location->isCurrentlyOpen()? 0 : 1,
+                fn ($location) => $location->isCurrentlyOpen()? 0 : 1,
 
                 // Busiest locations third
-                fn($location) =>  -$location->getCurrentWaitTime(),
+                fn ($location) => -$location->getCurrentWaitTime(),
             ]);
         
         return view('locations.index', compact('locations'));

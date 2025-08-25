@@ -65,18 +65,20 @@ class Location extends Model
     }
 
     /**
-     * Get formatted opening hours for a specific day
+     * Get opening hours for a specific day
      */
     public function getDayHours($day)
     {
         $hours = $this->opening_hours[$day] ?? null;
+        $openTime = $hours['open'] ?? null;
+        $closeTime = $hours['close'] ?? null;
 
-        if (! $hours || ($hours['closed'] ?? false)) {
+        if (! $hours || ! $closeTime) {
             return 'Closed';
         }
 
-        if (isset($hours['open']) && isset($hours['close'])) {
-            return $hours['open'] . ' - ' . $hours['close'];
+        if ($openTime && $closeTime) {
+            return $openTime . ' - ' . $closeTime;
         }
 
         return 'Not set';
@@ -106,12 +108,15 @@ class Location extends Model
         
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
 
-        if (! $hours || ($hours['closed'] ?? false)) {
+        $openTime = $hours['open'] ?? null;
+        $closeTime = $hours['close'] ?? null;
+
+        if (! $hours || ! $closeTime) {
             return false;
         }
 
-        if (isset($hours['open']) && isset($hours['close'])) {        
-            return $now->between($openTime, $closeTime);
+        if ($openTime && $closeTime) {
+            return now()->between($openTime, $closeTime);
         }
 
         return false;
@@ -146,7 +151,7 @@ class Location extends Model
         ];
     }
 
-      /**
+    /**
      * Get business status class
      */
     public function getStatusClass()
