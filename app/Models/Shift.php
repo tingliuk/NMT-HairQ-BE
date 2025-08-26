@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Shift model
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Relationships
  * @property-read Barber                $barber
  * @property-read Location              $location
+ * @property-read ShiftBreak            $break
  *
  * Query Scopes
  * @method static Builder forBarber     (int $barberId)
@@ -34,10 +36,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @method static Builder overlapping   (Carbon $from, Carbon $to)
  * @method static Builder betweenLocal  (Carbon $from, Carbon $to)
  * @method static Builder onLocalDay    (Carbon $day)
- *
- * Helpers
- * @method int getShiftDurationInMinutes()
- * @method static getWeeklyMinutes(int $barberId, int $locationId, Carbon $weekStartLocal)
  */
 class Shift extends Model
 {
@@ -54,6 +52,8 @@ class Shift extends Model
         'ends_at' => 'datetime',
     ];
 
+    protected $table = 'schedules';
+
     public function barber(): BelongsTo
     {
         return $this->belongsTo(Barber::class);
@@ -64,11 +64,16 @@ class Shift extends Model
         return $this->belongsTo(Location::class);
     }
 
+    public function breaks(): HasMany
+    {
+        return $this->hasMany(ShiftBreak::class, 'schedule_id');
+    }
+
     /**
      * Calculates the duration of selected shift in minutes.
      * @return int
      */
-    public function getDurationOfShiftInMinutes(): int
+    public function getShiftDurationInMinutes(): int
     {
         if (! $this->starts_at || ! $this->ends_at) {
             return 0;
@@ -127,7 +132,7 @@ class Shift extends Model
     }
 
     /**
-     * Returns shifts that starts on selected calendar day
+     * Returns shifts that starts and ends on selected calendar day
      * @param Builder $builder
      * @param Carbon $day
      * @return Builder
@@ -153,23 +158,25 @@ class Shift extends Model
     public static function weeklyMinutesLocal(int $barberId, int $locationId, Carbon $weekStartLocal): int
     {
         $location = Location::findOrFail($locationId);
-        $hoursByDay = (array)($location->opening_hours ?? []);
+        $hoursByDay = $location->opening_hours;
+        if (empty($hoursByDay) || ! is_array($hoursByDay)) {
+            $hoursByDay = Location::getDefaultOpeningHours();
+        }
 
         $weekStart = $weekStartLocal->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
-        $weekEnd = $weekStart->copy()->addWeek()->startOfDay();
+        $weekEnd = $weekStart->copy()->addWeek();
 
         $shifts = static::query()
             ->forBarber($barberId)
             ->forLocation($locationId)
             ->where('starts_at', '<', $weekEnd->toDateTimeString())
             ->where('ends_at', '>', $weekStart->toDateTimeString())
-            ->get(['starts_at', 'ends_at']);
+            ->with(['breaks:id,schedule_id,starts_at,ends_at,is_paid'])
+            ->get(['id','starts_at','ends_at']);
 
         if ($shifts->isEmpty()) {
             return 0;
         }
-
-        $dowToKey = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
         $total = 0;
 
@@ -180,28 +187,38 @@ class Shift extends Model
                 continue;
             }
 
-            $cursor = $sStart->copy()->startOfDay();
-            while ($cursor->lt($sEnd)) {
-                $key = strtolower($cursor->format('l'));
-                $hours = $hoursByDay[$key] ?? null;
+            $key = strtolower($sStart->format('l')); // 'monday'..'sunday'
+            $hours = $hoursByDay[$key] ?? null;
 
-                if ($hours && empty($hours['closed']) && ! empty($hours['open']) && ! empty($hours['close'])) {
-                    $open = $cursor->copy()->setTimeFromTimeString($hours['open']);
-                    $close = $cursor->copy()->setTimeFromTimeString($hours['close']);
+            if ($hours && empty($hours['closed']) && ! empty($hours['open']) && ! empty($hours['close'])) {
+                $open = $sStart->copy()->setTimeFromTimeString($hours['open']);
+                $close = $sStart->copy()->setTimeFromTimeString($hours['close']);
 
-                    if ($close->gt($open)) {
-                        $winStart = $sStart->greaterThan($open) ? $sStart : $open;
-                        $winEnd = $sEnd->lessThan($close)     ? $sEnd   : $close;
+                if ($close->gt($open)) {
+                    $winStart = $sStart->greaterThan($open) ? $sStart : $open;
+                    $winEnd = $sEnd->lessThan($close) ? $sEnd : $close;
 
-                        if ($winEnd->gt($winStart)) {
-                            $total += $winStart->diffInMinutes($winEnd);
+                    if ($winEnd->gt($winStart)) {
+                        $blockMinutes = $winStart->diffInMinutes($winEnd);
+
+                        $breakMinutes = 0;
+                        foreach ($shift->breaks ?? [] as $br) {
+                            if ($br->is_paid) {
+                                continue;
+                            }
+                            if ($br->ends_at->gt($winStart) && $br->starts_at->lt($winEnd)) {
+                                $bs = $br->starts_at->greaterThan($winStart) ? $br->starts_at : $winStart;
+                                $be = $br->ends_at->lessThan($winEnd) ? $br->ends_at : $winEnd;
+                                if ($be->gt($bs)) {
+                                    $breakMinutes += $bs->diffInMinutes($be);
+                                }
+                            }
                         }
+                        $total += max(0, $blockMinutes - $breakMinutes);
                     }
                 }
-                $cursor->addDay();
             }
         }
-
         return $total;
     }
 }
