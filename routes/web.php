@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BarberController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
@@ -31,6 +32,11 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::middleware('permission:manage_admins')->group(function () {
         Route::resource('admins', AdminController::class);
         Route::get('/admins/{admin}/delete-with-reassignment', [AdminController::class, 'showDeleteWithReassignment'])->name('admins.delete-with-reassignment');
+    });
+
+    // Barber Management Routes
+    Route::middleware('permission:manage_barbers')->group(function () {
+        Route::resource('barbers', BarberController::class);
     });
 
     // Customer Management Routes (Barber, Admin & Super Admin)

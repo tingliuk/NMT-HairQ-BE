@@ -178,7 +178,7 @@
                         @endcan
                         @can('manage_barbers')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('barbers.index') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
                                 <i class="fa-solid fa-scissors mr-3 text-xs"></i>
                                 {{ __('Barbers') }}
                             </a>

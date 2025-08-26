@@ -15,11 +15,25 @@ class CustomerController extends Controller
      */
     public function index()
     {
+        // Validate input
+        $validated = request()->validate([
+            'search' => 'nullable|string|max:255',
+            'status' => 'nullable|boolean',
+            'member_years' => 'nullable|integer|min:0|max:11',
+            'location' => 'nullable|exists:locations,id',
+        ]);
+
+        // Use validated data
+        $search = $validated['search'] ?? null;
+        $status = $validated['status'] ?? null;
+        $memberYears = $validated['member_years'] ?? null;
+        $location = $validated['location'] ?? null;
+
         $customers = Customer::with('user')
-            ->search(request('search'))
-            ->status(request('status'))
-            ->memberYears(request('member_years'))
-            ->preferredLocation(request('location'))
+            ->search($search)
+            ->status($status)
+            ->memberYears($memberYears)
+            ->preferredLocation($location)
             ->orderBy('created_at', 'desc')
             ->paginate(25)
             ->withQueryString();
