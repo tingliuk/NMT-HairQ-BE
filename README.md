@@ -12,9 +12,9 @@
 
 - Secure login with staff access
 - View personal daily schedule
-- Mark clients as **arrived**, **no-show**, or **done**
+- Mark customers as **arrived**, **no-show**, or **done**
 - Block out time (e.g. lunch breaks)
-- View client profiles and service history
+- View customer profiles and service history
 - Add notes for future reference
 
 ### For Admin
