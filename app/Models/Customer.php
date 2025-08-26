@@ -34,7 +34,7 @@ class Customer extends Model
             'user',
             fn ($q) =>
         $q->where('name', 'like', "%{$term}%")
-            ->orWhere('email', 'like', "{$term}%")
+            ->orWhere('email', 'like', "%{$term}%")
             ->orWhere('phone', 'like', "{$term}%")
         );
     }
