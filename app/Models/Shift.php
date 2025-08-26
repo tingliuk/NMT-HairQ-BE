@@ -219,6 +219,7 @@ class Shift extends Model
                 }
             }
         }
+
         return $total;
     }
 }
