@@ -106,6 +106,7 @@ class BarberController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        $user->assignRole('barber');
         $user->locations()->attach($validated['location_ids']);
 
         $barber = Barber::create([
