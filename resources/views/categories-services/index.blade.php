@@ -45,7 +45,7 @@
             </div>
 
             {{-- Instruction text --}}
-            <p class="text-sm text-gray-500 italic">Click on one category to show the services</p>
+            <p class="text-sm text-gray-500 italic">Select a category to view its services</p>
 
             {{-- Categories with scroll --}}
             <div class="space-y-3 {{ $categories->count() > 5 ? 'max-h-[40rem] overflow-y-auto' : '' }}">
@@ -57,7 +57,6 @@
                                 'category_id' => $category->id,
                                 'status'      => $selectedStatus,
                                 'location_id' => $selectedLocationId,
-                                // Don't keep search term when selecting category
                             ]) }}'">
                         <div class="flex justify-between items-center">
                             <span class="font-bold text-gray-800">
@@ -123,7 +122,7 @@
 
                 {{-- Add Service Button - Same line as heading --}}
                 @can('manage_services')
-                    <a href="{{ route('services.create') }}"
+                    <a href="{{ route('services.create', ['category_id' => $selectedCategoryId]) }}"
                        class="bg-lemon hover:bg-citrus text-white px-3 py-2 rounded-lg text-sm transition-colors duration-200 flex items-center space-x-1">
                         <i class="fa-solid fa-plus mr-1"></i>
                         Add Service
