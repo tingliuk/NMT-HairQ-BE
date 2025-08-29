@@ -6,6 +6,7 @@ use App\Models\Barber;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Service;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
@@ -104,11 +105,34 @@ class CustomerController extends Controller
         //
     }
 
+    public function delete(Customer $customer)
+    {
+        // Only super admins can access this
+        if (! auth()->user()->hasRole(['admin', 'super admin'])) {
+            abort(403, 'Only admins can delete customers.');
+        }
+
+        return view('customers.delete', compact('customer'));
+    }
+
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, Customer $customer)
     {
-        //
+        // Validate reassignment data
+        $validated = $request->validate([
+            'confirm_deletion' => 'required|accepted',
+        ]);
+
+        try {
+            User::where('id', $customer->user_id)->delete();
+
+            return redirect()->route('customers.index')
+                ->with('success', 'Customer deleted successfully.');
+
+        } catch (\Exception $e) {
+            return back()->withErrors(['error' => 'Failed to delete customer. Please try again.']);
+        }
     }
 }

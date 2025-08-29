@@ -173,13 +173,10 @@
                                 <i class="fa-solid fa-pen-to-square text-citrus text-xl hover:text-lemon duration-200 transition"></i>
                             </a>
 
-                            <form method="POST" action="{{ route('customers.destroy', $customer) }}" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-red-500 hover:text-red-800 transition-colors duration-200" onclick="return confirm('Are you sure you want to delete this customer?')">
-                                    <i class="fa-solid fa-trash text-xl"></i>
-                                </button>
-                            </form>
+                            <a href="{{ route('customers.delete', $customer) }}"
+                               class="text-red-600 hover:text-red-800 transition-colors duration-200">
+                                <i class="fa-solid fa-trash"></i>
+                            </a>
                         </div>
                     </section>
                 </div>

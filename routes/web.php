@@ -42,6 +42,7 @@ Route::middleware('auth', 'verified')->group(function () {
     // Customer Management Routes (Barber, Admin & Super Admin)
     Route::middleware('permission:manage_customers')->group(function () {
         Route::resource('customers', CustomerController::class);
+        Route::get('/customers/{customer}/delete', [CustomerController::class, 'delete'])->name('customers.delete');
     });
 
     // Role & Permission Management Routes (Super Admin only)
