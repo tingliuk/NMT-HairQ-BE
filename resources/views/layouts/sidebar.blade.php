@@ -186,7 +186,7 @@
                         @endcan
                         @can('manage_customers')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('customers.index') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
                                 <i class="fa-solid fa-people-group mr-3 text-xs"></i>
                                 {{ __('Customers') }}
                             </a>
