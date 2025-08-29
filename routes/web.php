@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BarberController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CategoryServiceController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolePermission\PermissionController;
@@ -47,6 +48,11 @@ Route::middleware('auth', 'verified')->group(function () {
     // Barber Management Routes
     Route::middleware('permission:manage_barbers')->group(function () {
         Route::resource('barbers', BarberController::class);
+    });
+
+    // Customer Management Routes (Barber, Admin & Super Admin)
+    Route::middleware('permission:manage_customers')->group(function () {
+        Route::resource('customers', CustomerController::class);
     });
 
     // Role & Permission Management Routes (Super Admin only)
