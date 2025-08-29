@@ -29,7 +29,7 @@
                         <!-- Phone -->
                         <div>
                             <x-input-label for="phone" :value="__('Phone')" class="text-charcoal font-medium" />
-                            <x-text-input id="phone" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="tel" name="phone" :value="old('phone', $location->phone)" />
+                            <x-text-input id="phone" minlength="10" maxlength="10" placeholder="0423456789" class="block mt-1 w-full border-gray-300 focus:ring-2 focus:ring-lemon focus:border-transparent" type="tel" name="phone" :value="old('phone', $location->phone)" />
                             <x-input-error :messages="$errors->get('phone')" class="mt-2" />
                         </div>
 
