@@ -10,6 +10,15 @@ use Illuminate\Http\Request;
 
 class CustomerController extends Controller
 {
+    private function getSharedData()
+    {
+        return [
+            'locations' => Location::all(),
+            'barbers' => Barber::all(),
+            'services' => Service::all(),
+        ];
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -39,23 +48,16 @@ class CustomerController extends Controller
             ->withQueryString();
 
         // Stats
-        $totalCustomers = Customer::count();
-        $totalActiveCustomers = Customer::whereHas('user', fn ($q) => $q->where('status', true))->count();
-        $totalNewCustomers = Customer::whereHas('user', fn ($q) => $q->where('created_at', '>=', now()->subDays(30)))->count();
+        $stats = [
+            'totalCustomers' => Customer::count(),
+            'totalActiveCustomers' => Customer::whereHas('user', fn ($q) => $q->where('status', true))->count(),
+            'totalNewCustomers' => Customer::whereHas('user', fn ($q) => $q->where('created_at', '>=', now()->subDays(30)))->count(),
+        ];
 
-        // Other data
-        $locations = Location::all();
-        $barbers = Barber::all();
-        $services = Service::all();
-
-        return view('customers.index', compact(
-            'customers',
-            'locations',
-            'barbers',
-            'services',
-            'totalCustomers',
-            'totalActiveCustomers',
-            'totalNewCustomers'
+        return view('customers.index', array_merge(
+            ['customers' => $customers],
+            $stats,
+            $this->getSharedData()
         ));
     }
 
@@ -78,9 +80,12 @@ class CustomerController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Customer $customer)
     {
-        //
+        return view('customers.show', array_merge(
+            ['customer' => $customer],
+            $this->getSharedData()
+        ));
     }
 
     /**

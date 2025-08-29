@@ -179,11 +179,15 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 {{-- Locations --}}
-                                @if($customer->preferredLocationsList()->isNotEmpty())
+                                @if(isset($locations) && $customer->preferredLocationsList()->isNotEmpty())
+                                    @php
+                                        // Build a map of locations by ID
+                                        $locationMap = $locations->keyBy('id');
+                                    @endphp
                                     <div class="space-y-1 mt-1">
                                         @foreach($customer->preferredLocationsList() as $locationId)
                                             @php
-                                                $locationName = $locations->firstWhere('id', $locationId)?->name ?? 'Unknown';
+                                                $locationName = $locationMap[$locationId]->name ?? 'Unknown';
                                             @endphp
                                             <span class="px-2 py-1 inline-flex text-xs font-medium rounded-full bg-gray-100 text-gray-800">
                                                 Location: {{ $locationName }}
@@ -196,11 +200,14 @@
 
                                 {{-- Barbers --}}
                                 @if(isset($barbers) && $customer->preferredBarbersList()->isNotEmpty())
+                                    @php
+                                        // Build a map of barbers by ID
+                                        $barberMap = $barbers->keyBy('id');
+                                    @endphp
                                     <div class="space-y-1 mt-1">
                                         @foreach($customer->preferredBarbersList() as $barberId)
                                             @php
-                                                $barber = $barbers->firstWhere('id', $barberId);
-                                                $barberName = $barber?->user?->name ?? 'Unknown';
+                                                $barberName = $barberMap[$barberId]->user->name ?? 'Unknown';
                                             @endphp
                                             <span class="px-2 py-1 inline-flex text-xs font-medium rounded-full bg-gray-100 text-gray-800">
                                                 Barber: {{ $barberName }}
@@ -213,10 +220,14 @@
 
                                 {{-- Services --}}
                                 @if(isset($services) && $customer->preferredServicesList()->isNotEmpty())
+                                    @php
+                                        // Build a map of services by ID
+                                        $locationMap = $services->keyBy('id');
+                                    @endphp
                                     <div class="space-y-1 mt-1">
                                         @foreach($customer->preferredServicesList() as $serviceId)
                                             @php
-                                                $serviceName = $services->firstWhere('id', $serviceId)?->name ?? 'Unknown';
+                                                $serviceName = $services[$serviceId]->name ?? 'Unknown';
                                             @endphp
                                             <span class="px-2 py-1 inline-flex text-xs font-medium rounded-full bg-gray-100 text-gray-800">
                                                 Service: {{ $serviceName }}
@@ -239,6 +250,9 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <div class="flex items-center space-x-3">
+                                    <a href="{{ route("customers.show", $customer) }}">
+                                        <i class="fa-solid fa-eye text-gray-400"></i>
+                                    </a>
                                     <a href="{{ route('customers.edit', $customer) }}" class="text-lemon hover:text-citrus transition-colors duration-200">
                                         <i class="fa-solid fa-pen-to-square text-lemon"></i>
                                     </a>
