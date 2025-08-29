@@ -6,6 +6,7 @@ use App\Models\Barber;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Service;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
@@ -107,8 +108,15 @@ class CustomerController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, Customer $customer)
     {
-        //
+        // Validate reassignment data
+        $validated = $request->validate([
+            'confirm_deletion' => 'required|accepted',
+        ]);
+
+        if ($validated['confirm_deletion'] === 'yes') {
+            Customer::where('user_id', $customer->user_id)->delete();
+        }
     }
 }
