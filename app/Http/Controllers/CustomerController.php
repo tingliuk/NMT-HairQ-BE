@@ -105,6 +105,16 @@ class CustomerController extends Controller
         //
     }
 
+    public function delete(Customer $customer)
+    {
+        // Only super admins can access this
+        if (! auth()->user()->hasRole(['admin', 'super admin'])) {
+            abort(403, 'Only admins can delete customers.');
+        }
+
+        return view('customers.delete', compact('customer'));
+    }
+
     /**
      * Remove the specified resource from storage.
      */
@@ -115,8 +125,14 @@ class CustomerController extends Controller
             'confirm_deletion' => 'required|accepted',
         ]);
 
-        if ($validated['confirm_deletion'] === 'yes') {
-            Customer::where('user_id', $customer->user_id)->delete();
+        try {
+            User::where('id', $customer->user_id)->delete();
+
+            return redirect()->route('customers.index')
+                ->with('success', 'Customer deleted successfully.');
+
+        } catch (\Exception $e) {
+            return back()->withErrors(['error' => 'Failed to delete customer. Please try again.']);
         }
     }
 }

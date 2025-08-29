@@ -257,7 +257,7 @@
                                         <i class="fa-solid fa-pen-to-square text-lemon"></i>
                                     </a>
                                     @if(auth()->user()->hasAnyRole(['admin', 'super admin']))
-                                        <a href="{{ route('customers.destroy', $customer) }}"
+                                        <a href="{{ route('customers.delete', $customer) }}"
                                            class="text-red-600 hover:text-red-800 transition-colors duration-200">
                                             <i class="fa-solid fa-trash"></i>
                                         </a>
