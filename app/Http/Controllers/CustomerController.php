@@ -7,7 +7,11 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class CustomerController extends Controller
 {
@@ -92,17 +96,65 @@ class CustomerController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Customer $customer)
     {
-        //
+        return view('customers.edit', compact('customer'));
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Customer $customer): RedirectResponse
     {
-        //
+        $user = User::findOrFail($customer->user_id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'phone' => 'required|string|max:10|unique:users,phone,' . $user->id,
+            'haircut_notes' => 'nullable|string|max:512',
+            'status' => 'required|boolean',
+            'password' => 'nullable|string|min:8|confirmed',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $user->update([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'],
+                'status' => $validated['status'],
+            ]);
+
+            if (! empty($validated['password'])) {
+                $user->update(['password' => Hash::make($validated['password'])]);
+            }
+
+            $customer->update([
+                'haircut_notes' => $validated['haircut_notes'] ?? null,
+            ]);
+
+            DB::commit();
+
+            return redirect()
+                ->route('customers.index')
+                ->with('success', $user->name . ' updated successfully.');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            // log the error for debugging
+            Log::error('Customer update failed: ' . $e->getMessage(), [
+                'customer_id' => $customer->id,
+                'user_id' => $user->id,
+            ]);
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', 'Something went wrong while updating. Please try again.');
+        }
     }
 
     public function delete(Customer $customer)
