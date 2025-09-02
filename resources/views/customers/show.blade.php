@@ -141,7 +141,7 @@
                                         @endforeach
                                     </div>
                                 @else
-                                    <span class="text-xs text-gray-500">Location: No locations</span>
+                                    <span class="px-2 py-1 inline-flex text-xs font-medium rounded-full bg-gray-100 text-gray-800">Location: No locations</span>
                                 @endif
                             </div>
 
