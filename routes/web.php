@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BarberController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CategoryServiceController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolePermission\PermissionController;
 use App\Http\Controllers\RolePermission\RoleController;
 use App\Http\Controllers\RolePermission\RolePermissionController;
+use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -27,7 +30,15 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::middleware('permission:manage_locations')->group(function () {
         Route::resource('locations', LocationController::class);
     });
-
+    // Category and service Management Routes (Admin & Super Admin only)
+    Route::middleware('permission:manage_categories,manage_services', )->group(function () {
+        //Combined page
+        Route::get('/categories-services', [CategoryServiceController::class, 'index'])->name('categories-services.index');
+        // Categories
+        Route::resource('categories', CategoryController::class);
+        // Services
+        Route::resource('services', ServiceController::class);
+    });
     // Admin Management Routes (Super Admin only)
     Route::middleware('permission:manage_admins')->group(function () {
         Route::resource('admins', AdminController::class);
