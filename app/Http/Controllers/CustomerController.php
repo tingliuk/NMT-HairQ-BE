@@ -71,15 +71,40 @@ class CustomerController extends Controller
      */
     public function create()
     {
-        //
+        return view('customers.create');
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'phone' => 'required|string|max:10|unique:users',
+            'status' => 'required|boolean',
+            'haircut_notes' => 'nullable|string|max:512',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'status' => $validated['status'],
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        $user->assignRole('customer');
+
+        $customer = Customer::create([
+            'user_id' => $user->id,
+            'haircut_notes' => $validated['haircut_notes'] ?? null,
+        ]);
+
+
+        return redirect()->route('customers.index')->with('success', 'Customer created successfully.');
     }
 
     /**
