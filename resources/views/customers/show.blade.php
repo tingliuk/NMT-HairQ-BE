@@ -66,6 +66,11 @@
                             </div>
 
                             <div>
+                                <div class="font-bold">Haircut Notes:</div>
+                                <p>{{ $customer->haircut_notes }}</p>
+                            </div>
+
+                            <div>
                                 <div class="font-bold">Customer Since:</div>
                                 <p>{{ $customer->user->created_at->format('F j, Y') }}</p>
                             </div>
