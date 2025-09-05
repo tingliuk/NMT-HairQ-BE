@@ -81,14 +81,14 @@ class ShiftController extends Controller
             'barber_id' => ['required','exists:barbers,id'],
             'starts_at' => ['required','date'],
             'ends_at' => ['required','date','after:starts_at'],
-            'status' => ['nullable','string'],
+            'status' => ['nullable','in:scheduled,completed,cancelled'],
             'note' => ['nullable','string'],
         ]);
 
         $validated['starts_at'] = Carbon::parse($validated['starts_at'])->format('Y-m-d H:i:s');
         $validated['ends_at'] = Carbon::parse($validated['ends_at'])->format('Y-m-d H:i:s');
 
-        $shift = Shift::create($validated)->load('barber.user');
+        $shift = Shift::query()->create($validated)->load('barber.user');
 
         if ($request->expectsJson()) {
             return response()->json([
