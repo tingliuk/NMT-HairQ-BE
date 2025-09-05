@@ -74,4 +74,31 @@ class ShiftController extends Controller
 
         return view('schedules.create', compact('barbers', 'start', 'end'));
     }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'barber_id' => ['required','exists:barbers,id'],
+            'starts_at' => ['required','date'],
+            'ends_at' => ['required','date','after:starts_at'],
+            'status' => ['nullable','string'],
+            'note' => ['nullable','string'],
+        ]);
+
+        $validated['starts_at'] = Carbon::parse($validated['starts_at'])->format('Y-m-d H:i:s');
+        $validated['ends_at'] = Carbon::parse($validated['ends_at'])->format('Y-m-d H:i:s');
+
+        $shift = Shift::create($validated)->load('barber.user');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $shift->id,
+                'title' => $shift->barber?->user?->name ?? 'Shift',
+                'start' => optional($shift->starts_at)->toIso8601String(),
+                'end' => optional($shift->ends_at)->toIso8601String(),
+            ], 201);
+        }
+
+        return redirect()->route('schedules.index')->with('success', 'Shift created.');
+    }
 }
