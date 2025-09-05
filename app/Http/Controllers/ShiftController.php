@@ -21,9 +21,15 @@ class ShiftController extends Controller
                 'barbers.id',
                 'users.name as name',
             ]);
+
+        $locations = Location::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+
         $selectedBarberId = request()->integer('barber_id') ?: optional($barbers->first())->id;
 
-        return view('schedules.index', compact('barbers', 'selectedBarberId'));
+        return view('schedules.index', compact('barbers', 'selectedBarberId', 'locations'));
     }
 
     public function feed(Request $request): JsonResponse
@@ -115,10 +121,9 @@ class ShiftController extends Controller
             ->join('location_user as lu', 'lu.user_id', '=', 'users.id')
             ->where('lu.location_id', $location->id)
             ->orderBy('users.name')
-            ->get([
-                'barbers.id as id',
-                'users.name as name',
-            ]);
+            ->get(['barbers.id', 'users.name'])
+            ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name])
+            ->values();
 
         return response()->json($barbers);
     }
