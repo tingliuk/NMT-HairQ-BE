@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Shift;
-use http\Env\Request;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class SchedulesApiController extends Controller

@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Barber;
+use App\Models\Shift;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ShiftController extends Controller
@@ -19,5 +23,35 @@ class ShiftController extends Controller
         $selectedBarberId = request()->integer('barber_id') ?: optional($barbers->first())->id;
 
         return view('schedules.index', compact('barbers', 'selectedBarberId'));
+    }
+
+    public function feed(Request $request): JsonResponse
+    {
+        $query = Shift::query()->with('barber.user');
+
+        if ($request->filled('barber_id')) {
+            $query->where('barber_id', $request->integer('barber_id'));
+        }
+
+        if ($request->filled('start')) {
+            $query->where('ends_at', '>', Carbon::parse($request->input('start'))->format('Y-m-d H:i:s'));
+        }
+        if ($request->filled('end')) {
+            $query->where('starts_at', '<', Carbon::parse($request->input('end'))->format('Y-m-d H:i:s'));
+        }
+
+        $events = $query->get()->map(function (Shift $shift) {
+            $name = $shift->barber?->user?->name;
+
+            return [
+                'id' => $shift->id,
+                'title' => $name ? ($name.' shift') : 'Shift',
+                'start' => optional($shift->starts_at)->toIso8601String(),
+                'end' => optional($shift->ends_at)->toIso8601String(),
+                'extendedProps' => ['status' => $shift->status, 'note' => $shift->note],
+            ];
+        });
+
+        return response()->json($events);
     }
 }

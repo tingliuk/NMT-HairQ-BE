@@ -71,7 +71,7 @@ Route::middleware('auth', 'verified')->group(function () {
         // Schedules
         Route::get('/schedules', [ShiftController::class, 'index'])->name('schedule.index');
         Route::get('/schedules/feed', [ShiftController::class, 'feed'])->name('schedule.feed');
-        
+
         Route::get('/schedules/create', [ShiftController::class, 'create'])->name('schedule.create');
         Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
     });
