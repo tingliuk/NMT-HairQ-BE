@@ -1,4 +1,7 @@
-<dialog id="quickAddModal" class="rounded-2xl p-0 w-full max-w-lg">
+<dialog
+    id="quickAddModal"
+    class="rounded-2xl p-0 w-full max-w-lg"
+    data-barbers-url-template="{{ route('locations.barbers', ['location' => '___ID___']) }}">
     <form method="dialog" class="bg-white rounded-2xl overflow-hidden ring-1 ring-slate-200">
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <h2 class="text-base font-semibold">Create shift</h2>
@@ -13,13 +16,24 @@
                     <input id="qa_end" type="datetime-local" class="mt-1 w-full rounded-lg border-slate-300" required>
                 </label>
             </div>
-            <label class="text-sm">Barber
-                <select id="qa_barber_id" class="mt-1 w-full rounded-lg border-slate-300">
-                    @foreach($barbers as $barber)
-                        <option value="{{ $barber->id }}">{{ $barber->name }}</option>
+
+            <label class="text-sm">Location
+                <select id="qa_location_id" class="mt-1 w-full rounded-lg border-slate-300">
+                    <option value="" selected disabled>Location</option>
+                    @foreach($locations as $location)
+                        <option value="{{ $location->id }}">{{ $location->name }}</option>
                     @endforeach
                 </select>
             </label>
+
+            <div id="qa_barber_block" class="text-sm hidden">
+                <label class="text-sm">Barber
+                    <select id="qa_barber_id" class="mt-1 w-full rounded-lg border-slate-300">
+                        <option value="" selected disabled>Barber</option>
+                    </select>
+                </label>
+            </div>
+
             <label class="text-sm">Note
                 <input id="qa_note" type="text" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Optional">
             </label>
