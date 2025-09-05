@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Barber;
+use App\Models\Location;
 use App\Models\Shift;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -62,6 +63,10 @@ class ShiftController extends Controller
             ->orderBy('users.name')
             ->get(['barbers.id', 'users.name as name']);
 
+        $locations = Location::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         $tz = config('app.timezone', 'Australia/Perth');
         $now = Carbon::now($tz);
         $base = $now->copy()->minute(intdiv($now->minute, 15) * 15)->second(0);
@@ -72,13 +77,14 @@ class ShiftController extends Controller
         $start->format('Y-m-d\TH:i');
         $end->format('Y-m-d\TH:i');
 
-        return view('schedules.create', compact('barbers', 'start', 'end'));
+        return view('schedules.create', compact('barbers', 'start', 'end', 'locations'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
             'barber_id' => ['required','exists:barbers,id'],
+            'location_id' => ['required','exists:locations,id'],
             'starts_at' => ['required','date'],
             'ends_at' => ['required','date','after:starts_at'],
             'status' => ['nullable','in:scheduled,completed,cancelled'],
@@ -100,5 +106,20 @@ class ShiftController extends Controller
         }
 
         return redirect()->route('schedules.index')->with('success', 'Shift created.');
+    }
+
+    public function barbersForLocation(Location $location): JsonResponse
+    {
+        $barbers = Barber::query()
+            ->join('users', 'users.id', '=', 'barbers.user_id')
+            ->join('location_user as lu', 'lu.user_id', '=', 'users.id')
+            ->where('lu.location_id', $location->id)
+            ->orderBy('users.name')
+            ->get([
+                'barbers.id as id',
+                'users.name as name',
+            ]);
+
+        return response()->json($barbers);
     }
 }
