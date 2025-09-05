@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RolePermission\PermissionController;
 use App\Http\Controllers\RolePermission\RoleController;
 use App\Http\Controllers\RolePermission\RolePermissionController;
+use App\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -68,8 +69,11 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::delete('/permissions/{permission}', [PermissionController::class, 'destroy'])->name('permission.destroy');
 
         // Schedules
-        Route::get('/schedules', [\App\Http\Controllers\ShiftController::class, 'index'])->name('schedule.index');
-        Route::get('/schedules/create', [\App\Http\Controllers\ShiftController::class, 'create'])->name('schedule.create');
+        Route::get('/schedules', [ShiftController::class, 'index'])->name('schedule.index');
+        Route::get('/schedules/feed', [ShiftController::class, 'feed'])->name('schedule.feed');
+        
+        Route::get('/schedules/create', [ShiftController::class, 'create'])->name('schedule.create');
+        Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
     });
 });
 
