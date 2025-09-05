@@ -16,7 +16,10 @@
              data-create-url="{{ route('schedule.store') }}"
              data-locale="en-au"
              data-timezone="Australia/Perth"
-             data-selected-barber-id="{{ $selectedBarberId }}">
+             data-selected-barber-id="{{ $selectedBarberId }}"
+             data-barbers='@json($barbers->map(fn($b)=>["id"=>$b->id,"name"=>$b->name])->values())'
+             data-locations='@json($locations->map(fn($l)=>["id"=>$l->id,"name"=>$l->name])->values())'
+             data-barbers-url-template="{{ route('locations.barbers', ['location' => '___ID___']) }}">
         </div>
     </section>
 

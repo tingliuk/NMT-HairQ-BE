@@ -5,6 +5,18 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import timeGridPlugin from '@fullcalendar/timegrid';
 
+function qs(el, sel) {
+    return el.querySelector(sel);
+}
+
+function option(el, value, label, selected = false) {
+    const o = document.createElement('option');
+    o.value = value ?? '';
+    o.textContent = label;
+    if (selected) o.selected = true;
+    return o;
+}
+
 function toLocalInput(dateLike) {
     const d = dateLike instanceof Date ? dateLike : new Date(dateLike);
     const pad = (n) => String(n).padStart(2, '0');
@@ -100,15 +112,25 @@ function initSchedulesCalendar() {
         locale = 'en-au',
         timezone = 'Australia/Perth',
         selectedBarberId = null,
+        barbers: barbersJson,
+        locations: locationsJson,
+        barbersUrlTemplate,
     } = el.dataset;
+
+    const initialUrl = new URL(window.location.href);
+    let currentBarberId = initialUrl.searchParams.get('barber_id') || selectedBarberId || null;
+    let currentLocationId = initialUrl.searchParams.get('location_id') || null;
+
+    const allBarbers = barbersJson ? JSON.parse(barbersJson) : [];
+    const allLocations = locationsJson ? JSON.parse(locationsJson) : [];
 
     if (!eventsUrl) {
         console.error('[calendar] Missing data-events-url on #calendar');
         return;
     }
 
-    const barberSel = document.getElementById('barberFilter');
-    let currentBarberId = barberSel ? barberSel.value : selectedBarberId;
+    // const barberSel = document.getElementById('barberFilter');
+    // let currentBarberId = barberSel ? barberSel.value : selectedBarberId;
 
     const calendar = new Calendar(el, {
         plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
@@ -122,8 +144,8 @@ function initSchedulesCalendar() {
         nowIndicator: true,
         // Set to true only if you want drag-select to create shifts
         selectable: true,
-        slotMinTime: '06:00:00',
-        slotMaxTime: '22:00:00',
+        slotMinTime: '00:00:00',
+        slotMaxTime: '24:00:00',
 
         headerToolbar: {
             left: 'prev,next today',
@@ -135,7 +157,10 @@ function initSchedulesCalendar() {
             url: eventsUrl,
             method: 'GET',
             extraParams() {
-                return { barber_id: currentBarberId };
+                const p = {};
+                if (currentBarberId) p.barber_id = currentBarberId;
+                if (currentLocationId) p.location_id = currentLocationId;
+                return p;
             },
             failure() {
                 console.error('[calendar] Failed to load events');
@@ -147,6 +172,9 @@ function initSchedulesCalendar() {
             if (dlg?.showModal) {
                 document.getElementById('qa_start').value = toLocalInput(info.start);
                 document.getElementById('qa_end').value = toLocalInput(info.end);
+
+                const locSel = document.getElementById('qa_location_id');
+                if (locSel && currentLocationId) locSel.value = String(currentLocationId);
 
                 prepareQuickAddModal(currentBarberId);
 
@@ -168,14 +196,104 @@ function initSchedulesCalendar() {
 
     calendar.render();
 
-    // When the user changes the barber, update URL & re-fetch
-    barberSel?.addEventListener('change', () => {
-        currentBarberId = barberSel.value;
-        const url = new URL(window.location.href);
-        url.searchParams.set('barber_id', currentBarberId);
-        history.replaceState({}, '', url);
-        calendar.refetchEvents();
-    });
+    injectCalendarFilters();
+
+    function injectCalendarFilters() {
+        const toolbar = qs(el, '.fc-header-toolbar');
+        const leftChunk = toolbar ? toolbar.querySelector('.fc-toolbar-chunk') : null;
+        if (!leftChunk) return;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'hq-filters';
+        wrap.style.display = 'inline-flex';
+        wrap.style.gap = '0.5rem';
+        wrap.style.marginLeft = '0.5rem'; // space after "today" button
+
+        // Location filter
+        const loc = document.createElement('select');
+        loc.id = 'locationFilter';
+        loc.className = 'border rounded-md px-2 py-1 text-sm min-w-[10rem]';
+        loc.style.minWidth = '10rem';
+        loc.appendChild(option(loc, '', 'All locations', !currentLocationId));
+        for (const L of allLocations) {
+            loc.appendChild(
+                option(loc, String(L.id), L.name, String(L.id) === String(currentLocationId))
+            );
+        }
+
+        // Barber filter
+        const bar = document.createElement('select');
+        bar.id = 'barberFilter';
+        bar.className = 'border rounded-md px-2 py-1 text-sm min-w-[10rem]';
+        bar.style.minWidth = '10rem';
+        bar.appendChild(option(bar, '', 'All barbers', !currentBarberId));
+        for (const B of allBarbers) {
+            bar.appendChild(
+                option(bar, String(B.id), B.name, String(B.id) === String(currentBarberId))
+            );
+        }
+
+        // Wire up changes
+        loc.addEventListener('change', async () => {
+            currentLocationId = loc.value || null;
+
+            currentBarberId = null;
+            bar.innerHTML = '';
+            bar.appendChild(option(bar, '', 'All barbers', true));
+
+            // Persist in URL
+            const url = new URL(window.location.href);
+            if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
+            else url.searchParams.delete('location_id');
+            url.searchParams.delete('barber_id');
+            history.replaceState({}, '', url);
+
+            // Optional: update barber list to only those at that location
+            if (currentLocationId && barbersUrlTemplate) {
+                bar.disabled = true;
+                try {
+                    const res = await fetch(
+                        barbersUrlTemplate.replace(
+                            '___ID___',
+                            encodeURIComponent(currentLocationId)
+                        ),
+                        { headers: { Accept: 'application/json' }, credentials: 'same-origin' }
+                    );
+                    const items = res.ok ? await res.json() : [];
+                    for (const b of items)
+                        bar.appendChild(option(bar, String(b.id), b.name, false));
+                } catch (_) {
+                    // fallback: all barbers
+                    for (const B of allBarbers)
+                        bar.appendChild(option(bar, String(B.id), B.name, false));
+                } finally {
+                    bar.disabled = false;
+                }
+            } else {
+                // no location selected → show all barbers
+                for (const B of allBarbers)
+                    bar.appendChild(option(bar, String(B.id), B.name, false));
+            }
+
+            calendar.refetchEvents();
+        });
+
+        bar.addEventListener('change', () => {
+            currentBarberId = bar.value || null;
+
+            const url = new URL(window.location.href);
+            if (currentBarberId) url.searchParams.set('barber_id', currentBarberId);
+            else url.searchParams.delete('barber_id');
+            history.replaceState({}, '', url);
+
+            calendar.refetchEvents();
+        });
+
+        // Mount after the "today" button group
+        leftChunk.appendChild(wrap);
+        wrap.appendChild(loc);
+        wrap.appendChild(bar);
+    }
 
     const newBtn = document.getElementById('newShiftBtn');
     if (newBtn) {
@@ -205,43 +323,53 @@ function initSchedulesCalendar() {
                 newBtn.setAttribute('href', `${href}?${params.toString()}`);
             }
         });
+    }
 
-        const saveBtn = document.getElementById('qa_save');
-        if (saveBtn && createUrl) {
-            saveBtn.addEventListener('click', async () => {
-                const payload = {
-                    barber_id: document.getElementById('qa_barber_id')?.value,
-                    location_id: document.getElementById('qa_location_id')?.value,
-                    starts_at: document.getElementById('qa_start')?.value,
-                    ends_at: document.getElementById('qa_end')?.value,
-                    note: document.getElementById('qa_note')?.value,
-                    status: 'scheduled',
-                };
+    const saveBtn = document.getElementById('qa_save');
+    if (saveBtn && createUrl) {
+        saveBtn.addEventListener('click', async () => {
+            const payload = {
+                barber_id: document.getElementById('qa_barber_id')?.value,
+                location_id: document.getElementById('qa_location_id')?.value,
+                starts_at: document.getElementById('qa_start')?.value,
+                ends_at: document.getElementById('qa_end')?.value,
+                note: document.getElementById('qa_note')?.value,
+                status: 'scheduled',
+            };
 
-                try {
-                    const res = await fetch(createUrl, {
-                        method: 'POST',
-                        headers: {
-                            Accept: 'application/json',
-                            'Content-Type': 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN':
-                                document.querySelector('meta[name="csrf-token"]').content,
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify(payload),
-                    });
-                    if (!res.ok)
-                        throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
+            try {
+                const res = await fetch(createUrl, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload),
+                });
+                if (!res.ok) throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
 
-                    document.getElementById('quickAddModal')?.close();
-                    calendar.refetchEvents();
-                } catch (e) {
-                    alert('Failed to create shift');
-                    console.error(e);
-                }
-            });
-        }
+                if (payload.location_id) currentLocationId = String(payload.location_id);
+                if (payload.barber_id) currentBarberId = String(payload.barber_id);
+
+                const url = new URL(window.location.href);
+                currentLocationId
+                    ? url.searchParams.set('location_id', currentLocationId)
+                    : url.searchParams.delete('location_id');
+                currentBarberId
+                    ? url.searchParams.set('barber_id', currentBarberId)
+                    : url.searchParams.delete('barber_id');
+                history.replaceState({}, '', url);
+
+                document.getElementById('quickAddModal')?.close();
+                calendar.refetchEvents();
+            } catch (e) {
+                alert('Failed to create shift');
+                console.error(e);
+            }
+        });
     }
 }
 
