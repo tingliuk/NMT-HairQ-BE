@@ -59,6 +59,10 @@ class ShiftController extends Controller
             ];
         });
 
+        if ($request->filled('location_id')) {
+            $query->where('location_id', $request->integer('location_id'));
+        }
+
         return response()->json($events);
     }
 
