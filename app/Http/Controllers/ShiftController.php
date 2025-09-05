@@ -54,4 +54,24 @@ class ShiftController extends Controller
 
         return response()->json($events);
     }
+
+    public function create(Request $request): View
+    {
+        $barbers = Barber::query()
+            ->join('users', 'users.id', '=', 'barbers.user_id')
+            ->orderBy('users.name')
+            ->get(['barbers.id', 'users.name as name']);
+
+        $tz = config('app.timezone', 'Australia/Perth');
+        $now = Carbon::now($tz);
+        $base = $now->copy()->minute(intdiv($now->minute, 15) * 15)->second(0);
+
+        $start = $request->filled('starts_at') ? Carbon::parse($request->input('starts_at'), $tz) : $base;
+        $end = $request->filled('ends_at') ? Carbon::parse($request->input('ends_at'), $tz) : $start->copy()->addHours(8);
+
+        $start->format('Y-m-d\TH:i');
+        $end->format('Y-m-d\TH:i');
+
+        return view('schedules.create', compact('barbers', 'start', 'end'));
+    }
 }
