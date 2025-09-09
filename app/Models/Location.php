@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BarberAvailability;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -62,6 +63,91 @@ class Location extends Model
     public function services(): BelongsToMany
     {
         return $this->belongsToMany(Service::class, 'location_service');
+    }
+
+
+    /**
+     * Get the queue entries for this location.
+     */
+    public function queueEntries()
+    {
+        return $this->hasMany(QueueEntry::class);
+    }
+
+    /**
+     * Get active queue entries (waiting, notified, confirmed, in_progress).
+     */
+    public function activeQueueEntries()
+    {
+        return $this->queueEntries()->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress']);
+    }
+
+    /**
+     * Get waiting queue entries.
+     */
+    public function waitingQueueEntries()
+    {
+        return $this->queueEntries()->where('status', 'waiting')->orderBy('position');
+    }
+
+    /**
+     * Get current estimated wait time with a given position or all entries.
+     */
+    public function getCurrentEstimatedWaitTime(?int $position = null): int
+    {
+        $query = QueueEntry::where('location_id', $this->id)
+            ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
+            ->where('created_at', '=', now()->toDateString());
+        
+        // If position is given, get entries ahead of that position
+        if ($position !== null) {
+            $query->where('position', '<', $position);
+        }
+        
+        $queueEntries = $query->get();
+        
+        $totalEstimatedWaitTime = 0;
+        foreach ($queueEntries as $entry) {
+            $totalEstimatedWaitTime += $entry->total_duration;
+        }
+        
+        return $totalEstimatedWaitTime;
+    }
+
+    /**
+     * Get past average service time in a given number of days.
+     */
+    public function getRecentAverageServiceTime(int $days): int
+    {
+        $recentServices = QueueEntry::where('location_id', $this->id)
+            ->where('status', 'completed')
+            ->where('updated_at', '>=', now()->subDays($days))
+            ->get()
+            ->pluck('total_duration')
+            ->toArray();
+
+        if (empty($recentServices)) {
+            return 0; 
+        }
+
+        return (int) round(array_sum($recentServices) / count($recentServices));
+    }
+
+
+    /**
+     * Get closing time for today as Carbon instance
+     */
+    public function getClosingTimeForToday(): ?Carbon
+    {
+        $dayOfWeek = Carbon::now()->format('l');
+        $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        $closeTime = $hours['close'] ?? null;
+
+        if (!$closeTime) {
+            return null;
+        }
+
+        return Carbon::createFromFormat('H:i', $closeTime);
     }
 
     /**
@@ -180,7 +266,7 @@ class Location extends Model
      */
     public function getCurrentWaitTime()
     {
-        return 0;
+        return $this->getCurrentEstimatedWaitTime();
     }
 
     /**
@@ -188,6 +274,6 @@ class Location extends Model
      */
     public function getTodayCustomerCount()
     {
-        return 0;
+        return $this->queueEntries()->whereDate('created_at', now()->toDateString())->count();
     }
 }
