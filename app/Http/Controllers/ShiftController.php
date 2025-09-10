@@ -8,6 +8,7 @@ use App\Models\Shift;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ShiftController extends Controller
@@ -55,6 +56,7 @@ class ShiftController extends Controller
                 'title' => $name ? ($name.' shift') : 'Shift',
                 'start' => optional($shift->starts_at)->toIso8601String(),
                 'end' => optional($shift->ends_at)->toIso8601String(),
+                'resourceId' => $shift->barber_id,
                 'extendedProps' => ['status' => $shift->status, 'note' => $shift->note],
             ];
         });
@@ -130,5 +132,22 @@ class ShiftController extends Controller
             ->values();
 
         return response()->json($barbers);
+    }
+
+    public function resourceBarbers(Request $request): JsonResponse
+    {
+        $q = DB::table('barbers')
+            ->join('users', 'users.id', '=', 'barbers.user_id');
+
+        if ($request->filled('location_id')) {
+            $q->join('location_user as lu', 'lu.user_id', '=', 'users.id')
+                ->where('lu.location_id', $request->integer('location_id'));
+        }
+
+        $rows = $q->orderBy('users.name')
+            ->select(['barbers.id as id', 'users.name as title'])
+            ->get();
+
+        return response()->json($rows);
     }
 }
