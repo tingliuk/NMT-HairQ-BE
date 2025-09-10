@@ -77,6 +77,9 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
 
         Route::get('/locations/{location}/barbers', [ShiftController::class, 'barbersForLocation'])->name('locations.barbers');
+
+        Route::get('/resources/barbers', [ShiftController::class, 'resourceBarbers'])
+            ->name('resources.barbers');
     });
 });
 
