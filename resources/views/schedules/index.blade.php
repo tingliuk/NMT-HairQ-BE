@@ -12,6 +12,7 @@
     <section class="bg-white rounded-2xl shadow-sm ring-1 ring-slate-200 p-4">
         <div id="calendar"
              class="min-h-[720px]"
+             data-resources-url="{{ route('resources.barbers') }}"
              data-events-url="{{ route('schedule.feed') }}"
              data-create-url="{{ route('schedule.store') }}"
              data-locale="en-au"

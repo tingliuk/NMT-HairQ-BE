@@ -3,6 +3,7 @@ import enAu from '@fullcalendar/core/locales/en-au';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
+import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 
 function qs(el, sel) {
@@ -109,6 +110,7 @@ function initSchedulesCalendar() {
     const {
         eventsUrl,
         createUrl,
+        resourcesUrl,
         locale = 'en-au',
         timezone = 'Australia/Perth',
         selectedBarberId = null,
@@ -133,24 +135,43 @@ function initSchedulesCalendar() {
     // let currentBarberId = barberSel ? barberSel.value : selectedBarberId;
 
     const calendar = new Calendar(el, {
-        plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
+        schedulerLicenseKey: 'GPL-My-Project-Is-Open-Source',
+
+        plugins: [
+            dayGridPlugin,
+            timeGridPlugin,
+            listPlugin,
+            interactionPlugin,
+            resourceTimeGridPlugin,
+        ],
         locales: [enAu],
         locale, // 'en-au'
         timeZone: timezone, // e.g. 'Australia/Perth'
 
-        initialView: 'timeGridWeek',
+        initialView: 'resourceTimeGridDay',
         height: 'auto',
         expandRows: true,
         nowIndicator: true,
+        allDaySlot: false,
         // Set to true only if you want drag-select to create shifts
         selectable: true,
-        slotMinTime: '00:00:00',
-        slotMaxTime: '24:00:00',
+        slotMinTime: '07:00:00',
+        slotMaxTime: '18:00:00',
 
         headerToolbar: {
             left: 'prev,next today',
             center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+            right: 'dayGridMonth,timeGridWeek,resourceTimeGridDay,listWeek',
+        },
+
+        resourceAreaWidth: '220px',
+        resourceAreaHeaderContent: 'Barbers',
+        resources: {
+            url: resourcesUrl,
+            method: 'GET',
+            extraParams() {
+                return currentLocationId ? { location_id: currentLocationId } : {};
+            },
         },
 
         events: {
@@ -275,6 +296,7 @@ function initSchedulesCalendar() {
                     bar.appendChild(option(bar, String(B.id), B.name, false));
             }
 
+            calendar.refetchResources();
             calendar.refetchEvents();
         });
 
