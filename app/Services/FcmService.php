@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\FcmDeviceToken;
 use App\Models\User;
-use App\Config\NotificationConfig;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
@@ -54,23 +53,76 @@ class FcmService
     }
 
     /**
-     * Send notification to a specific user.
+     * Register a new device token for a registered user.
      */
-    public function sendToUser(User $user, string $title, string $body, array $data = []): bool
+    public function registerTokenForRegisteredUser(User $user, string $deviceToken, string $deviceType = 'web', string $deviceId = null, string $appVersion = null): FcmDeviceToken
     {
-        $tokens = FcmDeviceToken::getActiveTokensForUser($user->id);
+        $token = FcmDeviceToken::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'device_token' => $deviceToken,
+            ],
+            [
+                'device_type' => $deviceType,
+                'device_id' => $deviceId,
+                'app_version' => $appVersion,
+                'is_active' => true,
+                'last_used_at' => now(),
+            ]
+        );
         
-        if ($tokens->isEmpty()) {
-            return false;
-        }
-
-        return $this->sendToTokens($tokens->pluck('device_token')->toArray(), $title, $body, $data);
+        // Update as used
+        $token->updateAsUsed();
+        
+        return $token;
     }
 
     /**
-     * Send notification to specific device tokens (for anonymous users).
+     * Register a device token for anonymous users.
      */
-    public function sendToTokens(array $tokens, string $title, string $body, array $data = []): bool
+    public function registerTokenForAnonymousUser(string $deviceToken, int $locationId, string $deviceType = 'web', string $deviceId = null, string $appVersion = null, string $phone = null): FcmDeviceToken
+    {
+        $token = FcmDeviceToken::updateOrCreate(
+            [
+                'user_id' => null,
+                'device_token' => $deviceToken,
+                'device_id' => $deviceId,
+            ],
+            [
+                'device_type' => $deviceType,
+                'app_version' => $appVersion,
+                'phone' => $phone,
+                'is_active' => true,
+                'last_used_at' => now(),
+                'location_id' => $locationId, 
+            ]
+        );
+        
+        // Update as used
+        $token->updateAsUsed();
+        
+        return $token;
+    }
+
+    /**
+     * Unregister a device token.
+     */
+    public function unregisterToken(string $deviceToken): bool
+    {
+        $token = FcmDeviceToken::where('device_token', $deviceToken)->first();
+        
+        if ($token) {
+            $token->updateAsDeactivated();
+            return true;
+        }
+        
+        return false;
+    }
+
+    /**
+     * Send notification to specific device tokens (internal method).
+     */
+    public function sendNotifications(array $tokens, string $title, string $body, array $data = []): bool
     {
         if (empty($tokens)) {
             return false;
@@ -87,8 +139,6 @@ class FcmService
                     'notification' => [
                         'title' => $title,
                         'body' => $body,
-                        'icon' => '/favicon.ico',
-                        'badge' => '/favicon.ico',
                         'click_action' => '/queue/status',
                     ],
                 ]);
@@ -98,8 +148,10 @@ class FcmService
             // Handle failed tokens
             foreach ($result->failures() as $failure) {
                 // Deactivate failed tokens
-                FcmDeviceToken::where('device_token', $failure->target()->value())
-                    ->update(['is_active' => false]);
+                $failedToken = FcmDeviceToken::where('device_token', $failure->target()->value())->first();
+                if ($failedToken) {
+                    $failedToken->updateAsDeactivated();
+                }
             }
 
             return $result->successes()->count() > 0;
@@ -119,70 +171,5 @@ class FcmService
             ]);
             return false;
         }
-    }
-
-    /**
-     * Register a new device token for a user.
-     */
-    public function registerToken(User $user, string $deviceToken, string $deviceType = 'web', string $deviceId = null, string $appVersion = null): FcmDeviceToken
-    {
-        return FcmDeviceToken::updateOrCreate(
-            [
-                'user_id' => $user->id,
-                'device_token' => $deviceToken,
-            ],
-            [
-                'device_type' => $deviceType,
-                'device_id' => $deviceId,
-                'app_version' => $appVersion,
-                'is_active' => true,
-                'last_used_at' => now(),
-            ]
-        );
-    }
-
-    /**
-     * Register a device token for anonymous users.
-     */
-    public function registerAnonymousToken(string $deviceToken, int $locationId, string $deviceType = 'web', string $deviceId = null, string $appVersion = null): FcmDeviceToken
-    {
-        return FcmDeviceToken::updateOrCreate(
-            [
-                'user_id' => null,
-                'device_token' => $deviceToken,
-                'device_id' => $deviceId,
-            ],
-            [
-                'device_type' => $deviceType,
-                'app_version' => $appVersion,
-                'is_active' => true,
-                'last_used_at' => now(),
-                'location_id' => $locationId, 
-            ]
-        );
-    }
-
-    /**
-     * Unregister a device token.
-     */
-    public function unregisterToken(string $deviceToken): bool
-    {
-        return FcmDeviceToken::where('device_token', $deviceToken)
-            ->update(['is_active' => false]) > 0;
-    }
-
-    /**
-     * Send queue-specific notifications.
-     */
-    public function sendQueueNotification(User $user, string $type, array $data = []): bool
-    {
-        if (!NotificationConfig::isSupported($type)) {
-            return false;
-        }
-
-        $title = NotificationConfig::getTitle($type);
-        $body = NotificationConfig::getBody($type, $data);
-        
-        return $this->sendToUser($user, $title, $body, $data);
     }
 }

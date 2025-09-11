@@ -1,5 +1,6 @@
 import './bootstrap';
 import './echo';
+import './queue-notifications';
 
 import Alpine from 'alpinejs';
 

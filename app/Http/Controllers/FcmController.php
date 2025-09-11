@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\FcmTokenRequest;
+use App\Models\FcmDeviceToken;
 use App\Models\User;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
@@ -30,8 +31,9 @@ class FcmController extends Controller
             $deviceType = $request->validated()['device_type'] ?? 'web';
             $deviceId = $request->validated()['device_id'] ?? null;
             $appVersion = $request->validated()['app_version'] ?? null;
+            $phone = $request->validated()['phone'] ?? null;
 
-            $fcmToken = $this->fcmService->registerToken(
+            $fcmToken = $this->fcmService->registerTokenForRegisteredUser(
                 $user,
                 $deviceToken,
                 $deviceType,
@@ -53,6 +55,51 @@ class FcmController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to register device token',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Register a device token for anonymous users.
+     */
+    public function registerAnonymous(Request $request): JsonResponse
+    {
+        try {
+            $request->validate([
+                'device_token' => 'required|string|min:100|max:500',
+                'location_id' => 'required|integer|exists:locations,id',
+                'device_type' => 'sometimes|string|in:web,android,ios',
+                'device_id' => 'sometimes|nullable|string|max:255',
+                'app_version' => 'sometimes|nullable|string|max:50',
+                'phone' => 'required|string|max:20|regex:/^(\+61|0)4\d{8}$/'
+            ]);
+
+            $fcmToken = $this->fcmService->registerTokenForAnonymousUser(
+                $request->device_token,
+                $request->location_id,
+                $request->device_type ?? 'web',
+                $request->device_id,
+                $request->app_version,
+                $request->phone
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Anonymous device token registered successfully',
+                'data' => [
+                    'token_id' => $fcmToken->id,
+                    'device_type' => $fcmToken->device_type,
+                    'location_id' => $fcmToken->location_id,
+                    'phone' => $fcmToken->phone,
+                    'registered_at' => $fcmToken->created_at
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to register anonymous device token',
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -120,6 +167,7 @@ class FcmController extends Controller
                                 'device_type' => $token->device_type,
                                 'device_id' => $token->device_id,
                                 'app_version' => $token->app_version,
+                                'phone' => $token->phone,
                                 'last_used_at' => $token->last_used_at,
                                 'created_at' => $token->created_at
                             ];
@@ -127,25 +175,25 @@ class FcmController extends Controller
                     ]
                 ]);
             } else {
-                // Anonymous user - require device_token to check status
-                $deviceToken = $request->input('device_token');
+                // Anonymous user - require phone to check status
+                $phone = $request->input('phone');
                 
-                if (!$deviceToken) {
+                if (!$phone) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Device token required for anonymous users'
+                        'message' => 'Phone number required for anonymous users'
                     ], 400);
                 }
                 
-                $token = \App\Models\FcmDeviceToken::where('device_token', $deviceToken)
+                $token = \App\Models\FcmDeviceToken::where('phone', $phone)
                     ->whereNull('user_id')
-                    ->active()
+                    ->where('is_active', true)
                     ->first();
                 
                 if (!$token) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Token not found or inactive'
+                        'message' => 'No active token found for this phone number'
                     ], 404);
                 }
                 
@@ -161,6 +209,7 @@ class FcmController extends Controller
                                 'device_type' => $token->device_type,
                                 'device_id' => $token->device_id,
                                 'app_version' => $token->app_version,
+                                'phone' => $token->phone,
                                 'location_id' => $token->location_id,
                                 'last_used_at' => $token->last_used_at,
                                 'created_at' => $token->created_at
@@ -174,116 +223,6 @@ class FcmController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to get FCM status',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Register a device token for anonymous users.
-     */
-    public function registerAnonymous(Request $request): JsonResponse
-    {
-        try {
-            $request->validate([
-                'device_token' => 'required|string|min:100|max:500',
-                'location_id' => 'required|integer|exists:locations,id',
-                'device_type' => 'sometimes|string|in:web,android,ios',
-                'device_id' => 'sometimes|nullable|string|max:255',
-                'app_version' => 'sometimes|nullable|string|max:50'
-            ]);
-
-            $fcmToken = $this->fcmService->registerAnonymousToken(
-                $request->device_token,
-                $request->location_id,
-                $request->device_type ?? 'web',
-                $request->device_id,
-                $request->app_version
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Anonymous device token registered successfully',
-                'data' => [
-                    'token_id' => $fcmToken->id,
-                    'device_type' => $fcmToken->device_type,
-                    'location_id' => $fcmToken->location_id,
-                    'registered_at' => $fcmToken->created_at
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to register anonymous device token',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Send test notification to current user or anonymous user.
-     */
-    public function sendTest(Request $request): JsonResponse
-    {
-        try {
-            $user = Auth::user();
-            
-            if ($user) {
-                // Authenticated user
-                $success = $this->fcmService->sendToUser(
-                    $user,
-                    'Test Notification',
-                    'This is a test notification from the queue system',
-                    ['type' => 'test', 'timestamp' => now()->toISOString()]
-                );
-                
-                if ($success) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Test notification sent successfully to authenticated user'
-                    ]);
-                } else {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No active device tokens found for user'
-                    ], 400);
-                }
-            } else {
-                // Anonymous user - require device_token
-                $deviceToken = $request->input('device_token');
-                
-                if (!$deviceToken) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Device token required for anonymous users'
-                    ], 400);
-                }
-                
-                $success = $this->fcmService->sendToTokens(
-                    [$deviceToken],
-                    'Test Notification',
-                    'This is a test notification from the queue system',
-                    ['type' => 'test', 'timestamp' => now()->toISOString()]
-                );
-                
-                if ($success) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Test notification sent successfully to anonymous user'
-                    ]);
-                } else {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Failed to send notification to anonymous user'
-                    ], 400);
-                }
-            }
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to send test notification',
                 'error' => $e->getMessage()
             ], 500);
         }

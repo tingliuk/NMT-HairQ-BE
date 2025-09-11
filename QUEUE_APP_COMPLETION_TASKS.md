@@ -15,7 +15,7 @@
 
 ## **TO DO TASKS**
 
-### **FCM Frontend Feature** 
+### **FCM Frontend Feature** (40% Complete)
 - **Firebase SDK Integration** 
 - **Service Worker Registration** 
 - **Token Management** 
@@ -27,9 +27,7 @@
 - **Barber Pages** - Queue management, customer handling
 - **Admin Pages** 
 
-### **Pusher Frontend Feature** (20% Complete)
-- **WebSocket Listeners** - Listen to queue events
-- **Auto Updates** - Update UI when queue changes  
-- **Notifications** - Show alerts for queue updates
+### **Pusher Frontend Feature** (90% Complete, core functionality is there, ready to use)
+  - **HTML Integration** (0% Complete)
 
 

@@ -10,7 +10,7 @@ export default defineConfig({
                 'resources/js/locationFilter.js',
                 'resources/js/barberServices.js',
                 'resources/js/echo.js',
-                'resources/js/fcm-setup.js'
+                'resources/js/queue-notifications.js'
             ],
             refresh: true,
         }),

@@ -3,14 +3,20 @@
 namespace App\Orchestrators;
 
 use App\Models\QueueEntry;
+use App\Models\Barber;
+use App\Models\Location;
 use App\Services\QueueService;
-use App\Services\FcmService;
 use App\Jobs\ProcessQueuePosition;
-use App\Jobs\SendQueueNotification;
-use App\Events\QueueUpdated;
-use App\Events\CustomerCalled;
+use App\Events\CustomerAdded;
+use App\Events\CustomerNotified;
+use App\Events\CustomerConfirmed;
+use App\Events\CustomerInProgress;
+use App\Events\CustomerCompleted;
 use App\Events\CustomerCancelled;
+use App\Events\CustomerNoShow;
 use App\Events\PositionChanged;
+use App\Events\BarberAvailabilityChanged;
+use App\Events\QueueStatusUpdated;
 
 /**
  * QueueEventOrchestrator - Handles events, jobs, and notifications for queue operations
@@ -18,25 +24,56 @@ use App\Events\PositionChanged;
 class QueueEventOrchestrator
 {
     protected QueueService $queueService;
-    protected FcmService $fcmService;
 
-    public function __construct(QueueService $queueService, FcmService $fcmService)
+    public function __construct(QueueService $queueService)
     {
         $this->queueService = $queueService;
-        $this->fcmService = $fcmService;
     }
 
 
     /**
-     * Handle complete customer called workflow.
+     * Handle complete customer added workflow.
      */
-    public function handleCustomerCalled(QueueEntry $queueEntry): void
+    public function handleCustomerAdded(QueueEntry $queueEntry): void
     {
-        SendQueueNotification::dispatch($queueEntry, 'customer_called');
-        
-        broadcast(new CustomerCalled($queueEntry));
+        broadcast(new CustomerAdded($queueEntry));
+        broadcast(new QueueStatusUpdated($queueEntry->location));
     }
 
+    /**
+     * Handle complete customer notified workflow.
+     */
+    public function handleCustomerNotified(QueueEntry $queueEntry): void
+    {
+        broadcast(new CustomerNotified($queueEntry));
+    }
+
+    /**
+     * Handle complete customer confirmed workflow.
+     */
+    public function handleCustomerConfirmed(QueueEntry $queueEntry): void
+    {
+        broadcast(new CustomerConfirmed($queueEntry));
+    }
+
+    /**
+     * Handle complete customer in progress workflow.
+     */
+    public function handleCustomerInProgress(QueueEntry $queueEntry): void
+    {
+        broadcast(new CustomerInProgress($queueEntry));
+        broadcast(new QueueStatusUpdated($queueEntry->location));
+    }
+
+    /**
+     * Handle complete customer completed workflow.
+     */
+    public function handleCustomerCompleted(QueueEntry $queueEntry): void
+    {
+        ProcessQueuePosition::dispatch($queueEntry->location_id);
+        broadcast(new CustomerCompleted($queueEntry));
+        broadcast(new QueueStatusUpdated($queueEntry->location));
+    }
 
     /**
      * Handle complete customer cancelled workflow.
@@ -44,10 +81,18 @@ class QueueEventOrchestrator
     public function handleCustomerCancelled(QueueEntry $queueEntry, string $cancelledBy, ?string $reason = null): void
     {
         ProcessQueuePosition::dispatch($queueEntry->location_id);
-        
-        SendQueueNotification::dispatch($queueEntry, 'customer_cancelled');
-        
         broadcast(new CustomerCancelled($queueEntry, $cancelledBy, $reason));
+        broadcast(new QueueStatusUpdated($queueEntry->location));
+    }
+
+    /**
+     * Handle complete customer no-show workflow.
+     */
+    public function handleCustomerNoShow(QueueEntry $queueEntry): void
+    {
+        ProcessQueuePosition::dispatch($queueEntry->location_id);
+        broadcast(new CustomerNoShow($queueEntry));
+        broadcast(new QueueStatusUpdated($queueEntry->location));
     }
 
     /**
@@ -55,19 +100,23 @@ class QueueEventOrchestrator
      */
     public function handlePositionChanged(QueueEntry $queueEntry, int $oldPosition, int $newPosition): void
     {
-       // Only send notification if customer is next in queue 
-        if ($newPosition === 1) {
-            SendQueueNotification::dispatch($queueEntry, 'position_changed');
-        }
-        
         broadcast(new PositionChanged($queueEntry, $oldPosition, $newPosition));
     }
 
     /**
-     * Handle location settings update.
+     * Handle barber availability changed workflow.
      */
-    public function handleLocationSettingsUpdated(int $locationId): void
+    public function handleBarberAvailabilityChanged(Barber $barber, string $oldAvailability, string $newAvailability): void
     {
-        broadcast(new QueueUpdated($locationId, 'settings_updated'));
+        broadcast(new BarberAvailabilityChanged($barber, $oldAvailability, $newAvailability));
+        broadcast(new QueueStatusUpdated($barber->location));
+    }
+
+    /**
+     * Handle queue status updated workflow.
+     */
+    public function handleQueueStatusUpdated(Location $location, array $additionalData = []): void
+    {
+        broadcast(new QueueStatusUpdated($location, $additionalData));
     }
 }

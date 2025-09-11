@@ -43,6 +43,13 @@ class FcmTokenRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:50'
+            ],
+            'phone' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^(\+61|0)4\d{8}$/'
             ]
         ];
     }
@@ -59,7 +66,9 @@ class FcmTokenRequest extends FormRequest
             'device_token.regex' => 'Device token contains invalid characters',
             'device_type.in' => 'Device type must be web, android, or ios',
             'device_id.max' => 'Device ID must not exceed 255 characters',
-            'app_version.max' => 'App version must not exceed 50 characters'
+            'app_version.max' => 'App version must not exceed 50 characters',
+            'phone.max' => 'Phone number must not exceed 20 characters',
+            'phone.regex' => 'Phone number contains invalid characters'
         ];
     }
 
@@ -72,7 +81,8 @@ class FcmTokenRequest extends FormRequest
             'device_token' => 'device token',
             'device_type' => 'device type',
             'device_id' => 'device ID',
-            'app_version' => 'app version'
+            'app_version' => 'app version',
+            'phone' => 'phone number'
         ];
     }
 }

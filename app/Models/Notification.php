@@ -67,9 +67,9 @@ class Notification extends Model
     }
 
     /**
-     * Mark notification as sent.
+     * Update notification as sent.
      */
-    public function markAsSent(): bool
+    public function updateAsSent(): bool
     {
         return $this->update([
             'status' => 'sent',
@@ -78,9 +78,9 @@ class Notification extends Model
     }
 
     /**
-     * Mark notification as delivered.
+     * Update notification as delivered.
      */
-    public function markAsDelivered(): bool
+    public function updateAsDelivered(): bool
     {
         return $this->update([
             'status' => 'delivered',
@@ -88,9 +88,9 @@ class Notification extends Model
     }
 
     /**
-     * Mark notification as failed.
+     * Update notification as failed.
      */
-    public function markAsFailed(string $reason): bool
+    public function updateAsFailed(string $reason): bool
     {
         return $this->update([
             'status' => 'failed',
@@ -100,9 +100,9 @@ class Notification extends Model
     }
 
     /**
-     * Mark notification as read.
+     * Update notification as read.
      */
-    public function markAsRead(): bool
+    public function updateAsRead(): bool
     {
         return $this->update([
             'read_at' => now(),
@@ -145,7 +145,7 @@ class Notification extends Model
             $contact['email'] = $this->user->email;
         } else {
             $contact['phone'] = $this->phone;
-            $contact['email'] = $this->email;
+            $contact['email'] = $this->email?? null;
         }
 
         return $contact;

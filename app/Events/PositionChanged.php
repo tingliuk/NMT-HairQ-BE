@@ -34,7 +34,7 @@ class PositionChanged implements ShouldBroadcast
         if ($this->queueEntry->customer_id) {
             $channels[] = new Channel("customer.{$this->queueEntry->customer_id}");
         } else {
-            $channels[] = new Channel("location.{$this->queueEntry->}");
+            $channels[] = new Channel("customer.temp_{$this->queueEntry->id}");
         }
         
         return $channels;
@@ -44,10 +44,12 @@ class PositionChanged implements ShouldBroadcast
     {
         return [
             'queue_entry_id' => $this->queueEntry->id,
-            'customer_name' => $this->queueEntry->customer_name,
+            'customer_name' => $this->queueEntry->customer ? $this->queueEntry->customer->name : $this->queueEntry->customer_name,
             'old_position' => $this->oldPosition,
             'new_position' => $this->newPosition,
             'estimated_wait_time' => $this->queueEntry->estimated_wait_time,
+            'estimated_start_time' => $this->queueEntry->estimated_start_time,
+            'current_queue_length' => $this->queueEntry->location->activeQueueEntries()->count(),
             'changed_at' => now(),
         ];
     }

@@ -17,6 +17,7 @@ class FcmDeviceToken extends Model
         'device_type',
         'app_version',
         'device_id',
+        'phone',
         'is_active',
         'last_used_at',
         'expires_at',
@@ -29,7 +30,7 @@ class FcmDeviceToken extends Model
     ];
 
     /**
-     * Get the user that owns the device token.
+     * Get the user that owns the device token (for registered users only).
      */
     public function user(): BelongsTo
     {
@@ -37,58 +38,54 @@ class FcmDeviceToken extends Model
     }
 
     /**
-     * Scope to get active tokens.
+     * Scope to get tokens by phone number (for anonymous users).
      */
-    public function scopeActive($query)
+    public function scopeByPhone($query, $phone)
     {
-        return $query->where('is_active', true);
+        return $query->whereNull('user_id')->where('phone', $phone);
     }
 
     /**
-     * Scope to get tokens for a specific user.
+     * Scope to get tokens by device token (for anonymous users).
      */
-    public function scopeForUser($query, $userId)
+    public function scopeByDeviceTokenAndId($query, $deviceToken, $deviceId)
     {
-        return $query->where('user_id', $userId);
+        return $query->whereNull('user_id')->where('device_token', $deviceToken)->where('device_id', $deviceId);
     }
 
     /**
-     * Scope to get tokens by device type.
+     * Update token as used.
      */
-    public function scopeByDeviceType($query, $deviceType)
-    {
-        return $query->where('device_type', $deviceType);
-    }
-
-    /**
-     * Mark token as used.
-     */
-    public function markAsUsed(): void
+    public function updateAsUsed(): void
     {
         $this->update(['last_used_at' => now()]);
     }
 
     /**
-     * Deactivate token.
+     * Update token as deactivated.
      */
-    public function deactivate(): void
+    public function updateAsDeactivated(): void
     {
         $this->update(['is_active' => false]);
     }
 
     /**
-     * Check if token is expired.
+     * Get active tokens for a specific user (registered users).
      */
-    public function isExpired(): bool
+    public static function getActiveTokensForUser(int $userId)
     {
-        return $this->expires_at && $this->expires_at->isPast();
+        return static::where('user_id', $userId)
+            ->where('is_active', true)
+            ->get();
     }
 
     /**
-     * Get all active tokens for a user.
+     * Get active tokens by phone number (anonymous users).
      */
-    public static function getActiveTokensForUser($userId)
+    public static function getActiveTokensByPhone(string $phone)
     {
-        return static::active()->forUser($userId)->get();
+        return static::byPhone($phone)
+            ->where('is_active', true)
+            ->get();
     }
 }

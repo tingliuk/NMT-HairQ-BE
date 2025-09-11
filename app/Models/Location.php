@@ -97,7 +97,7 @@ class Location extends Model
     {
         $query = QueueEntry::where('location_id', $this->id)
             ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
-            ->where('created_at', '=', now()->toDateString());
+            ->whereDate('created_at', '=', now()->toDateString());
         
         // If position is given, get entries ahead of that position
         if ($position !== null) {
@@ -107,10 +107,13 @@ class Location extends Model
         $queueEntries = $query->get();
         
         $totalEstimatedWaitTime = 0;
-        foreach ($queueEntries as $entry) {
-            $totalEstimatedWaitTime += $entry->total_duration;
+
+        if (!$queueEntries->isEmpty()) {
+            foreach ($queueEntries as $entry) {
+                $totalEstimatedWaitTime += $entry->total_duration;
+            }
         }
-        
+
         return $totalEstimatedWaitTime;
     }
 

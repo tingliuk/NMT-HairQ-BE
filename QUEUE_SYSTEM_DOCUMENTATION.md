@@ -33,24 +33,40 @@ User Action → Frontend → QueueController → QueueService → Database
 ### Events
 | Event | Channels | Description |
 |-------|----------|-------------|
-| `queue.updated` | `location.{id}` | General queue status changes |
-| `customer.added` | `location.{id}` | New customer joined |
-| `customer.cancelled` | `location.{id}` | Customer cancelled |
-| `customer.completed` | `location.{id}` | Service completed |
-| `customer.called` | `location.{id}`, `customer.{id}` | Customer called by barber |
+| `customer.added` | `location.{id}`, `customer.{id}` | New customer joined queue |
+| `customer.notified` | `location.{id}`, `customer.{id}` | Customer called by barber |
+| `customer.confirmed` | `location.{id}`, `customer.{id}` | Customer confirmed they're ready |
+| `customer.in_progress` | `location.{id}`, `customer.{id}` | Service started |
+| `customer.completed` | `location.{id}`, `customer.{id}` | Service completed |
+| `customer.cancelled` | `location.{id}`, `customer.{id}` | Customer cancelled |
+| `customer.no_show` | `location.{id}`, `customer.{id}` | Customer did not show up |
 | `position.changed` | `location.{id}`, `customer.{id}` | Position in queue changed |
+| `barber.availability_changed` | `location.{id}`, `barber.{id}` | Barber availability changed |
+| `queue.status_updated` | `location.{id}` | General queue status changes |
+
+## FCM Notifications 
+
+### **Critical Customer-Facing Events (FCM Enabled)**
+- **CustomerNotified** - Customer called by barber (essential)
+- **CustomerCancelled** - Customer cancelled by staff/system (important)
+- **PositionChanged** - Customer is next in line (important)
+
+### **Staff-Only Events (WebSocket Only)**
+- **CustomerAdded** - New customer joined (staff notification)
+- **CustomerConfirmed** - Customer confirmed ready (status update)
+- **CustomerInProgress** - Service started (status update)
+- **CustomerCompleted** - Service completed (status update)
+- **CustomerCancelled** - Customer cancelled by themselves (status update)
+- **CustomerNoShow** - Customer no-show (status update)
+- **BarberAvailabilityChanged** - Barber status changed (status update)
+- **QueueStatusUpdated** - General queue updates (status update)
 
 ## Background Jobs
 
 ### ProcessQueuePosition
 - **Purpose:** Updates queue positions after changes
-- **Triggers:** Customer added, completed, or cancelled
+- **Triggers:** Customer added, completed, cancelled, or no-show
 - **Location:** `app/Jobs/ProcessQueuePosition.php`
-
-### SendQueueNotification
-- **Purpose:** Sends FCM push notifications
-- **Triggers:** Customer called, position changed
-- **Location:** `app/Jobs/SendQueueNotification.php`
 
 ## Configuration
 
@@ -109,47 +125,6 @@ VITE_FIREBASE_MEASUREMENT_ID=
 - **Pusher** - WebSocket connections
 - **Firebase** - Push notifications
 - **Laravel Queue** - Background job processing
-
-## Common Tasks
-
-### Adding a Customer to Queue
-```php
-$queueService = app(QueueService::class);
-$queueEntry = $queueService->addQueueEntry([
-    'location_id' => 1,
-    'customer_id' => 123, // optional
-    'services' => [['service_id' => 1, 'name' => 'Haircut', 'duration_minutes' => 30, 'price' => 25.00]],
-    'customer_name' => 'John Doe',
-    'customer_phone' => '1234567890',
-    'customer_email' => 'john@example.com',
-    'type' => 'walk_in'
-    'customer_notes' => 'Special requests'
-]);
-```
-
-### Calling Next Customer
-```php
-$queueService = app(QueueService::class);
-$nextCustomer = $queueService->callNextQueueEntry(1, $barberId);
-```
-
-### Getting Queue Status
-```php
-$queueService = app(QueueService::class);
-$status = $queueService->getQueueStatusByLocation(1);
-// Returns: current_length, estimated_wait_time, max_capacity, etc.
-```
-
-## Frontend Integration
-
-### WebSocket Setup
-```javascript
-// Listen to location updates
-window.Echo.channel('location.1')
-    .listen('QueueUpdated', (e) => {
-        // Update queue display
-    });
-```
 
 ## Troubleshooting
 

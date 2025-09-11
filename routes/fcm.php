@@ -4,42 +4,35 @@ use App\Http\Controllers\FcmController;
 use Illuminate\Support\Facades\Route;
 
 // Anonymous FCM registration (no auth required)
-Route::prefix('fcm')->name('fcm.')->group(function () {
+Route::prefix('fcm')->name('fcm.anonymous.')->group(function () {
     
     // Register anonymous device token
-    Route::post('/register-anonymous', [FcmController::class, 'registerAnonymous'])
-        ->name('register.anonymous');
+    Route::post('/register', [FcmController::class, 'registerAnonymous'])
+        ->name('register');
     
-    // Get FCM status for anonymous users
-    Route::get('/status', [FcmController::class, 'status'])
+    // Get FCM status for anonymous users (requires phone)
+    Route::post('/status', [FcmController::class, 'status'])
         ->name('status');
     
-    // Send test notification for anonymous users
-    Route::post('/test', [FcmController::class, 'sendTest'])
-        ->name('test');
+    // Unregister device token
+    Route::post('/unregister', [FcmController::class, 'unregister'])
+        ->name('unregister');
     
 });
 
-Route::middleware(['auth'])->group(function () {
+// Authenticated FCM registration
+Route::middleware(['auth'])->prefix('fcm')->name('fcm.')->group(function () {
     
-    // FCM Token Management
-    Route::prefix('fcm')->name('fcm.')->group(function () {
-        
-        // Register device token
-        Route::post('/register', [FcmController::class, 'register'])
-            ->name('register');
-        
-        // Unregister device token
-        Route::post('/unregister', [FcmController::class, 'unregister'])
-            ->name('unregister');
-        
-        // Get FCM status for current user
-        Route::get('/status', [FcmController::class, 'status'])
-            ->name('status');
-        
-        // Send test notification
-        Route::post('/test', [FcmController::class, 'sendTest'])
-            ->name('test');
-    });
+    // Register device token for authenticated users
+    Route::post('/register', [FcmController::class, 'register'])
+        ->name('register');
+    
+    // Get FCM status for current user
+    Route::get('/status', [FcmController::class, 'status'])
+        ->name('status');
+    
+    // Unregister device token
+    Route::post('/unregister', [FcmController::class, 'unregister'])
+        ->name('unregister');
     
 });

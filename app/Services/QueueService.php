@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\Service;
 use App\Models\Barber;
 use App\Events\PositionChanged;
+use App\Orchestrators\QueueEventOrchestrator;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use \Illuminate\Database\Eloquent\Collection;
@@ -61,6 +62,12 @@ use App\Enums\BarberAvailability;
 */
 class QueueService
 {
+    protected QueueEventOrchestrator $orchestrator;
+
+    public function __construct(QueueEventOrchestrator $orchestrator)
+    {
+        $this->orchestrator = $orchestrator;
+    }
     /**
      * Add a queue entry to the queue.
      */
@@ -106,6 +113,9 @@ class QueueService
                 'estimated_start_time' => $estimatedStartTime,
                 'estimated_end_time' => $estimatedEndTime,
             ]);
+
+            // Trigger customer added event
+            $this->orchestrator->handleCustomerAdded($queueEntry);
 
             return $queueEntry;
         });
@@ -273,7 +283,10 @@ class QueueService
                 $entry->update([
                     'estimated_start_time' => $estimatedStartTime,
                     'estimated_end_time' => $estimatedEndTime,
-                ]);  
+                ]);
+
+                // Trigger position changed event
+                $this->orchestrator->handlePositionChanged($entry, $oldPosition, $newPosition);
             }
         }
     }
@@ -307,7 +320,9 @@ class QueueService
      */
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
-        return $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
+        $this->orchestrator->handleCustomerCompleted($queueEntry);
+        return $queueEntry;
     }
 
     /**
@@ -315,7 +330,9 @@ class QueueService
      */
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
-        return $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
+        $this->orchestrator->handleCustomerCancelled($queueEntry, $cancelledBy, $reason);
+        return $queueEntry;
     }
 
     /**
@@ -323,7 +340,9 @@ class QueueService
      */
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
-        return $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
+        $this->orchestrator->handleCustomerNoShow($queueEntry);
+        return $queueEntry;
     }
 
     /**
@@ -331,7 +350,9 @@ class QueueService
      */
     public function markAsConfirmed(int $queueEntryId): QueueEntry
     {
-        return $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
+        $this->orchestrator->handleCustomerConfirmed($queueEntry);
+        return $queueEntry;
     }
 
     /**
@@ -339,15 +360,19 @@ class QueueService
      */
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
-        return $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
+        $this->orchestrator->handleCustomerInProgress($queueEntry);
+        return $queueEntry;
     }
 
     /**
      * Mark customer as called (without calling next).
      */
-    public function markAsCalled(int $queueEntryId): QueueEntry
+    public function markAsNotified(int $queueEntryId): QueueEntry
     {
-        $this->updateQueueEntryStatus($queueEntryId, 'markAsCalled', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNotified', false);
+        $this->orchestrator->handleCustomerNotified($queueEntry);
+        return $queueEntry;
     }
 
     /**
@@ -379,6 +404,22 @@ class QueueService
         $queueEntry->update(['barber_id' => $barberId]);
         
         return $queueEntry;
+    }
+
+    /**
+     * Update barber availability and trigger event.
+     */
+    public function updateBarberAvailability(int $barberId, string $newAvailability): Barber
+    {
+        $barber = Barber::findOrFail($barberId);
+        $oldAvailability = $barber->availability;
+        
+        $barber->update(['availability' => $newAvailability]);
+        
+        // Trigger barber availability changed event
+        $this->orchestrator->handleBarberAvailabilityChanged($barber, $oldAvailability, $newAvailability);
+        
+        return $barber;
     }
 
     /**

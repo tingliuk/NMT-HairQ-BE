@@ -20,6 +20,8 @@ class QueueEntry extends Model
         'customer_name',
         'customer_phone',
         'customer_email',
+        'device_token',
+        'device_id',
         'position',
         'type',
         'status',
@@ -28,7 +30,7 @@ class QueueEntry extends Model
         'estimated_end_time',
         'actual_start_time',
         'actual_end_time',
-        'called_at',
+        'notified_at',
         'confirmed_at',
         'cancelled_at',
         'customer_notes',
@@ -47,7 +49,7 @@ class QueueEntry extends Model
         'estimated_end_time' => 'datetime',
         'actual_start_time' => 'datetime',
         'actual_end_time' => 'datetime',
-        'called_at' => 'datetime',
+        'notified_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'cancelled_at' => 'datetime',
         'confirmation_sent_at' => 'datetime',
@@ -176,10 +178,6 @@ class QueueEntry extends Model
      */
     public function getEstimatedStartTimeAttribute(): ?Carbon
     {
-        if ($this->estimated_start_time) {
-            return $this->estimated_start_time;
-        }
-
         if ($this->status === 'waiting') {
             $waitTime = $this->estimated_wait_time;
             return now()->addMinutes($waitTime);
@@ -193,10 +191,6 @@ class QueueEntry extends Model
      */
     public function getEstimatedEndTimeAttribute(): ?Carbon
     {
-        if ($this->estimated_end_time) {
-            return $this->estimated_end_time;
-        }
-
         $startTime = $this->estimated_start_time;
         if ($startTime) {
             return $startTime->copy()->addMinutes($this->total_duration);
@@ -254,20 +248,20 @@ class QueueEntry extends Model
     }
 
     /**
-     * Mark as called by barber.
+     * Update as called by barber.
      */
-    public function markAsCalled(): bool
+    public function updateAsNotified(): bool
     {
         return $this->update([
             'status' => 'notified',
-            'called_at' => now(),
+            'notified_at' => now(),
         ]);
     }
 
     /**
-     * Mark as confirmed by customer.
+     * Update as confirmed by customer.
      */
-    public function markAsConfirmed(): bool
+    public function updateAsConfirmed(): bool
     {
         return $this->update([
             'status' => 'confirmed',
@@ -276,9 +270,9 @@ class QueueEntry extends Model
     }
 
     /**
-     * Mark as in progress.
+     * Update as in progress.
      */
-    public function markAsInProgress(): bool
+    public function updateAsInProgress(): bool
     {
         return $this->update([
             'status' => 'in_progress',
@@ -287,20 +281,21 @@ class QueueEntry extends Model
     }
 
     /**
-     * Mark as completed.
+     * Update as completed.
      */
-    public function markAsCompleted(): bool
+    public function updateAsCompleted(): bool
     {
         return $this->update([
             'status' => 'completed',
             'actual_end_time' => now(),
+            'barber_id' => null,
         ]);
     }
 
     /**
-     * Cancel the entry.
+     * Update as cancelled.
      */
-    public function cancel(string $cancelledBy, ?string $reason = null): bool
+    public function updateAsCancelled(string $cancelledBy, ?string $reason = null): bool
     {
         return $this->update([
             'status' => 'cancelled',
@@ -312,9 +307,9 @@ class QueueEntry extends Model
     }
 
     /**
-     * Mark as no-show.
+     * Update as no-show.
      */
-    public function markAsNoShow(): bool
+    public function updateAsNoShow(): bool
     {
         return $this->update([
             'status' => 'no_show',
@@ -346,6 +341,33 @@ class QueueEntry extends Model
     public function getFormattedPriceAttribute(): string
     {
         return '$' . number_format($this->total_price, 2);
+    }
+
+    /**
+     * Get FCM device tokens for this queue entry.
+     */
+    public function getFcmTokens()
+    {
+        if ($this->customer_id) {
+            // Registered user - get tokens by user ID
+            return FcmDeviceToken::where('user_id', $this->customer_id)->get();
+        } else {
+            // Anonymous user - get tokens by device info or phone
+            if ($this->device_token) {
+                return FcmDeviceToken::byDeviceTokenAndId($this->device_token, $this->device_id)->get();
+            } else {
+                // Fallback to phone number
+                return FcmDeviceToken::byPhone($this->customer_phone)->get();
+            }
+        }
+    }
+
+    /**
+     * Get active FCM device tokens for this queue entry.
+     */
+    public function getActiveFcmTokens()
+    {
+        return $this->getFcmTokens()->where('is_active', true);
     }
 }
 
