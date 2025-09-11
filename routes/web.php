@@ -26,6 +26,9 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
+    // Queue and Schedule Management Route (Admin, Super Admin & Barber)
+    Route::get('/queue-and-schedule', [QueueAndScheduleController::class, 'index'])->name('queue-and-schedule');
+
     // Location Management Routes (Admin & Super Admin only)
     Route::middleware('permission:manage_locations')->group(function () {
         Route::resource('locations', LocationController::class);
