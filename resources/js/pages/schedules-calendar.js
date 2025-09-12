@@ -195,8 +195,8 @@ function initSchedulesCalendar() {
         select(info) {
             const dlg = document.getElementById('quickAddModal');
             if (dlg?.showModal) {
-                document.getElementById('qa_start').value = toLocalInput(info.start);
-                document.getElementById('qa_end').value = toLocalInput(info.end);
+                document.getElementById('qa_start').value = toLocalInput(info.startStr);
+                document.getElementById('qa_end').value = toLocalInput(info.endStr);
 
                 // Preselect the barber from the resource column you dragged in
                 const preferredBarberId = info.resource?.id ? String(info.resource.id) : null;
