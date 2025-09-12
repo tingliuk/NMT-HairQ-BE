@@ -66,4 +66,20 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasOne(Customer::class);
     }
+
+    /**
+     * Get the FCM device tokens for the user.
+     */
+    public function fcmDeviceTokens()
+    {
+        return $this->hasMany(FcmDeviceToken::class);
+    }
+
+    /**
+     * Get active FCM device tokens for the user.
+     */
+    public function activeFcmTokens()
+    {
+        return $this->fcmDeviceTokens()->active();
+    }
 }

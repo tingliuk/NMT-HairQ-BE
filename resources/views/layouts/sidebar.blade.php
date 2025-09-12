@@ -53,7 +53,7 @@
                     <ul class="ml-6 mt-2 space-y-1">
                         @can('view_my_schedule')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('queue-and-schedule') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white {{ request()->routeIs('queue-and-schedule') ? 'text-white' : '' }}">
                                 <i class="fa-solid fa-user mr-3 text-xs"></i>
                                 {{ __('My Schedule') }}
                             </a>
@@ -61,7 +61,7 @@
                         @endcan
                         @can('view_staff_schedules')
                         <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
+                            <a href="{{ route('queue-and-schedule') }}" class="flex items-center px-3 py-2 text-gray-400 hover:text-white {{ request()->routeIs('queue-and-schedule') ? 'text-white' : '' }}">
                                 <i class="fa-solid fa-users mr-3 text-xs"></i>
                                 {{ __('Staff Schedules') }}
                             </a>

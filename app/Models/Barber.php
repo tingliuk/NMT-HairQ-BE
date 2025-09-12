@@ -26,6 +26,14 @@ class Barber extends Model
         'barber_since',
     ];
 
+    /**
+     * Get the queue entries for this barber.
+     */
+    public function queueEntries()
+    {
+        return $this->hasMany(QueueEntry::class);
+    }
+
     // Compute years of experience for barbers.
     protected function experienceYears(): Attribute
     {

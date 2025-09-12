@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BarberController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CategoryServiceController;
 use App\Http\Controllers\CustomerController;
@@ -27,7 +28,8 @@ Route::middleware('auth', 'verified')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Queue and Schedule Management Route (Admin, Super Admin & Barber)
-    Route::get('/queue-and-schedule', [QueueAndScheduleController::class, 'index'])->name('queue-and-schedule');
+    Route::get('/queue-and-schedule', [BookingController::class, 'index'])->name('queue-and-schedule');
+
 
     // Location Management Routes (Admin & Super Admin only)
     Route::middleware('permission:manage_locations')->group(function () {
@@ -91,3 +93,7 @@ Route::middleware('auth', 'verified')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+require __DIR__.'/role-permission.php';
+require __DIR__.'/admin-panel.php';
+require __DIR__.'/queue.php';
+require __DIR__.'/fcm.php';
