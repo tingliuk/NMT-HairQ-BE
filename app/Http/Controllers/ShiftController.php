@@ -142,6 +142,8 @@ class ShiftController extends Controller
         if ($request->filled('location_id')) {
             $q->join('location_user as lu', 'lu.user_id', '=', 'users.id')
                 ->where('lu.location_id', $request->integer('location_id'));
+        } else {
+            return response()->json([]);
         }
 
         $rows = $q->orderBy('users.name')
