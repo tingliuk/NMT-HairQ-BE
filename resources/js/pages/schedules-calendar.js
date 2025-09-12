@@ -84,19 +84,29 @@ async function loadBarbersForLocation(locationId, preferredBarberId = null) {
     }
 }
 
-function prepareQuickAddModal(currentBarberId) {
+function prepareQuickAddModal(preferredBarberId = null, preferredLocationId = null) {
     resetBarberSelect();
     const locSel = document.getElementById('qa_location_id');
     if (!locSel) return;
 
-    if (locSel.value) {
-        loadBarbersForLocation(locSel.value, currentBarberId);
+    if (preferredLocationId) {
+        locSel.value = String(preferredLocationId);
     }
+
+    const apply = () => {
+        if (locSel.value) {
+            loadBarbersForLocation(locSel.value, preferredBarberId);
+        } else {
+            resetBarberSelect();
+        }
+    };
+
+    apply();
 
     if (!locSel.dataset.boundChange) {
         locSel.addEventListener('change', () => {
-            if (locSel.value) loadBarbersForLocation(locSel.value, currentBarberId);
-            else resetBarberSelect();
+            preferredBarberId = null;
+            apply();
         });
         locSel.dataset.boundChange = '1';
     }
@@ -113,26 +123,23 @@ function initSchedulesCalendar() {
         resourcesUrl,
         locale = 'en-au',
         timezone = 'Australia/Perth',
-        selectedBarberId = null,
-        barbers: barbersJson,
+        // selectedBarberId = null,
+        // barbers: barbersJson,
         locations: locationsJson,
-        barbersUrlTemplate,
+        // barbersUrlTemplate,
     } = el.dataset;
 
     const initialUrl = new URL(window.location.href);
-    let currentBarberId = initialUrl.searchParams.get('barber_id') || selectedBarberId || null;
+    let currentBarberId = null;
     let currentLocationId = initialUrl.searchParams.get('location_id') || null;
 
-    const allBarbers = barbersJson ? JSON.parse(barbersJson) : [];
+    // const allBarbers = barbersJson ? JSON.parse(barbersJson) : [];
     const allLocations = locationsJson ? JSON.parse(locationsJson) : [];
 
     if (!eventsUrl) {
         console.error('[calendar] Missing data-events-url on #calendar');
         return;
     }
-
-    // const barberSel = document.getElementById('barberFilter');
-    // let currentBarberId = barberSel ? barberSel.value : selectedBarberId;
 
     const calendar = new Calendar(el, {
         schedulerLicenseKey: 'GPL-My-Project-Is-Open-Source',
@@ -178,10 +185,7 @@ function initSchedulesCalendar() {
             url: eventsUrl,
             method: 'GET',
             extraParams() {
-                const p = {};
-                if (currentBarberId) p.barber_id = currentBarberId;
-                if (currentLocationId) p.location_id = currentLocationId;
-                return p;
+                return currentLocationId ? { location_id: currentLocationId } : {};
             },
             failure() {
                 console.error('[calendar] Failed to load events');
@@ -194,16 +198,14 @@ function initSchedulesCalendar() {
                 document.getElementById('qa_start').value = toLocalInput(info.start);
                 document.getElementById('qa_end').value = toLocalInput(info.end);
 
-                const locSel = document.getElementById('qa_location_id');
-                if (locSel && currentLocationId) locSel.value = String(currentLocationId);
+                // Preselect the barber from the resource column you dragged in
+                const preferredBarberId = info.resource?.id ? String(info.resource.id) : null;
 
-                prepareQuickAddModal(currentBarberId);
+                // Keep the currently chosen location (if any)
+                prepareQuickAddModal(preferredBarberId, currentLocationId);
 
-                const modalBarber = document.getElementById('qa_barber_id');
-                if (modalBarber && currentBarberId) modalBarber.value = String(currentBarberId);
                 dlg.showModal();
             } else {
-                // Fallback to server form with prefilled params
                 const params = new URLSearchParams({
                     starts_at: info.startStr,
                     ends_at: info.endStr,
@@ -230,27 +232,21 @@ function initSchedulesCalendar() {
         wrap.style.gap = '0.5rem';
         wrap.style.marginLeft = '0.5rem'; // space after "today" button
 
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = 'Location';
+        defaultOption.disabled = true;
+        defaultOption.selected = !currentLocationId;
+
         // Location filter
         const loc = document.createElement('select');
         loc.id = 'locationFilter';
         loc.className = 'border rounded-md px-2 py-1 text-sm min-w-[10rem]';
         loc.style.minWidth = '10rem';
-        loc.appendChild(option(loc, '', 'All locations', !currentLocationId));
+        loc.appendChild(defaultOption);
         for (const L of allLocations) {
             loc.appendChild(
                 option(loc, String(L.id), L.name, String(L.id) === String(currentLocationId))
-            );
-        }
-
-        // Barber filter
-        const bar = document.createElement('select');
-        bar.id = 'barberFilter';
-        bar.className = 'border rounded-md px-2 py-1 text-sm min-w-[10rem]';
-        bar.style.minWidth = '10rem';
-        bar.appendChild(option(bar, '', 'All barbers', !currentBarberId));
-        for (const B of allBarbers) {
-            bar.appendChild(
-                option(bar, String(B.id), B.name, String(B.id) === String(currentBarberId))
             );
         }
 
@@ -258,63 +254,18 @@ function initSchedulesCalendar() {
         loc.addEventListener('change', async () => {
             currentLocationId = loc.value || null;
 
-            currentBarberId = null;
-            bar.innerHTML = '';
-            bar.appendChild(option(bar, '', 'All barbers', true));
-
-            // Persist in URL
             const url = new URL(window.location.href);
             if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
             else url.searchParams.delete('location_id');
             url.searchParams.delete('barber_id');
             history.replaceState({}, '', url);
 
-            // Optional: update barber list to only those at that location
-            if (currentLocationId && barbersUrlTemplate) {
-                bar.disabled = true;
-                try {
-                    const res = await fetch(
-                        barbersUrlTemplate.replace(
-                            '___ID___',
-                            encodeURIComponent(currentLocationId)
-                        ),
-                        { headers: { Accept: 'application/json' }, credentials: 'same-origin' }
-                    );
-                    const items = res.ok ? await res.json() : [];
-                    for (const b of items)
-                        bar.appendChild(option(bar, String(b.id), b.name, false));
-                } catch (_) {
-                    // fallback: all barbers
-                    for (const B of allBarbers)
-                        bar.appendChild(option(bar, String(B.id), B.name, false));
-                } finally {
-                    bar.disabled = false;
-                }
-            } else {
-                // no location selected → show all barbers
-                for (const B of allBarbers)
-                    bar.appendChild(option(bar, String(B.id), B.name, false));
-            }
-
             calendar.refetchResources();
             calendar.refetchEvents();
         });
 
-        bar.addEventListener('change', () => {
-            currentBarberId = bar.value || null;
-
-            const url = new URL(window.location.href);
-            if (currentBarberId) url.searchParams.set('barber_id', currentBarberId);
-            else url.searchParams.delete('barber_id');
-            history.replaceState({}, '', url);
-
-            calendar.refetchEvents();
-        });
-
-        // Mount after the "today" button group
         leftChunk.appendChild(wrap);
         wrap.appendChild(loc);
-        wrap.appendChild(bar);
     }
 
     const newBtn = document.getElementById('newShiftBtn');
