@@ -1,16 +1,19 @@
-<x-app-layout>
+@php 
+$displayBarbers = $barbers->take(5);
+$barberCount = $displayBarbers->count();
+@endphp
+<x-app-layout data-current-date="{{ $date->format('Y-m-d') }}" data-location-id="{{ $location->id ?? '' }}">
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
                 <h1 class="text-3xl font-bold text-charcoal">Daily Schedules</h1>
                 <p class="text-gray-600">Check current bookings and queues</p>
             </div>
-            <div class="flex items-center space-x-3 text-sm">
-                <div class="text-gray-600">{{ now()->format('l F j, Y') }}</div>
+            <div class="flex flex-col items-end space-y-1 text-sm">
+                <div class="text-2xl font-semibold">{{ $date->translatedFormat('l F j, Y') }}</div>
                 <div>
-                    <select id="qsLocation" class="border rounded px-3 py-2 text-sm"
+                    <select id="qsLocation" class="border rounded px-3 py-2 text-sm min-w-[200px] max-w-[300px]"
                             onchange="location.href='{{ route('queue-and-schedule') }}?date={{ $date->format('Y-m-d') }}&location_id=' + this.value">
-                        @foreach($barbers->pluck('user.locations')->flatten()->unique('id') as $loc) @endforeach
                         @foreach(\App\Models\Location::orderBy('name')->get() as $loc)
                             <option value="{{ $loc->id }}" {{ $location && $loc->id === $location->id ? 'selected' : '' }}>{{ $loc->name }}</option>
                         @endforeach
@@ -20,11 +23,11 @@
         </div>
     </x-slot>
 
-<div class="mt-6 grid grid-cols-12 gap-6">
+<div class="mt-6 grid grid-cols-12 gap-6 items-end">
         {{-- LEFT: Queues sidebar --}}
         <aside class="col-span-3">
-            <div class="bg-yellow-50 rounded-lg p-4 h-[720px] overflow-auto border">
-                <h3 class="font-semibold mb-2">Current Queues</h3>
+            <div class="bg-white rounded-lg p-4 h-[720px] overflow-auto border">
+                <h3 class="text-lg font-semibold mb-2">Current Queues</h3>
 
                 @foreach($barbers as $barber)
                     <div class="mb-3">
@@ -66,251 +69,280 @@
                         <button id="qsPrevDay" class="px-2 py-1 bg-gray-100 rounded">◀</button>
                         <button id="qsToday" class="px-3 py-1 bg-gray-100 rounded">Today</button>
                         <button id="qsNextDay" class="px-2 py-1 bg-gray-100 rounded">▶</button>
-                        <span class="ml-4 font-medium">{{ $date->translatedFormat('l n/j/Y') }}</span>
+                        </div>
+                    <div class="flex-1 text-center">
+                        <span class="font-medium text-lg">{{ $date->translatedFormat('l n/j/Y') }}</span>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button id="qsPlusWeek" class="px-3 py-1 bg-gray-100 rounded">+1week</button>
                         <button id="qsPlusMonth" class="px-3 py-1 bg-gray-100 rounded">+1month</button>
-                        <label class="px-3 py-1 bg-gray-100 rounded cursor-pointer">
+                        <button id="qsCalendarBtn" class="px-3 py-1 bg-gray-100 rounded cursor-pointer">
                             Calendar
-                            <input type="date" class="hidden" id="qsDatePicker" value="{{ $date->format('Y-m-d') }}">
-                        </label>
+                        </button>
                     </div>
                 </div>
 
                 {{-- grid header: barber names --}}
                 <div class="overflow-auto border rounded" style="height: 640px;">
-                    <div class="min-w-full flex">
-                        {{-- left column: times --}}
-                        <div class="w-20 border-r">
-                            <div class="h-12"></div> {{-- spacer for header bar --}}
-                            @foreach($slots as $slot)
-                                <div class="h-8 text-xs text-gray-500 border-b flex items-center justify-center">
-                                    {{ $slot->format('H:i') }}
+                <div class="schedule-grid" style="display: grid; grid-template-columns: 80px repeat({{ $displayBarbers->count() }}, 1fr); min-width: 800px;">
+                    
+                    {{-- Header row: Time column header --}}
+                    <div class="h-12 border-b border-r flex items-center justify-center text-xs font-medium text-gray-700 bg-gray-100">Time</div>
+                    
+                    {{-- Header row: Barber names --}}
+                    @foreach($displayBarbers as $barber)
+                        <div class="h-12 border-b border-r p-2 text-center font-semibold bg-gray-50">
+                            {{ $barber->user->name ?? 'Barber' }}
                                 </div>
                             @endforeach
+
+                    {{-- Body rows: Time slots and bookings --}}
+                    @foreach($slots as $slotIndex => $slot)
+                        {{-- Time label for this row --}}
+                        <div class="h-8 border-b border-r bg-gray-50 flex items-center justify-center text-xs text-gray-500">
+                            {{ $slot->format('H:i') }}
                         </div>
 
-                        {{-- barber columns --}}
-                        @php $displayBarbers = $barbers->take(5); @endphp
-                        <div class="flex-1 grid min-w-[800px]" style="grid-template-columns: repeat({{ max(1, $displayBarbers->count()) }}, minmax(0, 1fr));">
-                            {{-- header row: barber names --}}
-                            @foreach($displayBarbers as $barber)
-                                <div class="border-b p-2 text-center font-semibold bg-gray-50">
-                                    {{ $barber->user->name ?? 'Barber' }}
-                                </div>
-                            @endforeach
-
-                            {{-- body: each column is a vertical list of slots (we render column-by-column) --}}
-                            @foreach($displayBarbers as $barber)
-                                <div class="relative border-l">
-                                    {{-- render slot rows, but we'll inject event blocks at start indices --}}
+                        {{-- Each barber's slot for this time --}}
+                        @foreach($displayBarbers as $barber)
                                     @php
                                         $mask = $workingMask[$barber->id] ?? array_fill(0, count($slots), false);
                                         $occ = $occupancy[$barber->id] ?? array_fill(0, count($slots), null);
+                                $isWorking = $mask[$slotIndex] ?? false;
                                     @endphp
 
-                                    @for($i = 0; $i < count($slots); $i++)
-                                        @if(isset($occ[$i]) && is_array($occ[$i]) && isset($occ[$i]['continued']) && $occ[$i]['continued'])
-                                            {{-- occupied continuation — render nothing (skipped) --}}
-                                            @continue
-                                        @endif
-
-                                        {{-- if there's an event starting at this slot --}}
-                                        @if(isset($occ[$i]) && is_array($occ[$i]) && !isset($occ[$i]['continued']))
-                                            @php
-                                                $ev = $occ[$i];
+                            <div class="h-8 border-b border-r relative qs-slot {{ !$isWorking ? 'bg-gray-100' : 'bg-white' }}" 
+                                data-time="{{ $slot->format('H:i') }}" 
+                                data-barber-id="{{ $barber->id }}"
+                                data-slot-index="{{ $slotIndex }}">
+                                
+                                {{-- Check if there's a booking starting at this slot --}}
+                                @if(isset($occ[$slotIndex]) && is_array($occ[$slotIndex]) && !isset($occ[$slotIndex]['continued']))
+                                    @php
+                                        $ev = $occ[$slotIndex];
                                                 $span = $ev['span'] ?? 1;
-                                                $height = $span * 2 * 1; // each slot has height 8 (tailwind h-8). We'll use inline style to span.
-                                                // but easier: set style height = span * 2rem (h-8 ~ 2rem)
-                                                $hPx = $span * 32; // approx (8 * span * 4) adjust if needed
                                                 $isQueue = ($ev['type'] ?? '') === 'queue';
                                                 $bg = $ev['color'] ?? 'bg-blue-200';
                                             @endphp
 
-                                            <div class="m-1 rounded shadow-sm overflow-visible border qs-booking"
-                                                 data-booking-id="{{ $ev['id'] ?? '' }}" data-barber-id="{{ $barber->id }}" data-start="{{ $slots[$i]->format('H:i') }}"
-                                                 style="height: {{ $span * 32 }}px; background-color: rgba(255,255,255,0);">
-                                                <div class="relative p-1 text-xs leading-tight {{ $bg }} h-full flex flex-col justify-between"
-                                                     title="{{ $ev['title'] }} — {{ $serviceMap[$ev['service_id'] ?? null] ?? '' }}">
-                                                    <div class="flex items-center justify-between">
-                                                        <div class="font-medium truncate whitespace-nowrap">
-                                                            {{ $ev['title'] ?? '' }} — {{ $serviceMap[$ev['service_id'] ?? null] ?? '' }}
-                                                        </div>
+                                     <div class="absolute inset-1 rounded shadow-sm border qs-booking {{ $bg }}"
+                                         data-booking-id="{{ $ev['id'] ?? '' }}" 
+                                         data-customer-id="{{ $ev['customer_id'] ?? '' }}"
+                                         data-barber-id="{{ $barber->id }}" 
+                                         data-start="{{ $slot->format('H:i') }}"
+                                         data-span="{{ $span }}"
+                                         style="height: {{ ($span * 32) - 2 }}px; z-index: 10;"
+                                         draggable="true">
+                                        
+                                        <div class="relative p-1 text-xs leading-tight h-full flex flex-col justify-center"
+                                            title="{{ $ev['title'] }} — {{ $serviceMap[$ev['service_id'] ?? null] ?? '' }}">
+                                            
+                                            <div class="text-center">
+                                                <div class="font-medium truncate whitespace-nowrap text-xs">
+                                                    {{ $ev['title'] ?? '' }}
                                                         @if($isQueue)
-                                                            <span class="ml-2 text-xs bg-yellow-400 text-white px-1 rounded">Q</span>
+                                                        <span class="ml-1 text-xs bg-yellow-400 text-white px-1 rounded">Q</span>
                                                         @endif
                                                     </div>
-
-                                                    {{-- status menu trigger (absolute so it's always visible) --}}
-                                                    <button class="absolute top-1 right-6 z-20 bg-white text-gray-700 border rounded px-1 leading-none qs-status-trigger" title="Change status">⋮</button>
-                                                    {{-- hover delete button --}}
-                                                    <button class="absolute top-1 right-1 text-white/80 hover:text-white qs-delete" title="Cancel">✕</button>
-                                                </div>
-                                                {{-- status dropdown --}}
-                                                <div class="hidden absolute z-20 right-2 top-6 bg-white border rounded shadow qs-status-menu">
-                                                    <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="confirmed">Confirmed</button>
-                                                    <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="in_progress">In progress</button>
-                                                    <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="completed">Completed</button>
-                                                    <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="cancelled">Cancelled</button>
-                                                    <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="no_show">No show</button>
-                                                </div>
+                                                @if($serviceMap[$ev['service_id'] ?? null] ?? '')
+                                                    <div class="text-xs opacity-75 truncate">
+                                                        {{ $serviceMap[$ev['service_id'] ?? null] }}
+                                                    </div>
+                                                @endif
                                             </div>
-                                        @else
-                                            {{-- empty slot — show greyed cell if outside shift, otherwise plain slot --}}
-                                            @if(! ($mask[$i] ?? false))
-                                                <div class="h-8 border-b bg-gray-100 qs-slot" data-time="{{ $slots[$i]->format('H:i') }}" data-barber-id="{{ $barber->id }}"></div>
-                                            @else
-                                                <div class="h-8 border-b qs-slot" data-time="{{ $slots[$i]->format('H:i') }}" data-barber-id="{{ $barber->id }}"></div>
-                                            @endif
-                                        @endif
-                                    @endfor
 
+                                            {{-- Status menu trigger --}}
+                                            <button class="absolute top-1 right-6 bg-white text-gray-700 border rounded px-1 text-xs leading-none qs-status-trigger opacity-0 hover:opacity-100" title="Change status">⋮</button>
+                                            
+                                            {{-- Delete button --}}
+                                            <button class="absolute top-1 right-1 bg-red-500 text-white rounded px-1 text-xs leading-none qs-delete opacity-0 hover:opacity-100" title="Cancel">✕</button>
                                 </div>
-                            @endforeach
+                                        
+                                        {{-- Status dropdown --}}
+                                        <div class="hidden absolute z-20 right-0 top-6 bg-white border rounded shadow qs-status-menu min-w-max">
+                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="confirmed">Confirmed</button>
+                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="in_progress">In progress</button>
+                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="completed">Completed</button>
+                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="cancelled">Cancelled</button>
+                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="no_show">No show</button>
                         </div>
+                                    </div>
+                                @endif
+                            </div>
+                        @endforeach
+                    @endforeach
                     </div>
                 </div>
 
                 {{-- bottom: pagination / legend --}}
                 <div class="mt-3 flex items-center justify-between text-sm text-gray-600">
-                    <div class="space-x-3">
-                        <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-blue-200 mr-2"></span> Booking</span>
-                        <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-200 mr-2"></span> Queue</span>
+                                <div class="flex flex-wrap gap-3 items-center">
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-200 mr-2"></span> Pending</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-blue-500 mr-2"></span> Confirmed</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-500 mr-2"></span> In progress</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-green-500 mr-2"></span> Completed</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-400 mr-2"></span> Cancelled</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-red-500 mr-2"></span> No show</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-pink-400 mr-2"></span> Queue</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Time block</span>
                         <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Outside shift</span>
                     </div>
 
                     <div>
-                        <button class="px-3 py-1 bg-white border rounded">View cancelled</button>
+                                    <a id="qsViewCancelledLink" href="{{ route('bookings.cancelled', ['date' => $date->format('Y-m-d'), 'location_id' => $location?->id]) }}" class="px-3 py-1 bg-white border rounded">View cancelled</a>
                     </div>
                 </div>
             </div>
         </main>
     </div>
 
-    {{-- Page JS: date controls, double-click, status menu, drag move (simplified) --}}
-    <script>
-        const baseUrl = "{{ url('/') }}";
-        const qs = new URLSearchParams(window.location.search);
-        const currentDate = new Date("{{ $date->format('Y-m-d') }}T00:00:00");
-        const locationId = {{ $location->id ?? 'null' }};
+    {{-- Include JavaScript files --}}
+    @vite('resources/js/calendar-modal.js')
+    @vite('resources/js/schedule-interactions.js')
+    {{-- Cancelled bookings modal --}}
+    <dialog id="cancelledModal" class="p-0 rounded-lg shadow-xl w-full max-w-2xl">
+        <div class="p-4 border-b flex items-center justify-between">
+            <h3 class="text-lg font-semibold">Cancelled bookings — {{ $date->format('Y-m-d') }}</h3>
+            <form method="dialog"><button class="px-2 py-1 border rounded">Close</button></form>
+        </div>
+        <div class="p-4 max-h-[60vh] overflow-auto">
+            @if(($cancelledBookings ?? collect())->isEmpty())
+                <div class="text-sm text-gray-600">No cancelled bookings for this day.</div>
+            @else
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-gray-600">
+                            <th class="py-2">Time</th>
+                            <th class="py-2">Customer</th>
+                            <th class="py-2">Service</th>
+                            <th class="py-2">Barber</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($cancelledBookings as $b)
+                            <tr class="border-t">
+                                <td class="py-2">{{ optional($b->scheduled_start_time)->format('H:i') }}–{{ optional($b->scheduled_end_time)->format('H:i') }}</td>
+                                <td class="py-2">{{ $b->customer_name }}</td>
+                                <td class="py-2">{{ $serviceMap[$b->service_id] ?? '' }}</td>
+                                <td class="py-2">{{ $b->barber?->user?->name }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </div>
+    </dialog>
 
-        function navigateWithDate(d) {
-            const y = d.getFullYear();
-            const m = String(d.getMonth()+1).padStart(2,'0');
-            const day = String(d.getDate()).padStart(2,'0');
-            window.location.href = `{{ route('queue-and-schedule') }}?date=${y}-${m}-${day}&location_id=${locationId}`;
-        }
-
-        document.getElementById('qsToday').onclick = () => navigateWithDate(new Date());
-        document.getElementById('qsPlusWeek').onclick = () => { const d = new Date(currentDate); d.setDate(d.getDate()+7); navigateWithDate(d); };
-        document.getElementById('qsPlusMonth').onclick = () => { const d = new Date(currentDate); d.setMonth(d.getMonth()+1); navigateWithDate(d); };
-        document.getElementById('qsPrevDay').onclick = () => { const d = new Date(currentDate); d.setDate(d.getDate()-1); navigateWithDate(d); };
-        document.getElementById('qsNextDay').onclick = () => { const d = new Date(currentDate); d.setDate(d.getDate()+1); navigateWithDate(d); };
-        document.getElementById('qsDatePicker').onchange = (e) => navigateWithDate(new Date(e.target.value));
-
-        // Double click behavior
-        document.querySelectorAll('.qs-booking').forEach(el => {
-            el.ondblclick = () => {
-                const id = el.getAttribute('data-booking-id');
-                window.location.href = `${baseUrl}/bookings/${id}`; // implement this route later
-            };
-        });
-        document.querySelectorAll('.qs-slot').forEach(el => {
-            el.ondblclick = () => {
-                const time = el.getAttribute('data-time');
-                const barberId = el.getAttribute('data-barber-id');
-                window.location.href = `${baseUrl}/bookings/create?date={{ $date->format('Y-m-d') }}&time=${time}&barber_id=${barberId}&location_id=${locationId}`;
-            };
-        });
-
-        // Status menu toggle and selection
-        document.querySelectorAll('.qs-status-trigger').forEach(btn => {
-            btn.onclick = (e) => {
-                e.stopPropagation();
-                const card = btn.closest('.qs-booking');
-                card.querySelector('.qs-status-menu').classList.toggle('hidden');
-            };
-        });
-        document.addEventListener('click', () => {
-            document.querySelectorAll('.qs-status-menu').forEach(m => m.classList.add('hidden'));
-        });
-        document.querySelectorAll('.qs-status-menu button').forEach(item => {
-            item.onclick = (e) => {
-                const status = e.currentTarget.getAttribute('data-status');
-                const card = e.currentTarget.closest('.qs-booking');
-                const id = card.getAttribute('data-booking-id');
-                console.log('Change status', { id, status });
-                // TODO: POST to backend; for now apply color locally and close
-                const color = {
-                    confirmed: 'bg-blue-500',
-                    in_progress: 'bg-yellow-500',
-                    completed: 'bg-green-600',
-                    cancelled: 'bg-gray-400',
-                    no_show: 'bg-red-500'
-                }[status] || 'bg-sky-500';
-                const block = card.querySelector('[class*="bg-"]');
-                if (block) {
-                    block.className = block.className.replace(/bg-[^\s]+/g, color);
-                }
-                card.querySelector('.qs-status-menu').classList.add('hidden');
-            };
-        });
-
-        // Hover delete
-        document.querySelectorAll('.qs-delete').forEach(btn => {
-            btn.onclick = (e) => {
-                e.stopPropagation();
-                const id = btn.closest('.qs-booking').getAttribute('data-booking-id');
-                if (confirm('Cancel this booking?')) {
-                    console.log('Delete booking', id);
-                    // TODO: call DELETE /bookings/{id}
-                    // For now, optimistically remove the block from the UI
-                    const card = btn.closest('.qs-booking');
-                    card.parentElement.removeChild(card);
-                }
-            };
-        });
-
-        // Very lightweight drag-move: on drag end, navigate to edit with params
-        let dragCard = null;
-        document.querySelectorAll('.qs-booking').forEach(card => {
-            card.draggable = true;
-            card.addEventListener('dragstart', () => { dragCard = card; });
-            card.addEventListener('dragend', () => { dragCard = null; });
-        });
-        document.querySelectorAll('.qs-slot').forEach(slot => {
-            slot.addEventListener('dragover', (e) => { if (dragCard) e.preventDefault(); });
-            slot.addEventListener('drop', (e) => {
-                e.preventDefault();
-                if (!dragCard) return;
-                const id = dragCard.getAttribute('data-booking-id');
-                const time = slot.getAttribute('data-time');
-                const barberId = slot.getAttribute('data-barber-id');
-                window.location.href = `${baseUrl}/bookings/${id}/edit?date={{ $date->format('Y-m-d') }}&time=${time}&barber_id=${barberId}&location_id=${locationId}`;
-            });
-        });
-        function applyFilters() {
-            // TODO: implement filter by querying with AJAX or by submitting params
-            // Simple page reload with query for demo:
-            const st = document.getElementById('filterStatus').value;
-            const tp = document.getElementById('filterType').value;
-            const params = new URLSearchParams(window.location.search);
-            if (st) params.set('status', st); else params.delete('status');
-            if (tp) params.set('type', tp); else params.delete('type');
-            window.location.search = params.toString();
-        }
-        function resetFilters() {
-            const params = new URLSearchParams(window.location.search);
-            params.delete('status');
-            params.delete('type');
-            window.location.search = params.toString();
-        }
-
-        // polling to refresh queues only (placeholder)
-        setInterval(() => {
-            // implement fetch('/schedules/sidebar?location_id={{ $location->id }}&date={{ $date->format('Y-m-d') }}') and update DOM
-            // left as TODO — your QueueController / orchestrator can broadcast events for real-time updates
-        }, 10000);
-    </script>
+    {{-- Calendar Modal --}}
+    <dialog id="calendarModal" class="p-0 rounded-lg shadow-xl w-full max-w-md">
+        <div class="p-4 border-b flex items-center justify-between">
+            <h3 class="text-lg font-semibold">Select Date</h3>
+            <form method="dialog"><button class="px-2 py-1 border rounded">Close</button></form>
+        </div>
+        <div class="p-4">
+            <div class="calendar-container">
+                <div class="calendar-header flex items-center justify-between mb-4">
+                    <button id="prevMonth" class="px-3 py-1 bg-gray-100 rounded hover:bg-gray-200">‹</button>
+                    <h4 id="currentMonth" class="text-lg font-semibold"></h4>
+                    <button id="nextMonth" class="px-3 py-1 bg-gray-100 rounded hover:bg-gray-200">›</button>
+                </div>
+                <div class="calendar-grid">
+                    <div class="calendar-weekdays grid grid-cols-7 gap-1 text-center text-sm font-medium text-gray-500 mb-2">
+                        <div class="p-2">Sun</div>
+                        <div class="p-2">Mon</div>
+                        <div class="p-2">Tue</div>
+                        <div class="p-2">Wed</div>
+                        <div class="p-2">Thu</div>
+                        <div class="p-2">Fri</div>
+                        <div class="p-2">Sat</div>
+                    </div>
+                    <div id="calendarDays" class="calendar-days grid grid-cols-7 gap-1"></div>
+                </div>
+            </div>
+        </div>
+    </dialog>
 </x-app-layout>
+<style>
+/* Add this CSS to ensure proper grid alignment */
+.schedule-grid > div {
+    border-color: #e5e7eb;
+}
+
+ .qs-booking:hover .qs-status-trigger,
+ .qs-booking:hover .qs-delete {
+     opacity: 1 !important;
+ }
+ 
+ .qs-slot.drag-over {
+     background-color: #dbeafe !important;
+     border: 2px dashed #3b82f6 !important;
+ }
+ 
+ .qs-booking {
+     cursor: default;
+ }
+ 
+ .qs-booking.dragging {
+     opacity: 0.6;
+     transform: scale(0.95);
+     cursor: grabbing;
+ }
+
+/* Status colors */
+.bg-pending { background-color: #fef3c7; color: #92400e; }
+.bg-confirmed { background-color: #3b82f6; color: white; }
+.bg-in_progress { background-color: #f59e0b; color: white; }
+.bg-completed { background-color: #10b981; color: white; }
+.bg-cancelled { background-color: #6b7280; color: white; }
+.bg-no_show { background-color: #ef4444; color: white; }
+.bg-time_block { background-color: #d1d5db; color: #374151; }
+
+/* Calendar Modal Styles */
+#calendarModal {
+    max-width: 400px;
+}
+
+.calendar-container {
+    min-width: 300px;
+}
+
+.calendar-grid {
+    user-select: none;
+    display: block;
+}
+
+.calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.calendar-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.calendar-days > div {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.calendar-days > div:hover {
+    background-color: #dbeafe;
+}
+
+.calendar-header button {
+    transition: background-color 0.2s;
+}
+
+.calendar-header button:hover {
+    background-color: #e5e7eb;
+}
+</style>

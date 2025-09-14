@@ -10,6 +10,8 @@ export default defineConfig({
                 'resources/js/locationFilter.js',
                 'resources/js/barberServices.js',
                 'resources/js/echo.js',
+                'resources/js/calendar-modal.js',
+                'resources/js/schedule-interactions.js',
                 // 'resources/js/fcm-setup.js'
             ],
             refresh: true,

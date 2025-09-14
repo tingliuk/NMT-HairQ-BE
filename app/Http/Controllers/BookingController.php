@@ -104,7 +104,15 @@ class BookingController extends Controller
         $bookings = Booking::query()
             ->where('location_id', $locationId)
             ->whereDate('scheduled_start_time', $day->toDateString())
+            ->where('status', '!=', 'cancelled')
             ->with('barber', 'customer', 'service') // adapt relations if different
+            ->get();
+
+        $cancelledBookings = Booking::query()
+            ->where('location_id', $locationId)
+            ->whereDate('scheduled_start_time', $day->toDateString())
+            ->where('status', 'cancelled')
+            ->with('barber', 'customer', 'service')
             ->get();
 
         // Ensure displayed barbers include anyone with a booking today
@@ -237,12 +245,15 @@ class BookingController extends Controller
                 'customer_id' => $b->customer_id ?? optional($b->customer)->id,
                 'service_id' => $b->service_id,
                 'phone' => $b->customer_phone ?? ($b->customer->phone ?? ''),
-                'status' => $b->status ?? 'scheduled',
-                'color' => match($b->status ?? 'scheduled') {
-                    'completed' => 'bg-green-200',
-                    'in_progress' => 'bg-emerald-200',
-                    'cancelled' => 'bg-gray-200',
-                    default => 'bg-blue-200',
+                'status' => $b->status ?? 'pending',
+                'color' => match($b->status ?? 'pending') {
+                    'pending' => 'bg-yellow-200',
+                    'confirmed' => 'bg-blue-500',
+                    'in_progress' => 'bg-yellow-500',
+                    'completed' => 'bg-green-500',
+                    'cancelled' => 'bg-gray-400',
+                    'no_show' => 'bg-red-500',
+                    default => 'bg-yellow-200',
                 },
             ];
             $placeEvent($b->id, $b->barber_id, $start, $end, $meta);
@@ -262,7 +273,7 @@ class BookingController extends Controller
                 'service_text' => implode(', ', $qEntry->service_names ?? $qEntry->service_names_string ?? []),
                 'phone' => $qEntry->customer_phone,
                 'status' => $qEntry->status,
-                'color' => 'bg-yellow-200', // for queues pick yellowish or indicate Q badge in template
+                'color' => 'bg-pink-400', // queue color per UI requirement
             ];
             if ($assignedBarberId && isset($occupancy[$assignedBarberId])) {
                 $placeEvent($qEntry->id, $assignedBarberId, $start, $end, $meta);
@@ -304,6 +315,79 @@ class BookingController extends Controller
             'queuesForSidebar' => $queuesForSidebar,
             'bookings' => $bookings,
             'serviceMap' => $serviceMap,
+            'cancelledBookings' => $cancelledBookings,
         ]);
+    }
+
+    public function create(Request $request): View
+    {
+        $tz = config('app.timezone', 'Australia/Perth');
+        $date = $request->query('date', now($tz)->format('Y-m-d'));
+        $time = $request->query('time', '09:00');
+        $start = \Carbon\Carbon::parse($date.' '.$time, $tz);
+        $end = $start->copy()->addMinutes(30);
+
+        $locations = \App\Models\Location::orderBy('name')->get();
+        $services = \App\Models\Service::orderBy('name')->get();
+        $barbers = \App\Models\Barber::with('user')->get();
+
+        return view('bookings.create', compact('start', 'end', 'locations', 'services', 'barbers'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'location_id' => ['required','exists:locations,id'],
+            'barber_id' => ['required','exists:barbers,id'],
+            'service_id' => ['required','exists:services,id'],
+            'customer_name' => ['required','string','max:255'],
+            'customer_phone' => ['nullable','string','max:50'],
+            'customer_email' => ['nullable','email','max:255'],
+            'scheduled_start_time' => ['required','date'],
+            'scheduled_end_time' => ['required','date','after:scheduled_start_time'],
+            'status' => ['nullable','in:pending,confirmed,in_progress,completed,cancelled,no_show'],
+        ]);
+
+        $validated['status'] = $validated['status'] ?? 'pending';
+
+        \App\Models\Booking::create($validated);
+
+        return redirect()->route('queue-and-schedule', [
+            'date' => \Carbon\Carbon::parse($validated['scheduled_start_time'])->format('Y-m-d'),
+            'location_id' => $validated['location_id'],
+        ])->with('success', 'Booking created.');
+    }
+
+    public function cancelled(Request $request): View
+    {
+        $tz = config('app.timezone', 'Australia/Perth');
+        $date = \Carbon\Carbon::parse($request->query('date', now($tz)->format('Y-m-d')), $tz)->startOfDay();
+        $locationId = $request->integer('location_id');
+
+        $query = \App\Models\Booking::query()
+            ->whereDate('scheduled_start_time', $date->toDateString())
+            ->where('status', 'cancelled')
+            ->with('barber.user', 'service');
+        if ($locationId) $query->where('location_id', $locationId);
+        $items = $query->orderBy('scheduled_start_time')->get();
+
+        $serviceMap = \App\Models\Service::pluck('name', 'id');
+
+        return view('bookings.cancelled', compact('items', 'date', 'serviceMap'));
+    }
+
+    public function cancel(\App\Models\Booking $booking, Request $request)
+    {
+        $booking->update([
+            'status' => 'cancelled',
+            'cancelled_by' => auth()->user()?->role ?? 'system',
+            'cancellation_reason' => $request->input('reason'),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('success', 'Booking cancelled');
     }
 }

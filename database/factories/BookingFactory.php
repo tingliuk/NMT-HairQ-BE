@@ -35,7 +35,7 @@ class BookingFactory extends Factory
             'scheduled_end_time' => fn (array $attrs) =>
                 \Carbon\Carbon::parse($attrs['scheduled_start_time'])->addMinutes(45),
 
-            'status' => 'confirmed', // make sure they show up
+            'status' => 'pending',
             'customer_notes' => $this->faker->optional()->sentence(),
             'barber_notes' => $this->faker->optional()->sentence(),
         ];

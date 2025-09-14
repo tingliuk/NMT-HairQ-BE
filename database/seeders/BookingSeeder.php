@@ -31,7 +31,7 @@ class BookingSeeder extends Seeder
             'barber_id' => $barbers->random()->id,
             'customer_id' => $customers->random()->id,
             'service_id' => $services->random()->id,
-            'status' => 'confirmed',
+            'status' => 'pending',
         ]);
 
         // Guaranteed visible data: 3 bookings today per location across 5 random barbers
@@ -61,7 +61,7 @@ class BookingSeeder extends Seeder
                     'customer_name' => $customer->name,
                     'customer_phone' => '0400 000 000',
                     'customer_email' => $customer->email,
-                    'status' => 'confirmed',
+                    'status' => 'pending',
                     'scheduled_start_time' => $start,
                     'scheduled_end_time' => $end,
                     'customer_notes' => null,

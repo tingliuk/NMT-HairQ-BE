@@ -30,6 +30,12 @@ Route::middleware('auth', 'verified')->group(function () {
     // Queue and Schedule Management Route (Admin, Super Admin & Barber)
     Route::get('/queue-and-schedule', [BookingController::class, 'index'])->name('queue-and-schedule');
 
+    // Bookings (appointments)
+    Route::get('/bookings/create', [BookingController::class, 'create'])->name('bookings.create');
+    Route::post('/bookings', [BookingController::class, 'store'])->name('bookings.store');
+    Route::get('/bookings/cancelled', [BookingController::class, 'cancelled'])->name('bookings.cancelled');
+    Route::patch('/bookings/{booking}/cancel', [BookingController::class, 'cancel'])->name('bookings.cancel');
+
 
     // Location Management Routes (Admin & Super Admin only)
     Route::middleware('permission:manage_locations')->group(function () {

@@ -5,3 +5,18 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.schedule-grid {
+    display: grid;
+    grid-template-columns: 80px repeat(var(--barber-count), 1fr);
+    min-width: 800px;
+}
+
+.schedule-grid > * {
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
