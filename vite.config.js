@@ -9,6 +9,8 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/locationFilter.js',
                 'resources/js/barberServices.js',
+                'resources/js/calendar-modal.js',
+                'resources/js/schedule-interactions.js',
             ],
             refresh: true,
         }),
