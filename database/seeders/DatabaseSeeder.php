@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Barber;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\Customer;
 use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -19,7 +20,7 @@ class DatabaseSeeder extends Seeder
         // Seed roles and permissions first
         $this->call(RolePermissionSeeder::class);
 
-        // Seed categories, services
+        // Seed categories, services, titles
         $this->call(CategorySeeder::class);
         $this->call(ServiceSeeder::class);
 
@@ -56,6 +57,13 @@ class DatabaseSeeder extends Seeder
                 'user_id' => $barber->id,
             ]);
             $randomLocation->users()->attach($barber->id);
+        });
+
+        // Create 50 clients and assign them random preferences
+        User::factory(50) -> create(['status' => true]) -> each(function ($customer) use ($locations) {
+            $customer->assignRole('customer');
+            $customer->locations()->attach($locations->random()->id);
+            Customer::factory()->create(['user_id' => $customer->id]);
         });
 
         // Seed pivot tables after all models are created
