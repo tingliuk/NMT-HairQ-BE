@@ -33,6 +33,35 @@ class ShiftController extends Controller
         return view('schedules.index', compact('barbers', 'selectedBarberId', 'locations'));
     }
 
+    public function show(Shift $schedule): JsonResponse
+    {
+        $schedule->load(['barber.user', 'location']);
+
+        return response()->json([
+            'id' => $schedule->id,
+            'barber_id' => $schedule->barber_id,
+            'barber_name' => optional($schedule->barber?->user)->name,
+            'location_id' => $schedule->location_id,
+            'location_name' => optional($schedule->location)->name,
+            'starts_at' => optional($schedule->starts_at)?->format('Y-m-d H:i:s'),
+            'ends_at' => optional($schedule->ends_at)?->format('Y-m-d H:i:s'),
+            'status' => $schedule->status,
+            'note' => $schedule->note,
+            'created_at' => optional($schedule->created_at)?->toIso8601String(),
+            'updated_at' => optional($schedule->updated_at)?->toIso8601String(),
+        ]);
+    }
+
+    public function edit(): JsonResponse
+    {
+
+    }
+
+    public function update(Request $request): JsonResponse
+    {
+
+    }
+
     public function feed(Request $request): JsonResponse
     {
         $query = Shift::query()->with('barber.user');
