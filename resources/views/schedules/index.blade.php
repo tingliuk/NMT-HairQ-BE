@@ -27,6 +27,7 @@
     <x-slot:modals>
         @include('schedules.partials.quick-add-modal', ['barbers' => $barbers ?? collect(),
                                                         'locations' => $locations ?? collect()])
+        @include('schedules.partials.shift-modal')
     </x-slot:modals>
 
     <x-slot:scripts>

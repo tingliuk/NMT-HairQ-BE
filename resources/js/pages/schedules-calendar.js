@@ -5,6 +5,7 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import { registerShiftClickHandler } from './schedules-modal.js';
 
 function qs(el, sel) {
     return el.querySelector(sel);
@@ -220,6 +221,8 @@ function initSchedulesCalendar() {
     calendar.render();
 
     injectCalendarFilters();
+
+    registerShiftClickHandler(calendar);
 
     function injectCalendarFilters() {
         const toolbar = qs(el, '.fc-header-toolbar');
