@@ -37,6 +37,8 @@
 - [TablePlus](https://docs.tableplus.com/) or your preferred DB GUI
 - [VS Code](https://code.visualstudio.com/download)
 - [MailPit](https://mailpit.axllent.org/docs/install/)
+- [Pusher](https://pusher.com/)
+- [Firebase](https://console.firebase.google.com/)
 
 ---
 

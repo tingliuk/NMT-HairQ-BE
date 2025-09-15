@@ -69,5 +69,8 @@ class DatabaseSeeder extends Seeder
         // Seed pivot tables after all models are created
         $this->call(BarberServiceSeeder::class);
         $this->call(LocationServiceSeeder::class);
+        
+        // Seed queue entries 
+        $this->call(QueueEntrySeeder::class);
     }
 }
