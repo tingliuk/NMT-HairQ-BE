@@ -3,6 +3,7 @@ import enAu from '@fullcalendar/core/locales/en-au';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
+import resourcePlugin from '@fullcalendar/resource';
 import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import {
@@ -40,6 +41,7 @@ function initSchedulesCalendar() {
     const calendar = new Calendar(el, {
         schedulerLicenseKey: 'GPL-My-Project-Is-Open-Source',
         plugins: [
+            resourcePlugin,
             dayGridPlugin,
             timeGridPlugin,
             listPlugin,

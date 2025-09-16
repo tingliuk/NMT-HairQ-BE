@@ -39,6 +39,7 @@
         "vite": "^6.2.4"
     },
     "dependencies": {
+        "@fullcalendar/resource": "^6.1.19",
         "@fullcalendar/resource-common": "^5.11.5"
     }
 }
