@@ -5,136 +5,31 @@ import interactionPlugin from '@fullcalendar/interaction';
 import listPlugin from '@fullcalendar/list';
 import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
+import {
+    injectCalendarFilters,
+    prepareQuickAddModal,
+    roundToNext15,
+    toLocalInput,
+} from './calendar-helpers.js';
 import { registerShiftClickHandler } from './schedules-modal.js';
-
-function qs(el, sel) {
-    return el.querySelector(sel);
-}
-
-function option(el, value, label, selected = false) {
-    const o = document.createElement('option');
-    o.value = value ?? '';
-    o.textContent = label;
-    if (selected) o.selected = true;
-    return o;
-}
-
-function toLocalInput(dateLike) {
-    const d = dateLike instanceof Date ? dateLike : new Date(dateLike);
-    const pad = (n) => String(n).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    const mm = pad(d.getMonth() + 1);
-    const dd = pad(d.getDate());
-    const hh = pad(d.getHours());
-    const mi = pad(d.getMinutes());
-    return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
-}
-
-function roundToNext15(d = new Date()) {
-    const ms = 15 * 60 * 1000;
-    return new Date(Math.ceil(d.getTime() / ms) * ms);
-}
-
-function resetBarberSelect() {
-    const wrap = document.getElementById('qa_barber_block');
-    const sel = document.getElementById('qa_barber_id');
-    if (!wrap || !sel) return;
-    sel.innerHTML = '<option value="" selected disabled>Choose a barber…</option>';
-    sel.disabled = true;
-    wrap.classList.add('hidden');
-}
-
-async function loadBarbersForLocation(locationId, preferredBarberId = null) {
-    const dlg = document.getElementById('quickAddModal');
-    const wrap = document.getElementById('qa_barber_block');
-    const sel = document.getElementById('qa_barber_id');
-    if (!dlg || !wrap || !sel) return;
-
-    const tmpl = dlg.dataset.barbersUrlTemplate;
-    const url = tmpl.replace('___ID___', encodeURIComponent(locationId));
-
-    try {
-        const res = await fetch(url, {
-            headers: { Accept: 'application/json' },
-            credentials: 'same-origin',
-        });
-        if (!res.ok) throw new Error('Failed to fetch barbers');
-        const items = await res.json();
-
-        sel.innerHTML = '<option value="" selected disabled>Choose a barber…</option>';
-        for (const b of items) {
-            const opt = document.createElement('option');
-            opt.value = String(b.id);
-            opt.textContent = b.name;
-            sel.appendChild(opt);
-        }
-
-        if (preferredBarberId) {
-            const found = Array.from(sel.options).find(
-                (o) => o.value === String(preferredBarberId)
-            );
-            if (found) sel.value = String(preferredBarberId);
-        }
-
-        sel.disabled = false;
-        wrap.classList.remove('hidden');
-    } catch (e) {
-        console.error(e);
-        resetBarberSelect();
-        alert('Could not load barbers for the selected location.');
-    }
-}
-
-function prepareQuickAddModal(preferredBarberId = null, preferredLocationId = null) {
-    resetBarberSelect();
-    const locSel = document.getElementById('qa_location_id');
-    if (!locSel) return;
-
-    if (preferredLocationId) {
-        locSel.value = String(preferredLocationId);
-    }
-
-    const apply = () => {
-        if (locSel.value) {
-            loadBarbersForLocation(locSel.value, preferredBarberId);
-        } else {
-            resetBarberSelect();
-        }
-    };
-
-    apply();
-
-    if (!locSel.dataset.boundChange) {
-        locSel.addEventListener('change', () => {
-            preferredBarberId = null;
-            apply();
-        });
-        locSel.dataset.boundChange = '1';
-    }
-}
 
 function initSchedulesCalendar() {
     const el = document.getElementById('calendar');
     if (!el) return;
 
-    // Read config passed from Blade via data-* attributes on #calendar
     const {
         eventsUrl,
         createUrl,
         resourcesUrl,
         locale = 'en-au',
         timezone = 'Australia/Perth',
-        // selectedBarberId = null,
-        // barbers: barbersJson,
         locations: locationsJson,
-        // barbersUrlTemplate,
     } = el.dataset;
 
     const initialUrl = new URL(window.location.href);
     let currentBarberId = null;
     let currentLocationId = initialUrl.searchParams.get('location_id') || null;
 
-    // const allBarbers = barbersJson ? JSON.parse(barbersJson) : [];
     const allLocations = locationsJson ? JSON.parse(locationsJson) : [];
 
     if (!eventsUrl) {
@@ -144,7 +39,6 @@ function initSchedulesCalendar() {
 
     const calendar = new Calendar(el, {
         schedulerLicenseKey: 'GPL-My-Project-Is-Open-Source',
-
         plugins: [
             dayGridPlugin,
             timeGridPlugin,
@@ -153,15 +47,14 @@ function initSchedulesCalendar() {
             resourceTimeGridPlugin,
         ],
         locales: [enAu],
-        locale, // 'en-au'
-        timeZone: timezone, // e.g. 'Australia/Perth'
+        locale,
+        timeZone: timezone,
 
         initialView: 'resourceTimeGridDay',
         height: 'auto',
         expandRows: true,
         nowIndicator: true,
         allDaySlot: false,
-        // Set to true only if you want drag-select to create shifts
         selectable: true,
         slotMinTime: '07:00:00',
         slotMaxTime: '18:00:00',
@@ -199,12 +92,9 @@ function initSchedulesCalendar() {
                 document.getElementById('qa_start').value = toLocalInput(info.startStr);
                 document.getElementById('qa_end').value = toLocalInput(info.endStr);
 
-                // Preselect the barber from the resource column you dragged in
                 const preferredBarberId = info.resource?.id ? String(info.resource.id) : null;
 
-                // Keep the currently chosen location (if any)
                 prepareQuickAddModal(preferredBarberId, currentLocationId);
-
                 dlg.showModal();
             } else {
                 const params = new URLSearchParams({
@@ -220,42 +110,13 @@ function initSchedulesCalendar() {
 
     calendar.render();
 
-    injectCalendarFilters();
-
-    registerShiftClickHandler(calendar);
-
-    function injectCalendarFilters() {
-        const toolbar = qs(el, '.fc-header-toolbar');
-        const leftChunk = toolbar ? toolbar.querySelector('.fc-toolbar-chunk') : null;
-        if (!leftChunk) return;
-
-        const wrap = document.createElement('div');
-        wrap.className = 'hq-filters';
-        wrap.style.display = 'inline-flex';
-        wrap.style.gap = '0.5rem';
-        wrap.style.marginLeft = '0.5rem'; // space after "today" button
-
-        const defaultOption = document.createElement('option');
-        defaultOption.value = '';
-        defaultOption.textContent = 'Location';
-        defaultOption.disabled = true;
-        defaultOption.selected = !currentLocationId;
-
-        // Location filter
-        const loc = document.createElement('select');
-        loc.id = 'locationFilter';
-        loc.className = 'border rounded-md px-2 py-1 text-sm min-w-[10rem]';
-        loc.style.minWidth = '10rem';
-        loc.appendChild(defaultOption);
-        for (const L of allLocations) {
-            loc.appendChild(
-                option(loc, String(L.id), L.name, String(L.id) === String(currentLocationId))
-            );
-        }
-
-        // Wire up changes
-        loc.addEventListener('change', async () => {
-            currentLocationId = loc.value || null;
+    // ✅ single, parameterized helper call
+    injectCalendarFilters({
+        root: el,
+        locations: allLocations,
+        currentLocationId,
+        onChange: (newLocId) => {
+            currentLocationId = newLocId;
 
             const url = new URL(window.location.href);
             if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
@@ -265,11 +126,10 @@ function initSchedulesCalendar() {
 
             calendar.refetchResources();
             calendar.refetchEvents();
-        });
+        },
+    });
 
-        leftChunk.appendChild(wrap);
-        wrap.appendChild(loc);
-    }
+    registerShiftClickHandler(calendar);
 
     const newBtn = document.getElementById('newShiftBtn');
     if (newBtn) {

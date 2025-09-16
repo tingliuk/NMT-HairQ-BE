@@ -31,7 +31,7 @@
     </x-slot:modals>
 
     <x-slot:scripts>
-        @vite('resources/js/pages/schedules-calendar.js')
+        @vite('resources/js/pages/schedules/schedules-calendar.js')
     </x-slot:scripts>
 
 </x-app-layout>

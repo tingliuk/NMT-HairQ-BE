@@ -226,7 +226,9 @@ export function registerShiftClickHandler(calendar) {
                     'location_name',
                     updated.location_name ?? current.event.extendedProps?.location_name
                 );
-            } catch (_) {}
+            } catch (_) {
+                /* empty */
+            }
 
             // back to view
             openView(updated);
