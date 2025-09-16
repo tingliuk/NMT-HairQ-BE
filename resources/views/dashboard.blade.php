@@ -85,7 +85,7 @@
             </div>
         </div>
 
-       
+
         <!-- Customer Trends Chart -->
         <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6 border border-gray-100">
             <h3 class="text-lg font-semibold text-charcoal mb-4">Customer Trends</h3>
