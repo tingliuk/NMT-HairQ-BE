@@ -16,6 +16,7 @@ export function registerShiftClickHandler(calendar) {
         show: (id) => modal.dataset.showTmpl.replace('___ID___', id),
         edit: (id) => modal.dataset.editTmpl.replace('___ID___', id),
         update: (id) => modal.dataset.updateTmpl.replace('___ID___', id),
+        delete: (id) => modal.dataset.deleteTmpl.replace('___ID___', id),
     };
 
     // ---- utils
