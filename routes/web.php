@@ -71,19 +71,14 @@ Route::middleware('auth', 'verified')->group(function () {
         // Replace this routes after creating separate permission to edit
         // Schedules
         Route::get('/schedules', [ShiftController::class, 'index'])->name('schedule.index');
-        Route::get('/schedules/feed', [ShiftController::class, 'feed'])->name('schedule.feed');
+
 
         Route::get('/schedules/create', [ShiftController::class, 'create'])->name('schedule.create');
         Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
 
-        Route::get('/schedules/{schedule}', [ShiftController::class, 'show'])->name('schedule.show');
-        Route::get('/schedules/{schedule}/edit', [ShiftController::class, 'edit'])->name('schedule.edit');
-        Route::put('/schedules/{schedule}', [ShiftController::class, 'update'])->name('schedule.update');
 
-        Route::get('/locations/{location}/barbers', [ShiftController::class, 'barbersForLocation'])->name('locations.barbers');
 
-        Route::get('/resources/barbers', [ShiftController::class, 'resourceBarbers'])
-            ->name('resources.barbers');
+
     });
 });
 
