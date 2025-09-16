@@ -52,14 +52,76 @@ class ShiftController extends Controller
         ]);
     }
 
-    public function edit(): JsonResponse
+    public function edit(Shift $schedule): JsonResponse
     {
+        $schedule->load(['barber.user','location']);
 
+        $barbers = Barber::query()
+            ->join('users', 'users.id', '=', 'barbers.user_id')
+            ->orderBy('users.name')
+            ->get(['barbers.id','users.name as name'])
+            ->map(fn ($b) => ['id' => $b->id,'name' => $b->name])->values();
+
+        $locations = Location::query()
+            ->orderBy('name')
+            ->get(['id','name'])
+            ->map(fn ($l) => ['id' => $l->id,'name' => $l->name])->values();
+
+        $allowedStatuses = ['scheduled','completed','cancelled','no_show'];
+
+        return response()->json([
+            'schedule' => [
+                'id' => $schedule->id,
+                'barber_id' => $schedule->barber_id,
+                'barber_name' => optional($schedule->barber?->user)->name,
+                'location_id' => $schedule->location_id,
+                'location_name' => optional($schedule->location)->name,
+                'starts_at' => optional($schedule->starts_at)?->format('Y-m-d H:i:s'),
+                'ends_at' => optional($schedule->ends_at)?->format('Y-m-d H:i:s'),
+                'status' => $schedule->status,
+                'note' => $schedule->note,
+            ],
+            'meta' => [
+                'statuses' => $allowedStatuses,
+                'barbers' => $barbers,
+                'locations' => $locations,
+            ],
+        ]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, Shift $schedule): JsonResponse
     {
+        $data = $request->validate([
+            'barber_id' => ['sometimes','integer','exists:barbers,id'],
+            'location_id' => ['sometimes','integer','exists:locations,id'],
+            'starts_at' => ['sometimes','date'],
+            'ends_at' => ['sometimes','date','after:starts_at'],
+            'status' => ['sometimes','in:scheduled,completed,cancelled,no_show'],
+            'note' => ['nullable','string','max:5000'],
+        ]);
 
+        if (isset($data['starts_at'])) {
+            $data['starts_at'] = Carbon::parse($data['starts_at'])->format('Y-m-d H:i:s');
+        }
+        if (isset($data['ends_at'])) {
+            $data['ends_at'] = Carbon::parse($data['ends_at'])->format('Y-m-d H:i:s');
+        }
+
+        $schedule->fill($data)->save();
+        $schedule->load(['barber.user','location']);
+
+        return response()->json([
+            'id' => $schedule->id,
+            'barber_id' => $schedule->barber_id,
+            'barber_name' => optional($schedule->barber?->user)->name,
+            'location_id' => $schedule->location_id,
+            'location_name' => optional($schedule->location)->name,
+            'starts_at' => optional($schedule->starts_at)?->format('Y-m-d H:i:s'),
+            'ends_at' => optional($schedule->ends_at)?->format('Y-m-d H:i:s'),
+            'status' => $schedule->status,
+            'note' => $schedule->note,
+            'updated_at' => optional($schedule->updated_at)?->toIso8601String(),
+        ]);
     }
 
     public function feed(Request $request): JsonResponse
