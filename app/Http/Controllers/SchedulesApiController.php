@@ -134,6 +134,17 @@ class SchedulesApiController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, Shift $schedule)
+    {
+        $schedule->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['deleted' => true, 'id' => $schedule->id]);
+        }
+
+        return redirect()->route('schedule.index')->with('success', 'Shift deleted.');
+    }
+
     public function feed(Request $request): JsonResponse
     {
         $query = Shift::query()->with('barber.user');

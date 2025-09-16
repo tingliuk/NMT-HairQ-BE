@@ -9,6 +9,7 @@ export function registerShiftClickHandler(calendar) {
     const editBtn = document.getElementById('shiftEditBtn');
     const cancelBtn = document.getElementById('shiftCancelBtn');
     const saveBtn = document.getElementById('shiftSaveBtn');
+    const deleteBtn = document.getElementById('shiftDeleteBtn');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
     const urls = {
@@ -113,6 +114,7 @@ export function registerShiftClickHandler(calendar) {
     let current = { id: null, event: null, data: null, meta: null };
 
     const openView = (data) => {
+        deleteBtn.classList.remove('hidden');
         editBtn.classList.remove('hidden');
         cancelBtn.classList.add('hidden');
         saveBtn.classList.add('hidden');
@@ -124,6 +126,7 @@ export function registerShiftClickHandler(calendar) {
     };
 
     const openEdit = (schedule, meta) => {
+        deleteBtn.classList.add('hidden');
         editBtn.classList.add('hidden');
         cancelBtn.classList.remove('hidden');
         saveBtn.classList.remove('hidden');
@@ -236,5 +239,21 @@ export function registerShiftClickHandler(calendar) {
             console.error(err);
             alert('Failed to save shift.');
         }
+    });
+
+    deleteBtn.addEventListener('click', async () => {
+        if (!confirm('Delete this shift?')) return;
+        const res = await fetch(
+            document
+                .getElementById('shiftModal')
+                .dataset.updateTmpl.replace('___ID___', current.id),
+            { method: 'DELETE', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' } }
+        );
+        if (!res.ok) {
+            alert('Failed to delete');
+            return;
+        }
+        current.event.remove();
+        document.getElementById('shiftModal').close();
     });
 }

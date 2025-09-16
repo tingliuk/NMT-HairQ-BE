@@ -14,6 +14,8 @@ Route::get('/schedules/{schedule}/edit', [SchedulesApiController::class, 'edit']
     ->name('schedule.edit');
 Route::put('/schedules/{schedule}', [SchedulesApiController::class, 'update'])
     ->name('schedule.update');
+Route::delete('/schedules/{schedule}', [SchedulesApiController::class, 'destroy'])
+    ->name('schedule.destroy');
 
 Route::get('/locations/{location}/barbers', [SchedulesApiController::class, 'barbersForLocation'])
     ->name('locations.barbers');
