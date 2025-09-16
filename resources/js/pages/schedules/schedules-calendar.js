@@ -110,7 +110,6 @@ function initSchedulesCalendar() {
 
     calendar.render();
 
-    // ✅ single, parameterized helper call
     injectCalendarFilters({
         root: el,
         locations: allLocations,
