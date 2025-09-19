@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Log;
 
 class ProcessQueuePosition implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
 
     protected int $locationId;
 
@@ -29,7 +32,7 @@ class ProcessQueuePosition implements ShouldQueue
      */
     public function handle(QueueService $queueService): void
     {
-       $queueService->updateQueuePositions($this->locationId);
+        $queueService->updateQueuePositions($this->locationId);
     }
 
     /**
@@ -39,7 +42,7 @@ class ProcessQueuePosition implements ShouldQueue
     {
         Log::error("Queue position processing failed for location ID: {$this->locationId}", [
             'error' => $exception->getMessage(),
-            'trace' => $exception->getTraceAsString()
+            'trace' => $exception->getTraceAsString(),
         ]);
     }
 }

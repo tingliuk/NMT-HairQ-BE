@@ -19,10 +19,15 @@ return [
     'keep_alive' => env('MQTT_KEEP_ALIVE', 60),
     'clean_session' => env('MQTT_CLEAN_SESSION', true),
     'connect_timeout' => env('MQTT_CONNECT_TIMEOUT', 10),
-    'tls' => env('MQTT_TLS', false),
-    'tls_cert' => env('MQTT_TLS_CERT', null),
-    'tls_key' => env('MQTT_TLS_KEY', null),
-    'tls_ca' => env('MQTT_TLS_CA', null),
+    'tls' => [
+        'enabled' => env('MQTT_TLS_ENABLED', false),
+        'ca_file' => env('MQTT_TLS_CA_FILE', base_path('mqtt/certs/ca-cert.pem')),
+        'cert_file' => env('MQTT_TLS_CERT_FILE', base_path('mqtt/certs/client-cert.pem')),
+        'key_file' => env('MQTT_TLS_KEY_FILE', base_path('mqtt/certs/client-key.pem')),
+        'verify_peer' => env('MQTT_TLS_VERIFY_PEER', true),
+        'verify_peer_name' => env('MQTT_TLS_VERIFY_PEER_NAME', true),
+        'allow_self_signed' => env('MQTT_TLS_ALLOW_SELF_SIGNED', true),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -30,48 +35,22 @@ return [
     |--------------------------------------------------------------------------
     |
     | Topic structure for different types of messages
-    | Format: barbershop/{location_id}/{action}/{type}
     |
     */
 
     'topics' => [
-        'prefix' => 'hairq',
-        
-        // Queue Management
+        // Location-specific queue topics
         'queue' => [
-            'join' => '{location_id}/queue/join',
+            'add' => '{location_id}/queue/add',
             'leave' => '{location_id}/queue/leave',
-            'update' => '{location_id}/queue/update',
-            'position' => '{location_id}/queue/position',
             'status' => '{location_id}/queue/status',
         ],
-        
-        // Service Management
-        'service' => [
-            'start' => '{location_id}/service/start',
-            'complete' => '{location_id}/service/complete',
-            'cancel' => '{location_id}/service/cancel',
-        ],
-        
-        // Notifications
-        'notifications' => [
-            'approaching' => '{location_id}/notifications/approaching',
-            'reminder' => '{location_id}/notifications/reminder',
-            'delay' => '{location_id}/notifications/delay',
-            'ready' => '{location_id}/notifications/ready',
-        ],
-        
-        // Admin Updates
-        'admin' => [
-            'status' => '{location_id}/admin/status',
-            'availability' => '{location_id}/admin/availability',
-        ],
-        
-        // System Events
-        'system' => [
-            'location_open' => '{location_id}/system/open',
-            'location_close' => '{location_id}/system/close',
-            'maintenance' => '{location_id}/system/maintenance',
+
+        // Customer-specific queue topics
+        'customer' => [
+            'queue_join' => 'customer/{customer_id}/queue/join',
+            'queue_leave' => 'customer/{customer_id}/queue/leave',
+            'status' => 'customer/{customer_id}/queue/status',
         ],
     ],
 
@@ -90,8 +69,6 @@ return [
     'qos' => [
         'queue_updates' => 1,      // Important but can handle duplicates
         'notifications' => 2,      // Critical - must be delivered exactly once
-        'admin_updates' => 1,      // Important but can handle duplicates
-        'system_events' => 2,      // Critical system status changes
     ],
 
     /*

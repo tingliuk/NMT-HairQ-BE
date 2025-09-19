@@ -70,7 +70,7 @@ class DatabaseSeeder extends Seeder
         $this->call(BarberServiceSeeder::class);
         $this->call(LocationServiceSeeder::class);
         
-        // Seed queue entries 
+        // Seed queue entries
         $this->call(QueueEntrySeeder::class);
     }
 }

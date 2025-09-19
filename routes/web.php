@@ -20,5 +20,4 @@ Route::middleware('auth', 'verified')->group(function () {
 require __DIR__.'/auth.php';
 require __DIR__.'/role-permission.php';
 require __DIR__.'/admin-panel.php';
-require __DIR__.'/queue.php';
 require __DIR__.'/fcm.php';

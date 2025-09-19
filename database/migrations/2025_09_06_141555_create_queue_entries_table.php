@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -26,16 +25,16 @@ return new class extends Migration
             $table->string('customer_email')->nullable();
             
             // Queue information
-            $table->integer('position')->default(0); 
+            $table->integer('position')->default(0);
             $table->enum('type', ['walk_in', 'appointment'])->default('walk_in');
             $table->enum('status', [
-                'waiting',      
+                'waiting',
                 'notified',     // Called by barber
-                'confirmed',    
-                'in_progress',  
-                'completed',    
-                'cancelled',    
-                'no_show'       
+                'confirmed',
+                'in_progress',
+                'completed',
+                'cancelled',
+                'no_show',
             ])->default('waiting');
             
             $table->timestamp('scheduled_time')->nullable(); // For appointments
@@ -43,7 +42,7 @@ return new class extends Migration
             $table->timestamp('estimated_end_time')->nullable();
             $table->timestamp('actual_start_time')->nullable();
             $table->timestamp('actual_end_time')->nullable();
-            $table->timestamp('called_at')->nullable(); 
+            $table->timestamp('called_at')->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
             
@@ -53,12 +52,12 @@ return new class extends Migration
             
             // Cancellation tracking
             $table->enum('cancelled_by', [
-                'customer', 
-                'barber', 
-                'admin', 
-                'super admin', 
-                'user', 
-                'system'
+                'customer',
+                'barber',
+                'admin',
+                'super admin',
+                'user',
+                'system',
             ])->nullable();
             $table->text('cancellation_reason')->nullable();
             
@@ -79,4 +78,3 @@ return new class extends Migration
         Schema::dropIfExists('queue_entries');
     }
 };
-

@@ -5,10 +5,10 @@ namespace App\Services;
 use App\Models\FcmDeviceToken;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Kreait\Firebase\Exception\MessagingException;
 use Kreait\Firebase\Factory;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Firebase\Messaging\Notification;
-use Kreait\Firebase\Exception\MessagingException;
 
 class FcmService
 {
@@ -47,7 +47,7 @@ class FcmService
         } catch (\Exception $e) {
             Log::error('FCM: Failed to initialize Firebase messaging', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
         }
     }
@@ -94,7 +94,7 @@ class FcmService
                 'phone' => $phone,
                 'is_active' => true,
                 'last_used_at' => now(),
-                'location_id' => $locationId, 
+                'location_id' => $locationId,
             ]
         );
         
@@ -113,6 +113,7 @@ class FcmService
         
         if ($token) {
             $token->updateAsDeactivated();
+
             return true;
         }
         
@@ -160,15 +161,17 @@ class FcmService
             Log::error('FCM: Failed to send notification', [
                 'error' => $e->getMessage(),
                 'tokens_count' => count($tokens),
-                'title' => $title
+                'title' => $title,
             ]);
+
             return false;
         } catch (\Exception $e) {
             Log::error('FCM: Unexpected error sending notification', [
                 'error' => $e->getMessage(),
                 'tokens_count' => count($tokens),
-                'title' => $title
+                'title' => $title,
             ]);
+
             return false;
         }
     }

@@ -19,12 +19,13 @@ class QueueEntrySeeder extends Seeder
         $locations = Location::all();
         $services = Service::all();
         $barbers = Barber::with('user')->get();
-        $customers = User::whereHas('roles', function($q) {
+        $customers = User::whereHas('roles', function ($q) {
             $q->where('name', 'customer');
         })->get();
 
         if ($locations->isEmpty() || $services->isEmpty()) {
             $this->command->warn('Please run other seeders first (DatabaseSeeder) to create locations and services.');
+
             return;
         }
 
@@ -42,12 +43,13 @@ class QueueEntrySeeder extends Seeder
      */
     private function createLocationQueueData(Location $location, $services, $barbers, $customers): void
     {
-        $locationBarbers = $barbers->filter(function($barber) use ($location) {
+        $locationBarbers = $barbers->filter(function ($barber) use ($location) {
             return $barber->user->locations->contains($location);
         });
 
         if ($locationBarbers->isEmpty()) {
             $this->command->warn("No barbers found for location: {$location->name}");
+
             return;
         }
 
@@ -67,7 +69,7 @@ class QueueEntrySeeder extends Seeder
         for ($i = 0; $i < 5; $i++) {
             $selectedServices = $this->selectRandomServices($services, rand(1, 3));
             $isRegistered = fake()->boolean(60); // 60% registered customers
-            $position = $i + 1; 
+            $position = $i + 1;
             $status = $statuses[rand(0, count($statuses) - 1)];
             
             $baseData = [
@@ -101,6 +103,7 @@ class QueueEntrySeeder extends Seeder
                 case 'waiting':
                     $baseData['estimated_start_time'] = now()->addMinutes(rand(5, 60));
                     $baseData['estimated_end_time'] = now()->addMinutes(rand(35, 120));
+
                     break;
                     
                 case 'notified':
@@ -108,6 +111,7 @@ class QueueEntrySeeder extends Seeder
                     $baseData['notified_at'] = now()->subMinutes(rand(5, 15));
                     $baseData['estimated_start_time'] = now()->subMinutes(rand(5, 15));
                     $baseData['estimated_end_time'] = now()->addMinutes(rand(15, 45));
+
                     break;
                     
                 case 'in_progress':
@@ -116,12 +120,14 @@ class QueueEntrySeeder extends Seeder
                     $baseData['confirmed_at'] = now()->subMinutes(rand(5, 10));
                     $baseData['actual_start_time'] = now()->subMinutes(rand(2, 15));
                     $baseData['estimated_end_time'] = now()->addMinutes(rand(10, 30));
+
                     break;
 
                 case 'confirmed':
                     $baseData['barber_id'] = $barber->id;
                     $baseData['notified_at'] = now()->subMinutes(rand(5, 15));
                     $baseData['confirmed_at'] = now()->subMinutes(rand(5, 10));
+
                     break;
             }
             

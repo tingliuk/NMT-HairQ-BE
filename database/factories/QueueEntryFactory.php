@@ -35,18 +35,18 @@ class QueueEntryFactory extends Factory
         })->toArray();
 
         $isRegisteredCustomer = fake()->boolean(60); // 60% chance of registered customer
-        $customer = $isRegisteredCustomer ? User::whereHas('roles', function($q) {
+        $customer = $isRegisteredCustomer ? User::whereHas('roles', function ($q) {
             $q->where('name', 'customer');
         })->inRandomOrder()->first() : null;
 
         $status = fake()->randomElement([
-            'waiting', 'notified', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'
+            'waiting', 'notified', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show',
         ]);
 
         $barber = null;
         if (in_array($status, ['notified', 'confirmed', 'in_progress', 'completed'])) {
-            $barber = Barber::whereHas('user', function($q) use ($location) {
-                $q->whereHas('locations', function($locQuery) use ($location) {
+            $barber = Barber::whereHas('user', function ($q) use ($location) {
+                $q->whereHas('locations', function ($locQuery) use ($location) {
                     $locQuery->where('location_id', $location->id);
                 });
             })->inRandomOrder()->first();
@@ -240,12 +240,12 @@ class QueueEntryFactory extends Factory
      */
     public function registeredCustomer(): static
     {
-        $customer = User::whereHas('roles', function($q) {
+        $customer = User::whereHas('roles', function ($q) {
             $q->where('name', 'customer');
         })->inRandomOrder()->first();
 
         return $this->state(fn (array $attributes) => [
-            'customer_id' => $customer?->id
+            'customer_id' => $customer?->id,
         ]);
     }
 

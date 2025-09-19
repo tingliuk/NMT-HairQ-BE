@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Models\Location;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use App\Models\Location;
 
 class AdminController extends Controller
 {
@@ -36,6 +36,7 @@ class AdminController extends Controller
     public function create()
     {
         $locations = Location::where('status', 'active')->orderBy('name')->get();
+
         return view('admins.create', compact('locations'));
     }
 
@@ -77,6 +78,7 @@ class AdminController extends Controller
     {
         $locations = Location::where('status', 'active')->orderBy('name')->get();
         $assignedLocationIds = $admin->locations->pluck('id')->toArray();
+
         return view('admins.edit', compact('admin', 'locations', 'assignedLocationIds'));
     }
 

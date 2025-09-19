@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -14,7 +13,7 @@ return new class extends Migration
         Schema::create('notifications', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete(); // For registered users
-            $table->foreignId('queue_entry_id')->nullable()->constrained()->nullOnDelete(); 
+            $table->foreignId('queue_entry_id')->nullable()->constrained()->nullOnDelete();
             $table->string('phone')->nullable(); // For SMS notifications
             $table->string('email')->nullable(); // For email notifications
             $table->string('device_token')->nullable(); // For push notifications
@@ -26,7 +25,7 @@ return new class extends Migration
                 'appointment_confirmation',
                 'service_completed',
                 'queue_cancelled',
-                'general'
+                'general',
             ]);
             
             $table->string('title');
@@ -53,4 +52,3 @@ return new class extends Migration
         Schema::dropIfExists('notifications');
     }
 };
-

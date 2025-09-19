@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Carbon\Carbon;
 
 class QueueEntry extends Model
 {
@@ -77,12 +77,15 @@ class QueueEntry extends Model
      */
     public function getTotalDurationAttribute(): int
     {
-        if (!$this->services) return 0;
+        if (! $this->services) {
+            return 0;
+        }
         
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['duration_minutes'] ?? 0;
         }
+
         return $total;
     }
 
@@ -91,12 +94,15 @@ class QueueEntry extends Model
      */
     public function getTotalPriceAttribute(): float
     {
-        if (!$this->services) return 0;
+        if (! $this->services) {
+            return 0;
+        }
         
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['price'] ?? 0;
         }
+
         return $total;
     }
 
@@ -105,9 +111,11 @@ class QueueEntry extends Model
      */
     public function getServiceNamesAttribute(): array
     {
-        if (!$this->services) return [];
+        if (! $this->services) {
+            return [];
+        }
         
-        return array_map(function($service) {
+        return array_map(function ($service) {
             return $service['name'] ?? 'Unknown Service';
         }, $this->services);
     }
@@ -135,7 +143,6 @@ class QueueEntry extends Model
     {
         return $this->hasMany(Notification::class);
     }
-
 
     /**
      * Get the customer's name (from user or stored name).
@@ -180,6 +187,7 @@ class QueueEntry extends Model
     {
         if ($this->status === 'waiting') {
             $waitTime = $this->estimated_wait_time;
+
             return now()->addMinutes($waitTime);
         }
 
@@ -370,4 +378,3 @@ class QueueEntry extends Model
         return $this->getFcmTokens()->where('is_active', true);
     }
 }
-

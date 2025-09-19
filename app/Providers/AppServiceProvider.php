@@ -17,15 +17,19 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Register Queue Service as singleton for performance
-        $this->app->singleton(\App\Services\QueueService::class, function ($app) {
-            return new \App\Services\QueueService();
+        $this->app->singleton(\App\Services\MqttService::class, function ($app) {
+            return new \App\Services\MqttService();
         });
 
-        // Register Queue Event Orchestrator as singleton for performance
-        $this->app->singleton(\App\Orchestrators\QueueEventOrchestrator::class, function ($app) {
-            return new \App\Orchestrators\QueueEventOrchestrator(
-                $app->make(\App\Services\QueueService::class),
-                $app->make(\App\Services\FcmService::class)
+        // Register Queue MQTT Service as singleton for performance
+        $this->app->singleton(\App\Services\QueueMqttService::class, function ($app) {
+            return new \App\Services\QueueMqttService();
+        });
+
+        // Register Queue Service as singleton for performance
+        $this->app->singleton(\App\Services\QueueService::class, function ($app) {
+            return new \App\Services\QueueService(
+                $app->make(\App\Services\QueueMqttService::class)
             );
         });
     }

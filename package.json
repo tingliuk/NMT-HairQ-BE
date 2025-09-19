@@ -34,7 +34,6 @@
     },
     "dependencies": {
         "firebase": "^12.2.1",
-        "laravel-echo": "^1.16.0",
-        "pusher-js": "^8.4.0"
+        "mqtt": "^5.3.4"
     }
 }

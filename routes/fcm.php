@@ -17,7 +17,7 @@ Route::prefix('fcm')->name('fcm.anonymous.')->group(function () {
     // Unregister device token
     Route::post('/unregister', [FcmController::class, 'unregister'])
         ->name('unregister');
-    
+
 });
 
 // Authenticated FCM registration
@@ -34,5 +34,5 @@ Route::middleware(['auth'])->prefix('fcm')->name('fcm.')->group(function () {
     // Unregister device token
     Route::post('/unregister', [FcmController::class, 'unregister'])
         ->name('unregister');
-    
+
 });

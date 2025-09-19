@@ -2,18 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\QueueEntry;
-use App\Models\Location;
-use App\Models\Service;
-use App\Models\Barber;
-use App\Events\PositionChanged;
-use App\Orchestrators\QueueEventOrchestrator;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 use \Illuminate\Database\Eloquent\Collection;
 use App\Enums\BarberAvailability;
+use App\Models\Barber;
+use App\Models\Location;
+use App\Models\QueueEntry;
+use App\Models\Service;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
-/** 
+/**
 *--------------------------------------------------------------------------
 * QUEUE SERVICE METHODS DOCUMENTATION
 *--------------------------------------------------------------------------
@@ -62,12 +60,13 @@ use App\Enums\BarberAvailability;
 */
 class QueueService
 {
-    protected QueueEventOrchestrator $orchestrator;
+    protected QueueMqttService $mqttService;
 
-    public function __construct(QueueEventOrchestrator $orchestrator)
+    public function __construct(QueueMqttService $mqttService)
     {
-        $this->orchestrator = $orchestrator;
+        $this->mqttService = $mqttService;
     }
+
     /**
      * Add a queue entry to the queue.
      */
@@ -81,11 +80,11 @@ class QueueService
                 throw new \Exception('Cannot create queue entry for inactive location.');
             }
             
-            if (!$this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
+            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
                 throw new \Exception('This location is not currently accepting walk-ins.');
             }
             
-            if (!$this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
+            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
                 throw new \Exception('This location is not currently accepting appointments.');
             }
 
@@ -114,8 +113,7 @@ class QueueService
                 'estimated_end_time' => $estimatedEndTime,
             ]);
 
-            // Trigger customer added event
-            $this->orchestrator->handleCustomerAdded($queueEntry);
+            $this->mqttService->handleCustomerAdded($queueEntry);
 
             return $queueEntry;
         });
@@ -140,13 +138,14 @@ class QueueService
     public function calculateEstimatedStartTime(int $locationId, int $position): Carbon
     {
         $totalWaitTime = $this->calculateWaitTimeForPosition($locationId, $position);
+
         return now()->addMinutes($totalWaitTime);
     }
 
     /**
      * Calculate wait time in minutes for a specific position.
      */
-    private function calculateWaitTimeForPosition(int $locationId, int $position): int
+    public function calculateWaitTimeForPosition(int $locationId, int $position): int
     {
         $entriesAhead = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
@@ -179,15 +178,15 @@ class QueueService
         ->count();
 
         if ($availableBarbers === 0) {
-            return 0; 
+            return 0;
         }
 
         // Get current time and closing time
         $now = now();
         $closingTime = $location->getClosingTimeForToday();
         
-        if (!$closingTime || $now >= $closingTime) {
-            return 0; 
+        if (! $closingTime || $now >= $closingTime) {
+            return 0;
         }
 
         $remainingMinutes = $now->diffInMinutes($closingTime);
@@ -203,6 +202,7 @@ class QueueService
     private function getAverageServiceTime(int $locationId): int
     {
         $location = Location::find($locationId);
+
         return $location ? $location->getRecentAverageServiceTime(7) : 0;
     }
 
@@ -213,11 +213,12 @@ class QueueService
     {
         $location = Location::findOrFail($locationId);
         
-        if (!$location->isCurrentlyOpen() || $this->calculateMaxCapacity($locationId) === 0) {
+        if (! $location->isCurrentlyOpen() || $this->calculateMaxCapacity($locationId) === 0) {
             return false;
         }
 
         $currentLength = $this->getCurrentQueueLength($locationId);
+
         return $currentLength >= $this->calculateMaxCapacity($locationId);
     }
 
@@ -237,7 +238,8 @@ class QueueService
     public function acceptsWalkIns(int $locationId): bool
     {
         $location = Location::findOrFail($locationId);
-        return $location->status === 'active' && !$this->isQueueAtCapacity($locationId) && $location->isCurrentlyOpen();
+
+        return $location->status === 'active' && ! $this->isQueueAtCapacity($locationId) && $location->isCurrentlyOpen();
     }
 
     /**
@@ -246,6 +248,7 @@ class QueueService
     public function acceptsAppointments(int $locationId): bool
     {
         $location = Location::findOrFail($locationId);
+
         return $location->status === 'active' && $location->isCurrentlyOpen();
     }
 
@@ -284,9 +287,6 @@ class QueueService
                     'estimated_start_time' => $estimatedStartTime,
                     'estimated_end_time' => $estimatedEndTime,
                 ]);
-
-                // Trigger position changed event
-                $this->orchestrator->handlePositionChanged($entry, $oldPosition, $newPosition);
             }
         }
     }
@@ -301,7 +301,7 @@ class QueueService
             ->orderBy('position')
             ->first();
 
-        if (!$queueEntry) {
+        if (! $queueEntry) {
             return null;
         }
 
@@ -321,7 +321,8 @@ class QueueService
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
-        $this->orchestrator->handleCustomerCompleted($queueEntry);
+        $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
+
         return $queueEntry;
     }
 
@@ -331,7 +332,8 @@ class QueueService
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
-        $this->orchestrator->handleCustomerCancelled($queueEntry, $cancelledBy, $reason);
+        $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
+
         return $queueEntry;
     }
 
@@ -341,7 +343,8 @@ class QueueService
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
-        $this->orchestrator->handleCustomerNoShow($queueEntry);
+        $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
+
         return $queueEntry;
     }
 
@@ -351,7 +354,8 @@ class QueueService
     public function markAsConfirmed(int $queueEntryId): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
-        $this->orchestrator->handleCustomerConfirmed($queueEntry);
+        $this->mqttService->handleCustomerStatusChanged($queueEntry, 'confirmed');
+
         return $queueEntry;
     }
 
@@ -361,7 +365,8 @@ class QueueService
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
-        $this->orchestrator->handleCustomerInProgress($queueEntry);
+        $this->mqttService->handleCustomerStatusChanged($queueEntry, 'in_progress');
+
         return $queueEntry;
     }
 
@@ -371,7 +376,8 @@ class QueueService
     public function markAsNotified(int $queueEntryId): QueueEntry
     {
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNotified', false);
-        $this->orchestrator->handleCustomerNotified($queueEntry);
+        $this->mqttService->handleCustomerStatusChanged($queueEntry, 'notified');
+
         return $queueEntry;
     }
 
@@ -416,9 +422,6 @@ class QueueService
         
         $barber->update(['availability' => $newAvailability]);
         
-        // Trigger barber availability changed event
-        $this->orchestrator->handleBarberAvailabilityChanged($barber, $oldAvailability, $newAvailability);
-        
         return $barber;
     }
 
@@ -438,7 +441,7 @@ class QueueService
             'max_capacity' => $this->calculateMaxCapacity($locationId),
             'is_accepting_walk_ins' => $this->acceptsWalkIns($locationId),
             'is_accepting_appointments' => $this->acceptsAppointments($locationId),
-            'is_operating' => $location->isCurrentlyOpen()
+            'is_operating' => $location->isCurrentlyOpen(),
         ];
     }
 

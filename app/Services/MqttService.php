@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
-use PhpMqtt\Client\MqttClient;
-use PhpMqtt\Client\ConnectionSettings;
-use Illuminate\Support\Facades\Log;
 use Exception;
+use Illuminate\Support\Facades\Log;
+use PhpMqtt\Client\ConnectionSettings;
+use PhpMqtt\Client\MqttClient;
 
 class MqttService
 {
@@ -29,6 +29,25 @@ class MqttService
             ->setKeepAliveInterval(config('mqtt.keep_alive'))
             ->setConnectTimeout(config('mqtt.connect_timeout'));
 
+        // Configure TLS if enabled
+        if (config('mqtt.tls.enabled', false)) {
+            $this->connectionSettings->setUseTls(true);
+            $this->connectionSettings->setTlsVerifyPeer(config('mqtt.tls.verify_peer', true));
+            $this->connectionSettings->setTlsVerifyPeerName(config('mqtt.tls.verify_peer_name', true));
+            $this->connectionSettings->setTlsSelfSignedAllowed(config('mqtt.tls.allow_self_signed', true));
+            
+            // Set certificate files if they exist
+            if (config('mqtt.tls.ca_file') && file_exists(config('mqtt.tls.ca_file'))) {
+                $this->connectionSettings->setTlsCertificateAuthorityFile(config('mqtt.tls.ca_file'));
+            }
+            if (config('mqtt.tls.cert_file') && file_exists(config('mqtt.tls.cert_file'))) {
+                $this->connectionSettings->setTlsClientCertificateFile(config('mqtt.tls.cert_file'));
+            }
+            if (config('mqtt.tls.key_file') && file_exists(config('mqtt.tls.key_file'))) {
+                $this->connectionSettings->setTlsClientCertificateKeyFile(config('mqtt.tls.key_file'));
+            }
+        }
+
         $this->client = new MqttClient(
             config('mqtt.host'),
             config('mqtt.port'),
@@ -42,15 +61,15 @@ class MqttService
     public function connect(): bool
     {
         try {
-            if (!$this->isConnected) {
+            if (! $this->isConnected) {
                 $this->client->connect($this->connectionSettings);
                 $this->isConnected = true;
-                Log::info('MQTT client connected successfully');
             }
+
             return true;
         } catch (Exception $e) {
-            Log::error('MQTT connection failed: ' . $e->getMessage());
             $this->isConnected = false;
+
             return false;
         }
     }
@@ -64,7 +83,6 @@ class MqttService
             if ($this->isConnected) {
                 $this->client->disconnect();
                 $this->isConnected = false;
-                Log::info('MQTT client disconnected');
             }
         } catch (Exception $e) {
             Log::error('MQTT disconnection error: ' . $e->getMessage());
@@ -77,17 +95,21 @@ class MqttService
     public function publish(string $topic, array $payload, int $qos = 1): bool
     {
         try {
-            if (!$this->connect()) {
+            if (! $this->connect()) {
                 return false;
             }
 
             $message = json_encode($payload);
             $this->client->publish($topic, $message, $qos);
             
-            Log::info("MQTT message published to {$topic}", ['payload' => $payload]);
             return true;
         } catch (Exception $e) {
-            Log::error("MQTT publish failed for topic {$topic}: " . $e->getMessage());
+            Log::error("MQTT: Publish failed", [
+                'topic' => $topic,
+                'error' => $e->getMessage(),
+                'connected' => $this->isConnected,
+            ]);
+
             return false;
         }
     }
@@ -98,100 +120,38 @@ class MqttService
     public function subscribe(string $topic, callable $callback, int $qos = 1): bool
     {
         try {
-            if (!$this->connect()) {
+            if (! $this->connect()) {
                 return false;
             }
 
             $this->client->subscribe($topic, $callback, $qos);
-            Log::info("MQTT subscribed to topic: {$topic}");
+
             return true;
         } catch (Exception $e) {
             Log::error("MQTT subscription failed for topic {$topic}: " . $e->getMessage());
+
             return false;
         }
     }
 
     /**
-     * Loop to process incoming messages
+     * Get general queue topic
      */
-    public function loop(int $timeout = 1): void
-    {
-        try {
-            if ($this->isConnected) {
-                $this->client->loop($timeout);
-            }
-        } catch (Exception $e) {
-            Log::error('MQTT loop error: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Publish queue update message
-     */
-    public function publishQueueUpdate(int $locationId, array $queueData): bool
-    {
-        $topic = $this->buildTopic('queue.update', $locationId);
-        $payload = [
-            'location_id' => $locationId,
-            'timestamp' => now()->toISOString(),
-            'queue_data' => $queueData,
-            'type' => 'queue_update'
-        ];
-
-        return $this->publish($topic, $payload, config('mqtt.qos.queue_updates'));
-    }
-
-    /**
-     * Publish notification message
-     */
-    public function publishNotification(int $locationId, string $type, array $notificationData): bool
-    {
-        $topic = $this->buildTopic("notifications.{$type}", $locationId);
-        $payload = [
-            'location_id' => $locationId,
-            'timestamp' => now()->toISOString(),
-            'notification_type' => $type,
-            'data' => $notificationData,
-            'type' => 'notification'
-        ];
-
-        return $this->publish($topic, $payload, config('mqtt.qos.notifications'));
-    }
-
-    /**
-     * Publish service status update
-     */
-    public function publishServiceUpdate(int $locationId, string $action, array $serviceData): bool
-    {
-        $topic = $this->buildTopic("service.{$action}", $locationId);
-        $payload = [
-            'location_id' => $locationId,
-            'timestamp' => now()->toISOString(),
-            'service_action' => $action,
-            'data' => $serviceData,
-            'type' => 'service_update'
-        ];
-
-        return $this->publish($topic, $payload, config('mqtt.qos.queue_updates'));
-    }
-
-    /**
-     * Build topic string with location ID
-     */
-    private function buildTopic(string $topicKey, int $locationId): string
+    public function getGeneralQueueTopic(string $topicKey, int $locationId): string
     {
         $topic = config("mqtt.topics.{$topicKey}");
+
         return str_replace('{location_id}', $locationId, $topic);
     }
 
     /**
-     * Get full topic with prefix
+     * Get customer-specific topic
      */
-    public function getFullTopic(string $topicKey, int $locationId): string
+    public function getCustomerTopic(string $topicKey, int $customerId): string
     {
-        $prefix = config('mqtt.topics.prefix');
-        $topic = $this->buildTopic($topicKey, $locationId);
-        return "{$prefix}/{$topic}";
+        $topic = config("mqtt.topics.customer.{$topicKey}");
+
+        return str_replace('{customer_id}', $customerId, $topic);
     }
 
     /**
@@ -211,7 +171,7 @@ class MqttService
             'connected' => $this->isConnected,
             'host' => config('mqtt.host'),
             'port' => config('mqtt.port'),
-            'client_id' => config('mqtt.client_id')
+            'client_id' => config('mqtt.client_id'),
         ];
     }
 }

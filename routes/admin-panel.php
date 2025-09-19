@@ -1,15 +1,15 @@
 <?php
 
-use App\Http\Controllers\LocationController;
-use App\Http\Controllers\CategoryServiceController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BarberController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CategoryServiceController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'verified'])->group(function () {        
+Route::middleware(['auth', 'verified'])->group(function () {
 
     // Location Management Routes (Admin & Super Admin only)
     Route::middleware('permission:manage_locations')->group(function () {
@@ -43,7 +43,3 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/customers/{customer}/delete', [CustomerController::class, 'delete'])->name('customers.delete');
     });
 });
-
-
-
-

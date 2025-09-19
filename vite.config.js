@@ -9,10 +9,14 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/locationFilter.js',
                 'resources/js/barberServices.js',
-                'resources/js/echo.js',
-                'resources/js/queue-notifications.js'
             ],
             refresh: true,
         }),
     ],
+    optimizeDeps: {
+        include: ['mqtt'],
+    },
+    define: {
+        global: 'globalThis',
+    },
 });

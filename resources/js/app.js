@@ -1,6 +1,6 @@
 import './bootstrap';
-import './echo';
-import './queue-notifications';
+import './mqtt-client';
+import './mqtt-manager';
 
 import Alpine from 'alpinejs';
 
