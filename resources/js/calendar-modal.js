@@ -142,16 +142,12 @@ class CalendarModal {
             if (dateParam) {
                 return new Date(dateParam + 'T00:00:00');
             }
-        } catch (error) {
-            console.warn('Could not parse current page date:', error);
+        } catch (e) {
+            console.warn('Could not parse current page date');
         }
         return null;
     }
 
-    /**
-     * Navigate to the selected date
-     * @param {Date} date - The date to navigate to
-     */
     navigateToDate(date) {
         // Navigate to the selected date
         const year = date.getFullYear();
