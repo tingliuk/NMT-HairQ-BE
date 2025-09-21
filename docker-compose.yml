@@ -19,5 +19,23 @@ services:
       - "8025:8025"  # Web UI
       - "1025:1025"  # SMTP server
 
+  mqtt:
+    image: eclipse-mosquitto:latest
+    container_name: hairq-mqtt
+    ports:
+      - "1883:1883"      
+      - "8883:8883"      
+      - "9002:9001"      
+      - "9003:9002"      
+    volumes:
+      - ./mqtt/config:/mosquitto/config:ro
+      - ./mqtt/data:/mosquitto/data
+      - ./mqtt/logs:/mosquitto/logs
+      - ./mqtt/certs:/mosquitto/certs:ro
+    environment:
+      - TZ=Australia/Perth
+    restart: unless-stopped
+    user: "1883:1883"  
+
 volumes:
   hairq-data:
