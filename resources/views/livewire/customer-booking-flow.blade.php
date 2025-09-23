@@ -24,17 +24,44 @@
                 @endforeach
             </div>
 
-        {{-- Step 1: Start --}}
+            {{-- Step 1: Start --}}
             @if($step === 1)
-                <div class="text-center"> <!-- Center everything -->
-                    <h2 class="text-4xl font-extrabold text-gray-900 mb-4 tracking-tight">Ready for a Fresh Cut?</h2>
-                    <p class="text-gray-600 mb-10">Let’s pick your location, service, and barber to get started.</p>
-                    <button wire:click="start"
-                            class="w-full md:w-auto px-14 py-5 bg-lemon text-black text-xl font-bold rounded-2xl shadow-xl hover:shadow-2xl hover:scale-105 transition-transform">
-                        Start
-                    </button>
+                <div class="flex flex-col md:flex-row items-center justify-center min-h-[60vh] px-4 md:px-16 gap-10">
+
+                    <!-- Left: Text Content -->
+                    <div class="flex-1 text-center md:text-left space-y-6 animate-fade-in-up">
+                        <h2 class="text-4xl md:text-5xl font-extrabold text-gray-900 tracking-tight">
+                            Ready for a Fresh Cut?
+                        </h2>
+                        <p class="text-gray-600 text-lg md:text-xl max-w-md">
+                            Quickly join the queue, choose your service and barber, and get a style you love.
+                        </p>
+                        <button wire:click="start"
+                                class="inline-flex items-center justify-center px-14 py-5 bg-lemon text-black text-xl font-bold rounded-3xl shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300 ease-in-out">
+                            Start
+                            <i class="fa-solid fa-arrow-right ml-3 text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Right: Illustration / Accent -->
+                    <div class="w-44 h-44 md:w-52 md:h-52 rounded-full bg-gradient-to-br from-lemon/60 to-apricot/50 flex items-center justify-center shadow-2xl transform hover:scale-105 transition-transform duration-300 relative overflow-hidden">
+
+                        <!-- Main Icon -->
+                        <i class="fa-solid fa-scissors text-white text-5xl md:text-6xl"></i>
+
+                        <!-- Decorative small scissors inside the circle -->
+                        <i class="fa-solid fa-scissors text-white text-2xl absolute top-3 left-3 animate-bounce-slow"></i>
+                        <i class="fa-solid fa-scissors text-white text-2xl absolute bottom-3 right-3 animate-bounce-slow delay-200"></i>
+
+                        <!-- Optional subtle glow / particles -->
+                        <span class="absolute w-2 h-2 bg-white rounded-full top-5 left-16 opacity-30 animate-pulse-slow"></span>
+                        <span class="absolute w-2 h-2 bg-white rounded-full bottom-6 right-14 opacity-30 animate-pulse-slow delay-150"></span>
+                    </div>
+
+
                 </div>
             @endif
+
 
             {{-- Step 2: Location --}}
             @if($step === 2)

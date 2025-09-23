@@ -6,7 +6,10 @@ use App\Models\Category;
 use Livewire\Component;
 use App\Models\Location;
 use App\Models\Service;
-use App\Models\User; // barbers are Users with role 'barber' (Spatie)
+use App\Models\User;
+use App\Models\QueueEntry;
+use App\Events\CustomerAdded;
+use Illuminate\Support\Facades\DB;
 
 class CustomerBookingFlow extends Component
 {
@@ -111,8 +114,57 @@ class CustomerBookingFlow extends Component
     public function joinQueue(): void
     {
         if (auth()->check()) {
-            // normal registered user booking
-            // TODO: save booking with auth()->id()
+            try {
+                // require selections
+                if (!$this->locationId || !$this->serviceId) {
+                    session()->flash('error', 'Please choose a location and service first.');
+                    return;
+                }
+
+                // load service data
+                $service = Service::select('id', 'name', 'duration_minutes', 'price')->findOrFail($this->serviceId);
+
+                $servicesArray = [[
+                    'service_id' => $service->id,
+                    'name' => $service->name,
+                    'duration_minutes' => $service->duration_minutes,
+                    'price' => $service->price,
+                ]];
+
+                DB::beginTransaction();
+
+                // position = max(current active positions) + 1
+                $position = QueueEntry::where('location_id', $this->locationId)
+                    ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
+                    ->max('position') ?? 0;
+                $position++;
+
+                $entry = QueueEntry::create([
+                    'location_id' => $this->locationId,
+                    'customer_id' => auth()->id(),
+                    'barber_id' => $this->barberId,
+                    'services' => $servicesArray,
+                    'customer_name' => auth()->user()?->name,
+                    'customer_phone' => auth()->user()?->phone,
+                    'type' => 'walk_in',
+                    'status' => 'waiting',
+                    'position' => $position,
+                ]);
+
+                DB::commit();
+
+                // Broadcast to location + (customer) channels
+                event(new CustomerAdded($entry));
+
+                session()->flash('success', 'You joined the queue successfully!');
+                $this->resetSelections();
+                $this->step = 1;
+
+            } catch (\Exception $e) {
+                DB::rollBack();
+                session()->flash('error', 'Failed to join queue: ' . $e->getMessage());
+            }
+
             session()->flash('success', 'You joined the queue successfully!');
             $this->resetSelections();
             $this->step = 1;
@@ -137,10 +189,48 @@ class CustomerBookingFlow extends Component
             'guestPhone.regex'   => 'Please enter a valid phone number (numbers, +, -, or brackets).',
         ]);
 
-        // TODO: save guest booking
-        // Example: create Guest and Queue record
-        // $guest = Guest::create([...]);
-        // Queue::create(['guest_id' => $guest->id, ...]);
+        try {
+            $service = Service::select('id','name','duration_minutes','price')->findOrFail($this->serviceId);
+
+            $servicesArray = [[
+                'service_id' => $service->id,
+                'name' => $service->name,
+                'duration_minutes' => $service->duration_minutes,
+                'price' => $service->price,
+            ]];
+
+            DB::beginTransaction();
+
+            $position = QueueEntry::where('location_id', $this->locationId)
+                ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
+                ->max('position') ?? 0;
+            $position++;
+
+            $entry = QueueEntry::create([
+                'location_id' => $this->locationId,
+                'customer_id' => null,
+                'barber_id' => $this->barberId,
+                'services' => $servicesArray,
+                'customer_name' => $this->guestName,
+                'customer_phone' => $this->guestPhone,
+                'type' => 'walk_in',
+                'status' => 'waiting',
+                'position' => $position,
+            ]);
+
+            DB::commit();
+
+            event(new CustomerAdded($entry));
+
+            $this->showGuestModal = false;
+            session()->flash('success', 'You joined the queue successfully as guest!');
+            $this->resetSelections();
+            $this->step = 1;
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            session()->flash('error', 'Failed to join queue: ' . $e->getMessage());
+        }
 
         $this->showGuestModal = false;
         session()->flash('success', 'You joined the queue successfully as guest!');
