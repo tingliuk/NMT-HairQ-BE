@@ -197,7 +197,8 @@ class SchedulesApiController extends Controller
     public function resourceBarbers(Request $request): JsonResponse
     {
         $q = DB::table('barbers')
-            ->join('users', 'users.id', '=', 'barbers.user_id');
+            ->join('users', 'users.id', '=', 'barbers.user_id')
+            ->leftJoin('barber_colours as bc', 'bc.barber_id', '=', 'barbers.id');
 
         if ($request->filled('location_id')) {
             $q->join('location_user as lu', 'lu.user_id', '=', 'users.id')
@@ -207,8 +208,16 @@ class SchedulesApiController extends Controller
         }
 
         $rows = $q->orderBy('users.name')
-            ->select(['barbers.id as id', 'users.name as title'])
-            ->get();
+            ->select(['barbers.id as id', 'users.name as title', 'bc.hex as hex'])
+            ->get()
+            ->map(fn ($r) => [
+                'id' => $r->id,
+                'title' => $r->title,
+                'eventBackgroundColor' => $r->hex ?? '#1F2937',
+                'eventBorderColor' => $r->hex ?? '#1F2937',
+                'textColor' => '#FFFFFF',
+                'extendedProps' => ['hex' => $r->hex],
+            ]);
 
         return response()->json($rows);
     }
