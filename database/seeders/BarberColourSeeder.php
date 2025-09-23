@@ -6,7 +6,7 @@ use App\Actions\AssignBarberColour;
 use App\Models\Barber;
 use Illuminate\Database\Seeder;
 
-class BarberColourSeeder
+class BarberColourSeeder extends Seeder
 {
     public function run(): void
     {

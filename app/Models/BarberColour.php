@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class BarberColour extends Model
 {
-    protected $table = 'barbers_colours';
+    protected $table = 'barber_colours';
     protected $fillable = ['barber_id','hex'];
 
     public function barber()
