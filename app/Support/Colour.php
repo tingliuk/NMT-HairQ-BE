@@ -29,14 +29,19 @@ class Colour
      * falling back to a dark neutral "#1F2937" (very unlikely to be needed).
      *
      * @return string Hex colour "#RRGGBB" (uppercase) suitable for a background with white text.
-     * @throws RandomException
      */
     public static function randomReadableHex(): string
     {
         for ($i = 0; $i < 64; $i++) {
-            $h = random_int(0, 359);
-            $s = random_int(60, 90) / 100; // 60–90%
-            $l = random_int(25, 40) / 100; // 25–40%  (dark enough for white text)
+            try {
+                $h = random_int(0, 359);
+                $s = random_int(60, 90) / 100;
+                $l = random_int(25, 40) / 100;
+            } catch (RandomException) {
+                $h = mt_rand(0, 359);
+                $s = mt_rand(60, 90) / 100;
+                $l = mt_rand(25, 40) / 100;
+            }
 
             [$r, $g, $b] = self::hslToRgb($h / 360, $s, $l);
             $hex = sprintf('#%02X%02X%02X', $r, $g, $b);
