@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\FcmTokenRequest;
-use App\Models\FcmDeviceToken;
 use App\Models\User;
 use App\Services\FcmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 
 class FcmController extends Controller
 {
@@ -47,15 +45,15 @@ class FcmController extends Controller
                 'data' => [
                     'token_id' => $fcmToken->id,
                     'device_type' => $fcmToken->device_type,
-                    'registered_at' => $fcmToken->created_at
-                ]
+                    'registered_at' => $fcmToken->created_at,
+                ],
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to register device token',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -72,7 +70,7 @@ class FcmController extends Controller
                 'device_type' => 'sometimes|string|in:web,android,ios',
                 'device_id' => 'sometimes|nullable|string|max:255',
                 'app_version' => 'sometimes|nullable|string|max:50',
-                'phone' => 'required|string|max:20|regex:/^(\+61|0)4\d{8}$/'
+                'phone' => 'required|string|max:20|regex:/^(\+61|0)4\d{8}$/',
             ]);
 
             $fcmToken = $this->fcmService->registerTokenForAnonymousUser(
@@ -92,15 +90,15 @@ class FcmController extends Controller
                     'device_type' => $fcmToken->device_type,
                     'location_id' => $fcmToken->location_id,
                     'phone' => $fcmToken->phone,
-                    'registered_at' => $fcmToken->created_at
-                ]
+                    'registered_at' => $fcmToken->created_at,
+                ],
             ]);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to register anonymous device token',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -113,10 +111,10 @@ class FcmController extends Controller
         try {
             $deviceToken = $request->input('device_token');
             
-            if (!$deviceToken) {
+            if (! $deviceToken) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Device token is required'
+                    'message' => 'Device token is required',
                 ], 400);
             }
 
@@ -125,12 +123,12 @@ class FcmController extends Controller
             if ($success) {
                 return response()->json([
                     'success' => true,
-                    'message' => 'Device token unregistered successfully'
+                    'message' => 'Device token unregistered successfully',
                 ]);
             } else {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Device token not found'
+                    'message' => 'Device token not found',
                 ], 404);
             }
 
@@ -138,7 +136,7 @@ class FcmController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to unregister device token',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -169,19 +167,19 @@ class FcmController extends Controller
                                 'app_version' => $token->app_version,
                                 'phone' => $token->phone,
                                 'last_used_at' => $token->last_used_at,
-                                'created_at' => $token->created_at
+                                'created_at' => $token->created_at,
                             ];
-                        })
-                    ]
+                        }),
+                    ],
                 ]);
             } else {
                 // Anonymous user - require phone to check status
                 $phone = $request->input('phone');
                 
-                if (!$phone) {
+                if (! $phone) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Phone number required for anonymous users'
+                        'message' => 'Phone number required for anonymous users',
                     ], 400);
                 }
                 
@@ -190,10 +188,10 @@ class FcmController extends Controller
                     ->where('is_active', true)
                     ->first();
                 
-                if (!$token) {
+                if (! $token) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'No active token found for this phone number'
+                        'message' => 'No active token found for this phone number',
                     ], 404);
                 }
                 
@@ -212,10 +210,10 @@ class FcmController extends Controller
                                 'phone' => $token->phone,
                                 'location_id' => $token->location_id,
                                 'last_used_at' => $token->last_used_at,
-                                'created_at' => $token->created_at
-                            ]
-                        ]
-                    ]
+                                'created_at' => $token->created_at,
+                            ],
+                        ],
+                    ],
                 ]);
             }
 
@@ -223,7 +221,7 @@ class FcmController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to get FCM status',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }

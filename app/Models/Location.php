@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\BarberAvailability;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -65,7 +64,6 @@ class Location extends Model
         return $this->belongsToMany(Service::class, 'location_service');
     }
 
-
     /**
      * Get the queue entries for this location.
      */
@@ -108,7 +106,7 @@ class Location extends Model
         
         $totalEstimatedWaitTime = 0;
 
-        if (!$queueEntries->isEmpty()) {
+        if (! $queueEntries->isEmpty()) {
             foreach ($queueEntries as $entry) {
                 $totalEstimatedWaitTime += $entry->total_duration;
             }
@@ -130,12 +128,11 @@ class Location extends Model
             ->toArray();
 
         if (empty($recentServices)) {
-            return 0; 
+            return 0;
         }
 
         return (int) round(array_sum($recentServices) / count($recentServices));
     }
-
 
     /**
      * Get closing time for today as Carbon instance
@@ -146,7 +143,7 @@ class Location extends Model
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
         $closeTime = $hours['close'] ?? null;
 
-        if (!$closeTime) {
+        if (! $closeTime) {
             return null;
         }
 

@@ -114,7 +114,7 @@ class Notification extends Model
      */
     public function isRead(): bool
     {
-        return !is_null($this->read_at);
+        return ! is_null($this->read_at);
     }
 
     /**
@@ -145,7 +145,7 @@ class Notification extends Model
             $contact['email'] = $this->user->email;
         } else {
             $contact['phone'] = $this->phone;
-            $contact['email'] = $this->email?? null;
+            $contact['email'] = $this->email ?? null;
         }
 
         return $contact;
@@ -183,4 +183,3 @@ class Notification extends Model
         return $query->where('status', 'pending');
     }
 }
-
