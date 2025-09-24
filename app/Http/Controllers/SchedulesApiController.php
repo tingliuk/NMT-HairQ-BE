@@ -149,6 +149,10 @@ class SchedulesApiController extends Controller
     {
         $query = Shift::query()->with('barber.user');
 
+        if ($request->filled('location_id')) {
+            $query->where('location_id', $request->integer('location_id'));
+        }
+
         if ($request->filled('barber_id')) {
             $query->where('barber_id', $request->integer('barber_id'));
         }
@@ -169,13 +173,14 @@ class SchedulesApiController extends Controller
                 'start' => optional($shift->starts_at)->toIso8601String(),
                 'end' => optional($shift->ends_at)->toIso8601String(),
                 'resourceId' => $shift->barber_id,
-                'extendedProps' => ['status' => $shift->status, 'note' => $shift->note],
+                'extendedProps' => [
+                    'status' => $shift->status,
+                    'note' => $shift->note,
+                    'barber_id' => $shift->barber_id,
+                    'location_id' => $shift->location_id,
+                ],
             ];
         });
-
-        if ($request->filled('location_id')) {
-            $query->where('location_id', $request->integer('location_id'));
-        }
 
         return response()->json($events);
     }

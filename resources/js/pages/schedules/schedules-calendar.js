@@ -8,9 +8,11 @@ import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import {
     injectCalendarFilters,
+    isBarberFilterView,
     prepareQuickAddModal,
     roundToNext15,
     toLocalInput,
+    toggleBarberFilterByView,
 } from './calendar-helpers.js';
 import { registerShiftClickHandler } from './schedules-modal.js';
 
@@ -28,7 +30,7 @@ function initSchedulesCalendar() {
     } = el.dataset;
 
     const initialUrl = new URL(window.location.href);
-    let currentBarberId = null;
+    let currentBarberId = initialUrl.searchParams.get('barber_id') || null;
     let currentLocationId = initialUrl.searchParams.get('location_id') || null;
 
     const allLocations = locationsJson ? JSON.parse(locationsJson) : [];
@@ -73,7 +75,10 @@ function initSchedulesCalendar() {
             url: resourcesUrl,
             method: 'GET',
             extraParams() {
-                return currentLocationId ? { location_id: currentLocationId } : {};
+                const params = {};
+                if (currentLocationId) params.location_id = currentLocationId;
+                if (currentBarberId) params.barber_id = currentBarberId;
+                return params;
             },
         },
 
@@ -81,7 +86,10 @@ function initSchedulesCalendar() {
             url: eventsUrl,
             method: 'GET',
             extraParams() {
-                return currentLocationId ? { location_id: currentLocationId } : {};
+                const params = {};
+                if (currentLocationId) params.location_id = currentLocationId;
+                if (currentBarberId) params.barber_id = currentBarberId;
+                return params;
             },
             failure() {
                 console.error('[calendar] Failed to load events');
@@ -111,14 +119,27 @@ function initSchedulesCalendar() {
     });
 
     calendar.render();
+    calendar.on('datesSet', () => {
+        if (isBarberFilterView(calendar.view?.type)) {
+            calendar.refetchEvents();
+        } else if (currentBarberId) {
+            currentBarberId = null;
+            const url = new URL(window.location.href);
+            url.searchParams.delete('barber_id');
+            history.replaceState({}, '', url);
+            calendar.refetchEvents();
+        }
+    });
 
     injectCalendarFilters({
         root: el,
         locations: allLocations,
         currentLocationId,
+        currentBarberId,
+        resourcesUrl,
         onChange: (newLocId) => {
             currentLocationId = newLocId;
-
+            currentBarberId = null;
             const url = new URL(window.location.href);
             if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
             else url.searchParams.delete('location_id');
@@ -127,8 +148,47 @@ function initSchedulesCalendar() {
 
             calendar.refetchResources();
             calendar.refetchEvents();
+            syncBarberFilterVisibility();
+        },
+        onBarberChange: (newBarberId) => {
+            currentBarberId = newBarberId || null;
+
+            const url = new URL(window.location.href);
+            currentBarberId
+                ? url.searchParams.set('barber_id', currentBarberId)
+                : url.searchParams.delete('barber_id');
+            history.replaceState({}, '', url);
+
+            calendar.refetchEvents();
         },
     });
+
+    const barEl = el.querySelector('#barberFilter');
+    const locEl = el.querySelector('#locationFilter');
+    const syncBarberFilterVisibility = () => {
+        toggleBarberFilterByView({
+            barberEl: barEl,
+            viewType: calendar.view?.type,
+            hasLocation: !!(locEl && locEl.value),
+        });
+
+        if (barEl && barEl.style.display !== 'none' && currentBarberId) {
+            barEl.value = String(currentBarberId);
+        }
+
+        const url = new URL(window.location.href);
+        if (currentBarberId) {
+            url.searchParams.set('barber_id', currentBarberId);
+        } else {
+            url.searchParams.delete('barber_id');
+            barEl.selectedIndex = 0;
+        }
+        history.replaceState({}, '', url);
+    };
+
+    syncBarberFilterVisibility();
+    calendar.on('datesSet', syncBarberFilterVisibility);
+    locEl?.addEventListener('change', syncBarberFilterVisibility);
 
     registerShiftClickHandler(calendar);
 
