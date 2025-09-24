@@ -33,6 +33,7 @@
         "vite": "^6.2.4"
     },
     "dependencies": {
+        "chart.js": "^4.5.0",
         "firebase": "^12.2.1",
         "mqtt": "^5.3.4"
     }
