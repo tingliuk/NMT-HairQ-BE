@@ -116,6 +116,18 @@ function initSchedulesCalendar() {
         },
 
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+
+        eventClassNames(arg) {
+            const status = (arg.event.extendedProps?.status || '').toLowerCase();
+            const norm =
+                status === 'cancelled'
+                    ? 'canceled'
+                    : ['scheduled', 'completed', 'cancelled'].includes(status)
+                      ? status
+                      : 'scheduled';
+
+            return ['hq-stripe', `hq-status-${norm}`];
+        },
     });
 
     calendar.render();

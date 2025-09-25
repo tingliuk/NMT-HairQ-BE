@@ -37,7 +37,6 @@ export function registerShiftClickHandler(calendar) {
             scheduled: 'bg-indigo-100 text-indigo-700',
             completed: 'bg-emerald-100 text-emerald-700',
             cancelled: 'bg-rose-100 text-rose-700',
-            no_show: 'bg-amber-100 text-amber-800',
         };
         const cls = map[s] ?? 'bg-gray-100 text-gray-700';
         return `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${cls}">${s ?? '—'}</span>`;
