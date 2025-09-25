@@ -177,7 +177,9 @@ class SchedulesApiController extends Controller
                     'status' => $shift->status,
                     'note' => $shift->note,
                     'barber_id' => $shift->barber_id,
+                    'barber_name' => $shift->barber?->user?->name,
                     'location_id' => $shift->location_id,
+                    'location_name' => $shift->location?->name,
                 ],
             ];
         });

@@ -7,6 +7,7 @@ import resourcePlugin from '@fullcalendar/resource';
 import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import {
+    esc,
     injectCalendarFilters,
     isBarberFilterView,
     prepareQuickAddModal,
@@ -116,6 +117,39 @@ function initSchedulesCalendar() {
         },
 
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+
+        eventContent: (arg) => {
+
+            const p = arg.event.extendedProps || {};
+            const barber = p.barber_name || '';
+            const location = p.location_name || '';
+            const status = (p.status || '').toString();
+            const noteRaw = (p.note || '').toString().trim();
+
+            const fmt = (d) =>
+                d
+                    ? calendar.formatDate(d, { hour: '2-digit', minute: '2-digit', hour12: false })
+                    : '';
+
+            const from = fmt(arg.event.start);
+            const to = fmt(arg.event.end);
+
+            const lines = [
+                `<div><strong>Barber:</strong> ${esc(barber)}</div>`,
+                `<div><strong>Location:</strong> ${esc(location)}</div>`,
+                `<div><strong>Starts:</strong> ${esc(from)}</div>`,
+                `<div><strong>Ends:</strong> ${esc(to)}</div>`,
+                `<div><strong>Status:</strong> ${esc(status)}</div>`,
+            ];
+
+            if (noteRaw) {
+                lines.push(
+                    `<div style="margin-top:2px;"><strong>Note:</strong> ${esc(noteRaw)}</div>`
+                );
+            }
+
+            return { html: `<div class="hq-event-lines">${lines.join('')}</div>` };
+        },
 
         eventClassNames(arg) {
             const status = (arg.event.extendedProps?.status || '').toLowerCase();
