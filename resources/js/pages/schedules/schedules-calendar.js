@@ -119,7 +119,6 @@ function initSchedulesCalendar() {
         eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
 
         eventContent: (arg) => {
-
             const p = arg.event.extendedProps || {};
             const barber = p.barber_name || '';
             const location = p.location_name || '';
@@ -155,7 +154,7 @@ function initSchedulesCalendar() {
             const status = (arg.event.extendedProps?.status || '').toLowerCase();
             const norm =
                 status === 'cancelled'
-                    ? 'canceled'
+                    ? 'cancelled'
                     : ['scheduled', 'completed', 'cancelled'].includes(status)
                       ? status
                       : 'scheduled';
@@ -294,17 +293,17 @@ function initSchedulesCalendar() {
                 });
                 if (!res.ok) throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
 
-                if (payload.location_id) currentLocationId = String(payload.location_id);
-                if (payload.barber_id) currentBarberId = String(payload.barber_id);
-
-                const url = new URL(window.location.href);
-                currentLocationId
-                    ? url.searchParams.set('location_id', currentLocationId)
-                    : url.searchParams.delete('location_id');
-                currentBarberId
-                    ? url.searchParams.set('barber_id', currentBarberId)
-                    : url.searchParams.delete('barber_id');
-                history.replaceState({}, '', url);
+                // if (payload.location_id) currentLocationId = String(payload.location_id);
+                // if (payload.barber_id) currentBarberId = String(payload.barber_id);
+                //
+                // const url = new URL(window.location.href);
+                // currentLocationId
+                //     ? url.searchParams.set('location_id', currentLocationId)
+                //     : url.searchParams.delete('location_id');
+                // currentBarberId
+                //     ? url.searchParams.set('barber_id', currentBarberId)
+                //     : url.searchParams.delete('barber_id');
+                // history.replaceState({}, '', url);
 
                 document.getElementById('quickAddModal')?.close();
                 calendar.refetchEvents();
