@@ -217,6 +217,7 @@ class DashboardController extends Controller
             return $start_peak_time_hour_string . '-' . $end_peak_time_hour_string;
         } else {
             $start_peak_time_hour = $peak_times_hours[0];
+
             return $start_peak_time_hour >= 12 ? ($start_peak_time_hour - 12) . 'pm' : $start_peak_time_hour . 'am';
         }
     }

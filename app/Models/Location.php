@@ -94,9 +94,9 @@ class Location extends Model
     public function getCurrentEstimatedWaitTime(?int $position = null): int
     {
         // TODO: Uncomment in production
-//        $query = QueueEntry::where('location_id', $this->id)
-//            ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
-//            ->whereDate('created_at', '=', now()->toDateString());
+        //        $query = QueueEntry::where('location_id', $this->id)
+        //            ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
+        //            ->whereDate('created_at', '=', now()->toDateString());
 
         // Used in development with current seeded DB.
         $query = QueueEntry::where('location_id', $this->id)
