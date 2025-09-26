@@ -67,18 +67,17 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::get('/permissions/{permission}/edit', [PermissionController::class, 'edit'])->name('permission.edit');
         Route::put('/permissions/{permission}', [PermissionController::class, 'update'])->name('permission.update');
         Route::delete('/permissions/{permission}', [PermissionController::class, 'destroy'])->name('permission.destroy');
+    });
 
-        // Replace this routes after creating separate permission to edit
-        // Schedules
+    // Schedules
+    // Rest of the routes stored in api.php
+    Route::middleware('permission:view_staff_schedules')->group(function () {
         Route::get('/schedules', [ShiftController::class, 'index'])->name('schedule.index');
+    });
 
-
+    Route::middleware('permission:manage_schedules')->group(function () {
         Route::get('/schedules/create', [ShiftController::class, 'create'])->name('schedule.create');
         Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
-
-
-
-
     });
 });
 
