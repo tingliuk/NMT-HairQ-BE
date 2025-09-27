@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\QueueService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -173,11 +174,13 @@ class QueueEntry extends Model
      */
     public function getEstimatedWaitTimeAttribute(): int
     {
-        if ($this->status !== 'waiting') {
+        // Only show wait time for customers who are actually waiting
+        if (!in_array($this->status, ['waiting', 'notified', 'confirmed', 'in_progress'])) {
             return 0;
         }
 
-        return $this->location->getCurrentEstimatedWaitTime($this->position);
+        // Return the total duration of services (service time)
+        return $this->total_duration ?? $this->getTotalDurationAttribute() ?? 30;
     }
 
     /**
@@ -187,7 +190,7 @@ class QueueEntry extends Model
     {
         if ($this->status === 'waiting') {
             $waitTime = $this->estimated_wait_time;
-
+S
             return now()->addMinutes($waitTime);
         }
 
