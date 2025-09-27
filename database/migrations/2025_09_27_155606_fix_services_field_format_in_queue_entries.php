@@ -9,7 +9,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        // ✅ FIX: Update queue entries with service IDs to full service objects
+        //  Update queue entries with service IDs to full service objects
         $queueEntries = DB::table('queue_entries')
             ->whereNotNull('services')
             ->get();
