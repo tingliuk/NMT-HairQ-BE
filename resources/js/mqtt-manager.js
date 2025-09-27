@@ -232,9 +232,10 @@ class MqttManager {
      * Update queue length in UI - updates ALL elements with data-queue-length
      */
     updateQueueLength(length, barberId = null) {
-        const elements = barberId == null
-            ? document.querySelectorAll('[data-queue-length]:not([data-barber-id])')
-            : document.querySelectorAll(`[data-queue-length][data-barber-id="${barberId}"]`);
+        const elements =
+            barberId == null
+                ? document.querySelectorAll('[data-queue-length]:not([data-barber-id])')
+                : document.querySelectorAll(`[data-queue-length][data-barber-id="${barberId}"]`);
         elements.forEach((element) => {
             element.textContent = length;
         });
@@ -244,9 +245,10 @@ class MqttManager {
      * Update wait time in UI - handles both global and personal wait times
      */
     updateWaitTime(waitTime, isPersonal = false, barberId = null) {
-        const elements = barberId == null
-            ? document.querySelectorAll('[data-wait-time]:not([data-barber-id])')
-            : document.querySelectorAll(`[data-wait-time][data-barber-id="${barberId}"]`);
+        const elements =
+            barberId == null
+                ? document.querySelectorAll('[data-wait-time]:not([data-barber-id])')
+                : document.querySelectorAll(`[data-wait-time][data-barber-id="${barberId}"]`);
         elements.forEach((element) => {
             const isPersonalElement =
                 element.hasAttribute('data-personal-wait-time') ||

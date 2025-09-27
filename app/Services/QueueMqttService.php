@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Location;
 use App\Models\QueueEntry;
-use App\Services\QueueService;
 use App\Traits\PublishesToMqtt;
 
 /**
@@ -78,8 +77,8 @@ class QueueMqttService
      */
     private function getCustomerAddedData(QueueEntry $queueEntry): array
     {
-        $barberWaitTime = $queueEntry->barber_id ? 
-            app(QueueService::class)->calculateBarberQueueWaitTime($queueEntry->location_id, $queueEntry->barber_id) : 
+        $barberWaitTime = $queueEntry->barber_id ?
+            app(QueueService::class)->calculateBarberQueueWaitTime($queueEntry->location_id, $queueEntry->barber_id) :
             null;
 
         return [
@@ -96,7 +95,7 @@ class QueueMqttService
             'type' => $queueEntry->type,
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
             'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
-            'barber_wait_time' => $barberWaitTime,  // ✅ Add per-barber wait time
+            'barber_wait_time' => $barberWaitTime,  //  Add per-barber wait time
             'added_at' => $queueEntry->created_at,
             'event_type' => 'customer.added',
             'timestamp' => now()->toISOString(),

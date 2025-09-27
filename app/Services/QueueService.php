@@ -16,47 +16,61 @@ use Illuminate\Support\Facades\DB;
 * QUEUE SERVICE METHODS DOCUMENTATION
 *--------------------------------------------------------------------------
 *
-* 1: Queue Entry MANAGEMENT
+* 1: QUEUE ENTRY MANAGEMENT
 * ==============================
-* addQueueEntry()              - Add new queue entry to queue
-* getQueueEntryStatus()      - Get customer's queue status
-* getQueueStatusByLocation() - Get overall queue status for location
+* addQueueEntry()                    - Add new queue entry to queue with auto-assignment
+* getQueueEntryStatus()              - Get customer's queue status
+* getQueueStatusByLocation()         - Get overall queue status for location
+* getQueueEntriesByLocation()        - Get queue entries for a location with filters
+* getQueueEntriesByBarber()          - Get queue entries assigned to specific barber
 *
 * 2: POSITION & WAIT TIME CALCULATIONS
 * =============================================
-* getNextAvailablePosition() - Get next available position number
-* calculateWaitTimeForPosition() - Calculate wait time for specific position
-* calculateEstimatedStartTime()  - Calculate when customer will be called
-* updateQueuePositions()     - Reorder positions after changes
+* getNextAvailablePosition()         - Get next available position number for barber
+* calculateWaitTimeForPosition()     - Calculate wait time for specific position
+* calculateEstimatedStartTime()      - Calculate when customer will be called
+* calculateBarberQueueWaitTime()     - Calculate total wait time for barber's queue
+* updateQueuePositions()             - Reorder positions after changes
 *
-* 3: QUEUE CAPACITY & STATUS
-* ==================================
-* calculateMaxCapacity()     - Calculate dynamic max capacity
-* isQueueAtCapacity()        - Check if queue is full
-* getCurrentQueueLength()    - Get current number of customers
-* acceptsWalkIns()           - Check if accepting walk-ins
-* acceptsAppointments()      - Check if accepting appointments
-* getNextQueueEntry()        - Get next customer to call
+* 3: BARBER ASSIGNMENT & MANAGEMENT
+* ===================================
+* autoAssignBarber()                 - Auto-assign customer to barber with shortest queue
+* assignBarber()                     - Manually assign barber to queue entry
+* getAvailableBarbers()              - Get available barbers for location/services
+* getPerBarberQueueStats()           - Get queue statistics per barber
+* updateBarberAvailability()         - Update barber availability status
 *
-* 4: Queue Entry STATUS UPDATES
-* ==================================
-* callNextQueueEntry()       - Call next queue entry in queue
-* markAsCompleted()          - Mark queue entry as completed
-* markAsCancelled()          - Mark queue entry as cancelled
-* markAsNoShow()             - Mark queue entry as no-show
-* markAsConfirmed()          - Mark queue entry as confirmed
-* markAsInProgress()         - Mark queue entry as in progress
-* markAsCalled()             - Mark queue entry as called
+* 4: QUEUE CAPACITY & STATUS CHECKS
+* ===================================
+* calculateMaxCapacity()             - Calculate dynamic max capacity with base limits
+* isQueueAtCapacity()                - Check if queue is full
+* getCurrentQueueLength()            - Get current number of customers
+* acceptsWalkIns()                   - Check if accepting walk-ins
+* acceptsAppointments()              - Check if accepting appointments
+* getNextQueueEntry()               - Get next customer to call
 *
-* 5: BARBER MANAGEMENT
-* ============================
-* assignBarber()             - Assign barber to queue entry
+* 5: QUEUE ENTRY STATUS UPDATES
+* ===============================
+* callNextQueueEntry()               - Call next queue entry and assign barber
+* markAsCompleted()                  - Mark queue entry as completed
+* markAsCancelled()                  - Mark queue entry as cancelled
+* markAsNoShow()                     - Mark queue entry as no-show
+* markAsConfirmed()                  - Mark queue entry as confirmed
+* markAsInProgress()                 - Mark queue entry as in progress
+* markAsNotified()                   - Mark queue entry as notified/called
 *
-* 6: UTILITY METHODS
-* ==========================
-* getAverageServiceTime()    - Get average service time for location
-* updateQueueEntryStatus()   - Private helper for status updates
+* 6: UTILITY & HELPER METHODS
+* =============================
+* getAverageServiceTime()            - Get average service time for location
+* updateQueueEntryStatus()           - Private helper for status updates with MQTT
+* calculateTotalDurationFromServices() - Calculate duration from services array
 *
+* 7: SERVICE & DURATION HANDLING
+* ================================
+* Supports both legacy single service_id and new services array format
+* Auto-calculates total_duration from service data
+* Handles service object creation from IDs or existing objects
+* Fallback duration of 30 minutes if no service data available
 */
 class QueueService
 {
@@ -88,87 +102,86 @@ class QueueService
                 throw new \Exception('This location is not currently accepting appointments.');
             }
 
-		// Handle barber assignment for both scenarios
-		$assignedBarberId = $data['barber_id'] ?? null;
-		
-		if (!$assignedBarberId) {
-			// ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
-			$assignedBarberId = $this->autoAssignBarber($data['location_id']);
-		}
+            // Handle barber assignment for both scenarios
+            $assignedBarberId = $data['barber_id'] ?? null;
+        
+            if (! $assignedBarberId) {
+                // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
+                $assignedBarberId = $this->autoAssignBarber($data['location_id']);
+            }
 
-		$position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
+            $position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
 
-		// Calculate total duration and build proper service structure
-		$totalDuration = 0;
-		$services = [];
-		
-		if (isset($data['services']) && is_array($data['services'])) {
-			foreach ($data['services'] as $service) {
-				// Handle both service IDs and service objects
-				if (is_array($service) && isset($service['id'])) {
-					// Service object already provided
-					$services[] = $service;
-					$totalDuration += $service['duration_minutes'] ?? 0;
-				} elseif (is_numeric($service)) {
-					// Service ID provided, fetch full service data
-					$serviceModel = Service::find($service);
-					if ($serviceModel) {
-						$serviceObject = [
-							'id' => $serviceModel->id,
-							'name' => $serviceModel->name,
-							'duration_minutes' => $serviceModel->duration_minutes,
-							'price' => $serviceModel->price ?? 0,
-							'category_id' => $serviceModel->category_id ?? null
-						];
-						$services[] = $serviceObject;
-						$totalDuration += $serviceModel->duration_minutes;
-					}
-				}
-			}
-		} elseif (isset($data['service_id']) && is_numeric($data['service_id'])) {
-			// Handle single service_id (legacy format)
-			$serviceModel = Service::find($data['service_id']);
-			if ($serviceModel) {
-				$serviceObject = [
-					'id' => $serviceModel->id,
-					'name' => $serviceModel->name,
-					'duration_minutes' => $serviceModel->duration_minutes,
-					'price' => $serviceModel->price ?? 0,
-					'category_id' => $serviceModel->category_id ?? null
-				];
-				$services[] = $serviceObject;
-				$totalDuration += $serviceModel->duration_minutes;
-			}
-		}
+            // Calculate total duration and build proper service structure
+            $totalDuration = 0;
+            $services = [];
+        
+            if (isset($data['services']) && is_array($data['services'])) {
+                foreach ($data['services'] as $service) {
+                    // Handle both service IDs and service objects
+                    if (is_array($service) && isset($service['id'])) {
+                        // Service object already provided
+                        $services[] = $service;
+                        $totalDuration += $service['duration_minutes'] ?? 0;
+                    } elseif (is_numeric($service)) {
+                        // Service ID provided, fetch full service data
+                        $serviceModel = Service::find($service);
+                        if ($serviceModel) {
+                            $serviceObject = [
+                                'id' => $serviceModel->id,
+                                'name' => $serviceModel->name,
+                                'duration_minutes' => $serviceModel->duration_minutes,
+                                'price' => $serviceModel->price ?? 0,
+                                'category_id' => $serviceModel->category_id ?? null,
+                            ];
+                            $services[] = $serviceObject;
+                            $totalDuration += $serviceModel->duration_minutes;
+                        }
+                    }
+                }
+            } elseif (isset($data['service_id']) && is_numeric($data['service_id'])) {
+                // Handle single service_id (legacy format)
+                $serviceModel = Service::find($data['service_id']);
+                if ($serviceModel) {
+                    $serviceObject = [
+                        'id' => $serviceModel->id,
+                        'name' => $serviceModel->name,
+                        'duration_minutes' => $serviceModel->duration_minutes,
+                        'price' => $serviceModel->price ?? 0,
+                        'category_id' => $serviceModel->category_id ?? null,
+                    ];
+                    $services[] = $serviceObject;
+                    $totalDuration += $serviceModel->duration_minutes;
+                }
+            }
 
-		// ✅ FIX: Ensure total_duration is always calculated properly
-		if ($totalDuration <= 0) {
-			$totalDuration = $this->calculateTotalDurationFromServices($services);
-		}
-		
-		// ✅ FIX: Add total_duration to the data array if not provided or invalid
-		if (!isset($data['total_duration']) || $data['total_duration'] <= 0) {
-			$data['total_duration'] = $totalDuration;
-		}
+            //  Ensure total_duration is always calculated properly
+            if ($totalDuration <= 0) {
+                $totalDuration = $this->calculateTotalDurationFromServices($services);
+            }
+        
+            // Add total_duration to the data array if not provided or invalid
+            if (! isset($data['total_duration']) || $data['total_duration'] <= 0) {
+                $data['total_duration'] = $totalDuration;
+            }
 
-		// ✅ FIX: Ensure services is always stored as proper JSON array
-		$data['services'] = $services;
+            $data['services'] = $services;
 
-		$queueEntry = QueueEntry::create([
-			'location_id' => $data['location_id'],
-			'customer_id' => $data['customer_id'] ?? null,
-			'barber_id' => $assignedBarberId,  // ✅ Always assign a barber (or null if none available)
-			'services' => $services, // Store full service objects, not just IDs
-			'total_duration' => $totalDuration,
-			'customer_name' => $data['customer_name'],
-			'customer_phone' => $data['customer_phone'],
-			'customer_email' => $data['customer_email'] ?? null,
-			'position' => $position,
-			'type' => $data['type'] ?? 'walk_in',
-			'status' => 'waiting',
-			'scheduled_time' => $data['scheduled_time'] ?? null,
-			'customer_notes' => $data['customer_notes'] ?? null,
-		]);
+            $queueEntry = QueueEntry::create([
+                'location_id' => $data['location_id'],
+                'customer_id' => $data['customer_id'] ?? null,
+                'barber_id' => $assignedBarberId,  //  Always assign a barber (or null if none available)
+                'services' => $services, // Store full service objects, not just IDs
+                'total_duration' => $totalDuration,
+                'customer_name' => $data['customer_name'],
+                'customer_phone' => $data['customer_phone'],
+                'customer_email' => $data['customer_email'] ?? null,
+                'position' => $position,
+                'type' => $data['type'] ?? 'walk_in',
+                'status' => 'waiting',
+                'scheduled_time' => $data['scheduled_time'] ?? null,
+                'customer_notes' => $data['customer_notes'] ?? null,
+            ]);
 
             $estimatedStartTime = $this->calculateEstimatedStartTime($data['location_id'], $position, $assignedBarberId);
             $estimatedEndTime = $estimatedStartTime->copy()->addMinutes($queueEntry->total_duration);
@@ -762,10 +775,10 @@ class QueueService
     {
         // Base: barbers linked to location and currently AVAILABLE
         $query = Barber::whereHas('user', function ($query) use ($locationId) {
-                $query->whereHas('locations', function ($locationQuery) use ($locationId) {
-                    $locationQuery->where('location_id', $locationId);
-                });
-            })
+            $query->whereHas('locations', function ($locationQuery) use ($locationId) {
+                $locationQuery->where('location_id', $locationId);
+            });
+        })
             ->where('availability', BarberAvailability::AVAILABLE);
 
         // TODO: If there is a skills/services relation, apply filtering here.

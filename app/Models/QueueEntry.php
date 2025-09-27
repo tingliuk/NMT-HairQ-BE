@@ -171,136 +171,16 @@ class QueueEntry extends Model
 
     /**
      * Get estimated wait time in minutes.
-     * ✅ FIX: Enhanced fallback logic with better service data handling.
      */
     public function getEstimatedWaitTimeAttribute(): int
     {
-        if ($this->status !== 'waiting') {
+        // Only show wait time for customers who are actually waiting
+        if (!in_array($this->status, ['waiting', 'notified', 'confirmed', 'in_progress'])) {
             return 0;
         }
 
-        // ✅ FIX: Return total_duration if available
-        if ($this->total_duration && $this->total_duration > 0) {
-            return $this->total_duration;
-        }
-
-        // ✅ FIX: Enhanced fallback: Calculate duration from services with multiple format support
-        $calculatedDuration = $this->calculateServiceDurationFromServicesEnhanced();
-        
-        if ($calculatedDuration > 0) {
-            return $calculatedDuration;
-        }
-
-        // ✅ FIX: Final fallback: Use default service duration
-        return $this->getDefaultServiceDuration();
-    }
-
-    /**
-     * Enhanced service duration calculation with multiple format support.
-     */
-    private function calculateServiceDurationFromServicesEnhanced(): int
-    {
-        $totalDuration = 0;
-        
-        // Handle services field in multiple formats
-        $services = $this->services;
-        
-        // If services is a JSON string, decode it
-        if (is_string($services)) {
-            $services = json_decode($services, true);
-        }
-        
-        // If services is null or empty, try to get from service_id
-        if (empty($services) && $this->service_id) {
-            $service = \App\Models\Service::find($this->service_id);
-            if ($service) {
-                return $service->duration_minutes ?? 30;
-            }
-        }
-        
-        if (is_array($services) && !empty($services)) {
-            foreach ($services as $service) {
-                if (is_array($service) && isset($service['duration_minutes'])) {
-                    // Service object format
-                    $totalDuration += (int) $service['duration_minutes'];
-                } elseif (is_numeric($service)) {
-                    // Service ID format - fetch from database
-                    $serviceModel = \App\Models\Service::find($service);
-                    if ($serviceModel) {
-                        $totalDuration += $serviceModel->duration_minutes ?? 0;
-                    }
-                }
-            }
-        }
-        
-        return $totalDuration;
-    }
-
-    /**
-     * Get default service duration as fallback.
-     */
-    private function getDefaultServiceDuration(): int
-    {
-        // Try to get from service_names_string or service_id
-        if ($this->service_id) {
-            $service = \App\Models\Service::find($this->service_id);
-            if ($service) {
-                return $service->duration_minutes ?? 30;
-            }
-        }
-        
-        // Try to parse from service_names_string
-        if ($this->service_names_string) {
-            $duration = $this->extractDurationFromServiceNamesString();
-            if ($duration > 0) {
-                return $duration;
-            }
-        }
-        
-        // Default fallback
-        return 30;
-    }
-
-    /**
-     * Extract duration from service_names_string as last resort.
-     */
-    private function extractDurationFromServiceNamesString(): int
-    {
-        // This is a fallback method - in practice, we should have proper service data
-        // But if all else fails, we can try to match service names to durations
-        $serviceNames = explode(',', $this->service_names_string ?? '');
-        
-        foreach ($serviceNames as $serviceName) {
-            $serviceName = trim($serviceName);
-            $service = \App\Models\Service::where('name', 'like', "%{$serviceName}%")->first();
-            if ($service) {
-                return $service->duration_minutes ?? 30;
-            }
-        }
-        
-        return 0;
-    }
-
-    /**
-     * Debug method to investigate service data structure issues.
-     */
-    public function debugServiceData(): array
-    {
-        return [
-            'entry_id' => $this->id,
-            'customer_name' => $this->customer_name,
-            'status' => $this->status,
-            'total_duration_raw' => $this->total_duration,
-            'services_raw' => $this->services,
-            'services_type' => gettype($this->services),
-            'services_json' => is_string($this->services) ? $this->services : json_encode($this->services),
-            'service_id' => $this->service_id,
-            'service_names_string' => $this->service_names_string,
-            'calculated_from_services' => $this->calculateServiceDurationFromServicesEnhanced(),
-            'default_service_duration' => $this->getDefaultServiceDuration(),
-            'final_wait_time' => $this->getEstimatedWaitTimeAttribute(),
-            'created_at' => $this->created_at,
-        ];
+        // Return the total duration of services (service time)
+        return $this->total_duration ?? $this->getTotalDurationAttribute() ?? 30;
     }
 
     /**
