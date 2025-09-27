@@ -1,12 +1,9 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -34,7 +31,7 @@ return new class extends Migration
                                 'name' => $serviceModel->name,
                                 'duration_minutes' => $serviceModel->duration_minutes,
                                 'price' => $serviceModel->price ?? 0,
-                                'category_id' => $serviceModel->category_id ?? null
+                                'category_id' => $serviceModel->category_id ?? null,
                             ];
                             $updatedServices[] = $serviceObject;
                             $totalDuration += $serviceModel->duration_minutes;
@@ -51,7 +48,7 @@ return new class extends Migration
                     ->where('id', $entry->id)
                     ->update([
                         'services' => json_encode($updatedServices),
-                        'total_duration' => $totalDuration
+                        'total_duration' => $totalDuration,
                     ]);
             }
         }

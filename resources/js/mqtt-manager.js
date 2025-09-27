@@ -216,7 +216,9 @@ class MqttManager {
                         this.updateQueueLength(snap.queue_length, bid);
                         this.updateWaitTime(snap.estimated_wait_time, false, bid);
                     });
-                } catch (_) {}
+                } catch (error) {
+                    console.debug('Error processing barber snapshot:', error);
+                }
             }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
