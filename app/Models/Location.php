@@ -140,14 +140,25 @@ class Location extends Model
     public function getClosingTimeForToday(): ?Carbon
     {
         $dayOfWeek = Carbon::now()->format('l');
-        $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        
+        // Ensure opening_hours is an array, not an Optional object
+        $openingHours = $this->opening_hours;
+        if (!is_array($openingHours)) {
+            return null;
+        }
+        
+        $hours = $openingHours[$dayOfWeek] ?? null;
         $closeTime = $hours['close'] ?? null;
 
         if (! $closeTime) {
             return null;
         }
 
-        return Carbon::createFromFormat('H:i', $closeTime);
+        try {
+            return Carbon::createFromFormat('H:i', $closeTime);
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 
     /**
@@ -155,7 +166,13 @@ class Location extends Model
      */
     public function getDayHours($day)
     {
-        $hours = $this->opening_hours[$day] ?? null;
+        // Ensure opening_hours is an array, not an Optional object
+        $openingHours = $this->opening_hours;
+        if (!is_array($openingHours)) {
+            return 'Not set';
+        }
+        
+        $hours = $openingHours[$day] ?? null;
         $openTime = $hours['open'] ?? null;
         $closeTime = $hours['close'] ?? null;
 
@@ -192,7 +209,13 @@ class Location extends Model
 
         $dayOfWeek = Carbon::now()->format('l');
         
-        $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        // Ensure opening_hours is an array, not an Optional object
+        $openingHours = $this->opening_hours;
+        if (!is_array($openingHours)) {
+            return false;
+        }
+        
+        $hours = $openingHours[$dayOfWeek] ?? null;
 
         $openTime = $hours['open'] ?? null;
         $closeTime = $hours['close'] ?? null;
@@ -202,7 +225,11 @@ class Location extends Model
         }
 
         if ($openTime && $closeTime) {
-            return now()->between($openTime, $closeTime);
+            try {
+                return now()->between($openTime, $closeTime);
+            } catch (\Exception $e) {
+                return false;
+            }
         }
 
         return false;

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Barber;      // appointment model (or your equivalent)
-use App\Models\Booking;
+use App\Models\Barber;
+// use App\Models\Booking; // removed for queue-only mode
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\QueueEntry;
@@ -12,7 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class BookingController extends Controller
+class ScheduleController extends Controller
 {
     /**
      * Day schedule view (08:00 - 18:00, 15-min slots)
@@ -27,9 +27,23 @@ class BookingController extends Controller
 
         $locationId = $request->integer('location_id') ?: null;
         if (! $locationId) {
-            // fallback: pick first active location
-            $first = Location::orderBy('name')->first();
-            $locationId = $first ? $first->id : null;
+            // fallback: pick first active location that accepts walk-ins
+            $first = Location::where('status', 'active')->orderBy('name')->first();
+            if ($first) {
+                // Check if this location accepts walk-ins
+                $queueService = app(\App\Services\QueueService::class);
+                if (!$queueService->acceptsWalkIns($first->id)) {
+                    // If first location doesn't accept walk-ins, find one that does
+                    $locations = Location::where('status', 'active')->orderBy('name')->get();
+                    foreach ($locations as $location) {
+                        if ($queueService->acceptsWalkIns($location->id)) {
+                            $first = $location;
+                            break;
+                        }
+                    }
+                }
+                $locationId = $first ? $first->id : null;
+            }
         }
 
         // working window constants
@@ -99,42 +113,12 @@ class BookingController extends Controller
             ]];
         }
 
-        // fetch bookings (appointments) for the location and day
-        // You must have a Booking model with at least start_at, end_at, barber_id, customer_name, customer_phone, services info.
-        $bookings = Booking::query()
-            ->where('location_id', $locationId)
-            ->whereDate('scheduled_start_time', $day->toDateString())
-            ->where('status', '!=', 'cancelled')
-            ->with('barber', 'customer', 'service') // adapt relations if different
-            ->get();
+        // bookings disabled for queue-only mode
+        $bookings = collect();
+        $cancelledBookings = collect();
+        $bookingBarberIds = collect();
 
-        $cancelledBookings = Booking::query()
-            ->where('location_id', $locationId)
-            ->whereDate('scheduled_start_time', $day->toDateString())
-            ->where('status', 'cancelled')
-            ->with('barber', 'customer', 'service')
-            ->get();
-
-        // Ensure displayed barbers include anyone with a booking today
-        $bookingBarberIds = $bookings->pluck('barber_id')->filter()->unique()->values();
-        $missingBarberIds = $bookingBarberIds->diff($barbers->keys());
-        if ($missingBarberIds->isNotEmpty()) {
-            $missingBarbers = Barber::whereIn('id', $missingBarberIds->all())
-                ->with('user')
-                ->get()
-                ->keyBy('id');
-            // default working window for these if no shift info
-            foreach ($missingBarbers as $mb) {
-                $barberShiftWindows[$mb->id][] = [
-                    'starts_at' => $workStart->copy(),
-                    'ends_at' => $workEnd->copy(),
-                ];
-            }
-            // Put booking barbers first
-            $barbers = $missingBarbers->merge($barbers);
-        }
-
-        // Reorder barbers so those with bookings appear first, then others
+        // Reorder barbers so those with bookings appear first, then others (noop in queue-only mode)
         if ($bookingBarberIds->isNotEmpty()) {
             $barbers = $barbers->sortBy(function ($b) use ($bookingBarberIds) {
                 return $bookingBarberIds->contains($b->id) ? 0 : 1;
@@ -152,6 +136,9 @@ class BookingController extends Controller
             })
             ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
             ->with('barber', 'customer')
+            ->orderBy('barber_id', 'asc')  // ✅ Add this: Group by barber first
+            ->orderBy('position', 'asc')   // ✅ Add this: Then by position within each barber
+            ->orderBy('created_at', 'asc') // ✅ Add this: Finally by creation time for same position
             ->get();
 
         // slots array (time labels)
@@ -231,34 +218,6 @@ class BookingController extends Controller
             }
         };
 
-        // place bookings
-        foreach ($bookings as $b) {
-            // ensure we have barber assigned; if not skip or we could display in unassigned column
-            if (! $b->barber_id) {
-                continue;
-            }
-            $start = Carbon::parse($b->scheduled_start_time, $tz);
-            $end = Carbon::parse($b->scheduled_end_time, $tz);
-            $meta = [
-                'type' => 'booking',
-                'title' => $b->customer_name ?? ($b->customer->name ?? 'Customer'),
-                'customer_id' => $b->customer_id ?? optional($b->customer)->id,
-                'service_id' => $b->service_id,
-                'phone' => $b->customer_phone ?? ($b->customer->phone ?? ''),
-                'status' => $b->status ?? 'pending',
-                'color' => match($b->status ?? 'pending') {
-                    'pending' => 'bg-yellow-200',
-                    'confirmed' => 'bg-blue-500',
-                    'in_progress' => 'bg-yellow-500',
-                    'completed' => 'bg-green-500',
-                    'cancelled' => 'bg-gray-400',
-                    'no_show' => 'bg-red-500',
-                    default => 'bg-yellow-200',
-                },
-            ];
-            $placeEvent($b->id, $b->barber_id, $start, $end, $meta);
-        }
-
         // place queue entries — they may not have assigned barber; if assigned, go into that barber column,
         // if not assigned we can try to estimate and put into a "unassigned" column or into the barber with earliest available spot.
         foreach ($queues as $qEntry) {
@@ -276,33 +235,151 @@ class BookingController extends Controller
                 'color' => 'bg-pink-400', // queue color per UI requirement
             ];
             if ($assignedBarberId && isset($occupancy[$assignedBarberId])) {
-                $placeEvent($qEntry->id, $assignedBarberId, $start, $end, $meta);
+                // Place in assigned barber's column
+                // ✅ FIX: Check if start time is within working hours, adjust if necessary
+                $adjustedStart = $start;
+                $adjustedEnd = $end;
+                
+                // Get barber's working hours for today
+                $barberWorkingSlots = [];
+                if (isset($workingMask[$assignedBarberId])) {
+                    $workingMaskForBarber = $workingMask[$assignedBarberId];
+                    for ($i = 0; $i < count($workingMaskForBarber); $i++) {
+                        if ($workingMaskForBarber[$i]) {
+                            $barberWorkingSlots[] = $i;
+                        }
+                    }
+                }
+                
+                // If start time falls outside working hours, adjust to last available slot
+                $startSlotIndex = $slotIndex($start);
+                if (!empty($barberWorkingSlots) && !in_array($startSlotIndex, $barberWorkingSlots)) {
+                    // Find the last working slot for this barber
+                    $lastWorkingSlot = max($barberWorkingSlots);
+                    $adjustedStart = $workStart->copy()->addMinutes($lastWorkingSlot * $slotMinutes);
+                    $adjustedEnd = $adjustedStart->copy()->addMinutes($qEntry->total_duration ?? 30);
+                    
+                    // Update meta to indicate this was adjusted
+                    $meta['adjusted_for_working_hours'] = true;
+                }
+                
+                $placeEvent($qEntry->id, $assignedBarberId, $adjustedStart, $adjustedEnd, $meta);
             } else {
-                // if not assigned, attempt to place by barber id derived from service preferences or best fit:
-                // simple fallback: place into the barber that has a working mask true at start
+                // For unassigned entries, find the best available barber
                 $placed = false;
+                $bestBarber = null;
+                $earliestSlot = null;
+                
                 foreach ($barbers as $b) {
                     if (! isset($workingMask[$b->id])) {
                         continue;
                     }
+                    
+                    // Find the earliest available slot for this barber
                     $idx = $slotIndex($start);
-                    if ($workingMask[$b->id][$idx] ?? false) {
-                        $placeEvent($qEntry->id, $b->id, $start, $end, $meta + ['unassigned' => true]);
-                        $placed = true;
-
-                        break;
+                    $availableSlot = null;
+                    
+                    // Look for available slots starting from the estimated start time
+                    for ($i = $idx; $i < count($slots); $i++) {
+                        if ($workingMask[$b->id][$i] ?? false) {
+                            $availableSlot = $i;
+                            break;
+                        }
+                    }
+                    
+                    if ($availableSlot !== null) {
+                        if ($earliestSlot === null || $availableSlot < $earliestSlot) {
+                            $earliestSlot = $availableSlot;
+                            $bestBarber = $b;
+                        }
                     }
                 }
+                
+                if ($bestBarber && $earliestSlot !== null) {
+                    // Place in the barber with the earliest available slot
+                    $adjustedStart = $slots[$earliestSlot];
+                    $adjustedEnd = $adjustedStart->copy()->addMinutes($qEntry->total_duration ?? 30);
+                    $placeEvent($qEntry->id, $bestBarber->id, $adjustedStart, $adjustedEnd, $meta + ['unassigned' => true, 'auto_assigned' => true]);
+                    $placed = true;
+                }
+                
                 if (! $placed) {
-                    // skip placing visually if no barber available (could render in separate "unassigned" column)
+                    // If no barber is available, place in the first barber's column as a fallback
+                    $firstBarber = $barbers->first();
+                    if ($firstBarber) {
+                        $placeEvent($qEntry->id, $firstBarber->id, $start, $end, $meta + ['unassigned' => true, 'fallback' => true]);
+                    }
                 }
             }
         }
 
-        // queues grouped for sidebar (only active ones)
-        $queuesForSidebar = $queues->groupBy(fn ($e) => $e->barber_id ?? 'unassigned');
+        // queues grouped for sidebar (only active ones) with proper service data
+        // ✅ Alternative approach: Group queues by barber_id using Laravel's groupBy
+        $queuesForSidebar = $queues->groupBy('barber_id')->map(function ($barberQueues) {
+            return $barberQueues->map(function ($entry) {
+                // Ensure services are properly formatted
+                if (is_array($entry->services) && !empty($entry->services)) {
+                    $services = [];
+                    foreach ($entry->services as $service) {
+                        if (is_array($service) && isset($service['name'])) {
+                            // Service object already properly formatted
+                            $services[] = $service;
+                        } elseif (is_numeric($service)) {
+                            // Service ID provided, fetch full service data
+                            $serviceModel = Service::find($service);
+                            if ($serviceModel) {
+                                $services[] = [
+                                    'id' => $serviceModel->id,
+                                    'name' => $serviceModel->name,
+                                    'duration_minutes' => $serviceModel->duration_minutes,
+                                    'price' => $serviceModel->price ?? 0
+                                ];
+                            }
+                        }
+                    }
+                    $entry->services = $services;
+                }
+                return $entry;
+            })->sortBy(function($entry) {
+                // ✅ FIX: Use same ordering logic as scheduler grid
+                // Prefer estimated_start_time, fallback to created_at (same as scheduler grid)
+                if ($entry->estimated_start_time) {
+                    return $entry->estimated_start_time->timestamp;
+                }
+                return $entry->created_at->timestamp;
+            });
+        });
+
+        // ✅ Ensure all barbers have entries (even if empty)
+        foreach ($barbers as $barber) {
+            if (!$queuesForSidebar->has($barber->id)) {
+                $queuesForSidebar->put($barber->id, collect());
+            }
+        }
+
 
         $serviceMap = Service::pluck('name', 'id');
+
+        // Calculate per-barber queue statistics
+        $perBarberStats = [];
+        foreach ($barbers as $barber) {
+            $barberQueues = $queues->where('barber_id', $barber->id);
+            $queueLength = $barberQueues->count();
+            
+            // Calculate total wait time for this barber's queue
+            $waitTime = $barberQueues->sum('total_duration');
+            
+            $perBarberStats[$barber->id] = [
+                'barber_id' => $barber->id,
+                'barber_name' => $barber->user->name ?? 'Barber',
+                'queue_length' => $queueLength,
+                'estimated_wait_time' => $waitTime,
+            ];
+        }
+
+        // Calculate global statistics
+        $globalQueueLength = $queues->count();
+        $globalWaitTime = $queues->sum('total_duration');
 
         return view('queue-and-schedule', [
             'date' => $day,
@@ -313,81 +390,12 @@ class BookingController extends Controller
             'workingMask' => $workingMask,
             'slotMinutes' => $slotMinutes,
             'queuesForSidebar' => $queuesForSidebar,
+            'perBarberStats' => $perBarberStats,  // ✅ Add this
+            'globalQueueLength' => $globalQueueLength,  // ✅ Add this
+            'globalWaitTime' => $globalWaitTime,  // ✅ Add this
             'bookings' => $bookings,
             'serviceMap' => $serviceMap,
             'cancelledBookings' => $cancelledBookings,
         ]);
-    }
-
-    public function create(Request $request): View
-    {
-        $tz = config('app.timezone', 'Australia/Perth');
-        $date = $request->query('date', now($tz)->format('Y-m-d'));
-        $time = $request->query('time', '09:00');
-        $start = \Carbon\Carbon::parse($date.' '.$time, $tz);
-        $end = $start->copy()->addMinutes(30);
-
-        $locations = \App\Models\Location::orderBy('name')->get();
-        $services = \App\Models\Service::orderBy('name')->get();
-        $barbers = \App\Models\Barber::with('user')->get();
-
-        return view('bookings.create', compact('start', 'end', 'locations', 'services', 'barbers'));
-    }
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'location_id' => ['required','exists:locations,id'],
-            'barber_id' => ['required','exists:barbers,id'],
-            'service_id' => ['required','exists:services,id'],
-            'customer_name' => ['required','string','max:255'],
-            'customer_phone' => ['nullable','string','max:50'],
-            'customer_email' => ['nullable','email','max:255'],
-            'scheduled_start_time' => ['required','date'],
-            'scheduled_end_time' => ['required','date','after:scheduled_start_time'],
-            'status' => ['nullable','in:pending,confirmed,in_progress,completed,cancelled,no_show'],
-        ]);
-
-        $validated['status'] = $validated['status'] ?? 'pending';
-
-        \App\Models\Booking::create($validated);
-
-        return redirect()->route('queue-and-schedule', [
-            'date' => \Carbon\Carbon::parse($validated['scheduled_start_time'])->format('Y-m-d'),
-            'location_id' => $validated['location_id'],
-        ])->with('success', 'Booking created.');
-    }
-
-    public function cancelled(Request $request): View
-    {
-        $tz = config('app.timezone', 'Australia/Perth');
-        $date = \Carbon\Carbon::parse($request->query('date', now($tz)->format('Y-m-d')), $tz)->startOfDay();
-        $locationId = $request->integer('location_id');
-
-        $query = \App\Models\Booking::query()
-            ->whereDate('scheduled_start_time', $date->toDateString())
-            ->where('status', 'cancelled')
-            ->with('barber.user', 'service');
-        if ($locationId) $query->where('location_id', $locationId);
-        $items = $query->orderBy('scheduled_start_time')->get();
-
-        $serviceMap = \App\Models\Service::pluck('name', 'id');
-
-        return view('bookings.cancelled', compact('items', 'date', 'serviceMap'));
-    }
-
-    public function cancel(\App\Models\Booking $booking, Request $request)
-    {
-        $booking->update([
-            'status' => 'cancelled',
-            'cancelled_by' => auth()->user()?->role ?? 'system',
-            'cancellation_reason' => $request->input('reason'),
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json(['ok' => true]);
-        }
-
-        return back()->with('success', 'Booking cancelled');
     }
 }

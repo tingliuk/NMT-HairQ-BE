@@ -76,6 +76,22 @@ class MqttManager {
     setupMQTT() {
         const mqttClient = window.mqttClient;
 
+        // Update current location id from DOM/window if available
+        try {
+            const domLocEl = document.querySelector('[data-location-id]');
+            if (domLocEl) {
+                const domLocId = parseInt(domLocEl.getAttribute('data-location-id'));
+                if (!isNaN(domLocId)) {
+                    mqttClient.currentLocationId = domLocId;
+                }
+            }
+            if (window.__QUEUE_LOCATION_ID__) {
+                mqttClient.currentLocationId = window.__QUEUE_LOCATION_ID__;
+            }
+        } catch (e) {
+            // ignore
+        }
+
         // Update MQTT status if callback provided
         if (this.options.onConnectionStatus) {
             const updateStatus = () => {
@@ -116,6 +132,15 @@ class MqttManager {
                 this.handleQueueStatusUpdate(data);
             }
         });
+
+        // Ensure subscriptions reflect current location
+        try {
+            if (!mqttClient.isSubscribed(`${mqttClient.currentLocationId}/queue/status`)) {
+                mqttClient.subscribeToTopics && mqttClient.subscribeToTopics();
+            }
+        } catch (e) {
+            // ignore
+        }
     }
 
     /**
@@ -124,6 +149,9 @@ class MqttManager {
     handleCustomerAdded(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, true); // Personal wait time
             this.updatePosition(data.position);
@@ -141,6 +169,9 @@ class MqttManager {
     handleCustomerLeft(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
         }
@@ -157,6 +188,9 @@ class MqttManager {
     handleCustomerStatusChanged(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, true); // Personal wait time
             this.updateCustomerStatus(data.status, data.status_change);
@@ -174,6 +208,16 @@ class MqttManager {
     handleQueueStatusUpdate(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_snapshots) {
+                try {
+                    Object.keys(data.barber_snapshots).forEach((key) => {
+                        const bid = parseInt(key);
+                        const snap = data.barber_snapshots[key];
+                        this.updateQueueLength(snap.queue_length, bid);
+                        this.updateWaitTime(snap.estimated_wait_time, false, bid);
+                    });
+                } catch (_) {}
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
         }
@@ -187,8 +231,10 @@ class MqttManager {
     /**
      * Update queue length in UI - updates ALL elements with data-queue-length
      */
-    updateQueueLength(length) {
-        const elements = document.querySelectorAll('[data-queue-length]');
+    updateQueueLength(length, barberId = null) {
+        const elements = barberId == null
+            ? document.querySelectorAll('[data-queue-length]:not([data-barber-id])')
+            : document.querySelectorAll(`[data-queue-length][data-barber-id="${barberId}"]`);
         elements.forEach((element) => {
             element.textContent = length;
         });
@@ -197,20 +243,17 @@ class MqttManager {
     /**
      * Update wait time in UI - handles both global and personal wait times
      */
-    updateWaitTime(waitTime, isPersonal = false) {
-        const elements = document.querySelectorAll('[data-wait-time]');
+    updateWaitTime(waitTime, isPersonal = false, barberId = null) {
+        const elements = barberId == null
+            ? document.querySelectorAll('[data-wait-time]:not([data-barber-id])')
+            : document.querySelectorAll(`[data-wait-time][data-barber-id="${barberId}"]`);
         elements.forEach((element) => {
-            // Check if this element is for personal wait time
             const isPersonalElement =
                 element.hasAttribute('data-personal-wait-time') ||
                 element.hasAttribute('data-customer-id');
-
-            // Update based on type
             if (isPersonal && isPersonalElement) {
-                // Personal wait time - only update user-specific elements
                 element.textContent = waitTime + ' minutes';
             } else if (!isPersonal && !isPersonalElement) {
-                // Global wait time - only update global elements
                 element.textContent = waitTime + ' minutes';
             }
         });
@@ -245,7 +288,6 @@ class MqttManager {
         const statusClasses = {
             waiting: 'text-yellow-600 bg-yellow-100',
             notified: 'text-blue-600 bg-blue-100',
-            confirmed: 'text-green-600 bg-green-100',
             in_progress: 'text-purple-600 bg-purple-100',
             completed: 'text-gray-600 bg-gray-100',
             cancelled: 'text-red-600 bg-red-100',

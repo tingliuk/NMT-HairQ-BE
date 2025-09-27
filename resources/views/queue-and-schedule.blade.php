@@ -3,6 +3,9 @@ $displayBarbers = $barbers->take(5);
 $barberCount = $displayBarbers->count();
 @endphp
 <x-app-layout data-current-date="{{ $date->format('Y-m-d') }}" data-location-id="{{ $location->id ?? '' }}">
+    <x-slot name="head">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+    </x-slot>
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
@@ -14,7 +17,7 @@ $barberCount = $displayBarbers->count();
                 <div>
                     <select id="qsLocation" class="border rounded px-3 py-2 text-sm min-w-[200px] max-w-[300px]"
                             onchange="location.href='{{ route('queue-and-schedule') }}?date={{ $date->format('Y-m-d') }}&location_id=' + this.value">
-                        @foreach(\App\Models\Location::orderBy('name')->get() as $loc)
+                        @foreach(\DB::table('locations')->select('name', \DB::raw('MIN(id) as id'))->groupBy('name')->orderBy('name')->get() as $loc)
                             <option value="{{ $loc->id }}" {{ $location && $loc->id === $location->id ? 'selected' : '' }}>{{ $loc->name }}</option>
                         @endforeach
                     </select>
@@ -26,29 +29,64 @@ $barberCount = $displayBarbers->count();
 <div class="mt-6 grid grid-cols-12 gap-6 items-end">
         {{-- LEFT: Queues sidebar --}}
         <aside class="col-span-3">
-            <div class="bg-white rounded-lg p-4 h-[720px] overflow-auto border">
+            <div class="bg-white rounded-lg p-4 h-[720px] overflow-auto border" id="qsSidebar" data-location-id="{{ $location->id ?? '' }}">
                 <h3 class="text-lg font-semibold mb-2">Current Queues</h3>
+                <div class="flex items-center gap-4 text-sm text-gray-700 mb-3">
+                    <div>
+                        <span class="font-medium">Queue length:</span>
+                        <span data-queue-length>{{ $globalQueueLength ?? 0 }}</span>
+                    </div>
+                    <div>
+                        <span class="font-medium">Estimated wait:</span>
+                        <span data-wait-time>{{ $globalWaitTime ?? 0 }} mins</span>
+                    </div>
+                </div>
+
+                {{-- Join Queue Form --}}
+                <div class="mb-4 p-3 border rounded bg-gray-50">
+                    <div class="text-sm font-medium mb-2">Join the Queue</div>
+                    <div class="space-y-2">
+                        <input id="jqName" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Customer name">
+                        <input id="jqPhone" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Phone (optional)">
+                        <select id="jqService" class="w-full border rounded px-2 py-1 text-sm">
+                            <option value="">Select service</option>
+                            @foreach(\DB::table('services')->select('name', 'duration_minutes', \DB::raw('MIN(id) as id'))->groupBy('name', 'duration_minutes')->orderBy('name')->get() as $svc)
+                                <option value="{{ $svc->id }}" data-duration="{{ $svc->duration_minutes }}">{{ $svc->name }} ({{ $svc->duration_minutes }}m)</option>
+                            @endforeach
+                        </select>
+                        <select id="jqBarber" class="w-full border rounded px-2 py-1 text-sm">
+                            <option value="">Any barber</option>
+                            @foreach($barbers as $b)
+                                <option value="{{ $b->id }}">{{ $b->user->name ?? 'Barber' }}</option>
+                            @endforeach
+                        </select>
+                        <div class="text-xs text-gray-600" id="jqEta">Estimated wait: <span data-wait-time>--</span></div>
+                        <button id="jqJoinBtn" class="w-full bg-pink-500 text-white rounded px-3 py-1 text-sm hover:bg-pink-600">Join Queue</button>
+                        <div id="jqMsg" class="text-xs text-gray-600"></div>
+                    </div>
+                </div>
 
                 @foreach($barbers as $barber)
-                    <div class="mb-3">
-                        <div class="font-medium">{{ $barber->user->name ?? 'Barber' }}</div>
+                    <div class="mb-3" data-barber-id="{{ $barber->id }}">
+                        <div class="font-medium text-blue-600">{{ $barber->user->name ?? 'Barber' }}</div>
+                        <div class="text-xs text-gray-600 mb-1">
+                            <span class="mr-3">Queue: <span data-queue-length data-barber-id="{{ $barber->id }}">{{ $perBarberStats[$barber->id]['queue_length'] ?? 0 }}</span></span>
+                            <span>Wait: <span data-wait-time data-barber-id="{{ $barber->id }}">{{ $perBarberStats[$barber->id]['estimated_wait_time'] ?? 0 }} mins</span></span>
+                        </div>
 
                         @php $list = $queuesForSidebar->get($barber->id) ?? collect(); @endphp
                         @if($list->isEmpty())
-                            <div class="text-xs text-gray-500">No one waiting</div>
+                            <div class="text-xs text-gray-500" data-empty="1">No one waiting</div>
                         @else
-                            <ul class="text-sm mt-1 space-y-2">
+                            <ul class="text-sm mt-1 space-y-2" data-queue-list="1">
                                 @foreach($list as $entry)
-                                    <li class="flex items-start justify-between">
-                                        <div>
-                                            <div class="font-medium">{{ $entry->customer_name }}</div>
-                                            <div class="text-xs text-gray-500">
-                                                {{ $serviceMap[$entry->service_id ?? null] ?? ($entry->service_names_string ?? implode(', ', $entry->service_names ?? [])) }}
-                                            </div>
-                                            <div class="text-xs text-gray-400">{{ $entry->getEstimatedWaitTimeAttribute() }} mins wait</div>
+                                    <li class="flex items-center justify-between" data-queue-entry-id="{{ $entry->id }}">
+                                        <div class="flex-1 text-sm">
+                                            <span class="font-medium">{{ $entry->customer_name }}</span>
+                                            <span class="text-gray-500"> - {{ $serviceMap[$entry->service_id ?? null] ?? ($entry->service_names_string ?? implode(', ', $entry->service_names ?? [])) }}</span>
+                                            <span class="text-gray-400" data-customer-wait-time="{{ $entry->getEstimatedWaitTimeAttribute() }}"> - {{ $entry->getEstimatedWaitTimeAttribute() }} mins wait</span>
                                         </div>
-                                        <div class="text-xs">
-                                            {{-- small state/action icons --}}
+                                        <div class="ml-2">
                                             <span class="text-xs px-2 py-1 rounded bg-white border text-gray-700">Q</span>
                                         </div>
                                     </li>
@@ -92,7 +130,7 @@ $barberCount = $displayBarbers->count();
                     {{-- Header row: Barber names --}}
                     @foreach($displayBarbers as $barber)
                         <div class="h-12 border-b border-r p-2 text-center font-semibold bg-gray-50">
-                            {{ $barber->user->name ?? 'Barber' }}
+                                    {{ $barber->user->name ?? 'Barber' }}
                                 </div>
                             @endforeach
 
@@ -135,20 +173,18 @@ $barberCount = $displayBarbers->count();
                                          draggable="true">
                                         
                                         <div class="relative p-1 text-xs leading-tight h-full flex flex-col justify-center"
-                                            title="{{ $ev['title'] }} — {{ $serviceMap[$ev['service_id'] ?? null] ?? '' }}">
+                                            title="{{ $ev['title'] }} — {{ $ev['service_text'] ?? '' }}">
                                             
                                             <div class="text-center">
                                                 <div class="font-medium truncate whitespace-nowrap text-xs">
                                                     {{ $ev['title'] ?? '' }}
-                                                        @if($isQueue)
+                                                    @if($ev['service_text'] ?? '')
+                                                        <span class="text-xs opacity-75"> - {{ $ev['service_text'] }}</span>
+                                                    @endif
+                                                    @if($isQueue)
                                                         <span class="ml-1 text-xs bg-yellow-400 text-white px-1 rounded">Q</span>
-                                                        @endif
-                                                    </div>
-                                                @if($serviceMap[$ev['service_id'] ?? null] ?? '')
-                                                    <div class="text-xs opacity-75 truncate">
-                                                        {{ $serviceMap[$ev['service_id'] ?? null] }}
-                                                    </div>
-                                                @endif
+                                                    @endif
+                                                </div>
                                             </div>
 
                                             {{-- Status menu trigger --}}
@@ -160,7 +196,6 @@ $barberCount = $displayBarbers->count();
                                         
                                         {{-- Status dropdown --}}
                                         <div class="hidden absolute z-20 right-0 top-6 bg-white border rounded shadow qs-status-menu min-w-max">
-                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="confirmed">Confirmed</button>
                                             <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="in_progress">In progress</button>
                                             <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="completed">Completed</button>
                                             <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="cancelled">Cancelled</button>
@@ -178,7 +213,6 @@ $barberCount = $displayBarbers->count();
                 <div class="mt-3 flex items-center justify-between text-sm text-gray-600">
                                 <div class="flex flex-wrap gap-3 items-center">
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-200 mr-2"></span> Pending</span>
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-blue-500 mr-2"></span> Confirmed</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-500 mr-2"></span> In progress</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-green-500 mr-2"></span> Completed</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-400 mr-2"></span> Cancelled</span>
@@ -189,7 +223,7 @@ $barberCount = $displayBarbers->count();
                     </div>
 
                     <div>
-                                    <a id="qsViewCancelledLink" href="{{ route('bookings.cancelled', ['date' => $date->format('Y-m-d'), 'location_id' => $location?->id]) }}" class="px-3 py-1 bg-white border rounded">View cancelled</a>
+                                    <button id="qsToggleCancelled" type="button" class="px-3 py-1 bg-white border rounded">View cancelled</button>
                     </div>
                 </div>
             </div>
@@ -290,7 +324,6 @@ $barberCount = $displayBarbers->count();
 
 /* Status colors */
 .bg-pending { background-color: #fef3c7; color: #92400e; }
-.bg-confirmed { background-color: #3b82f6; color: white; }
 .bg-in_progress { background-color: #f59e0b; color: white; }
 .bg-completed { background-color: #10b981; color: white; }
 .bg-cancelled { background-color: #6b7280; color: white; }

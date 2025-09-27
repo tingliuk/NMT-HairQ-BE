@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\QueueEntry;
+use App\Models\Location;
+use App\Models\Service;
+use App\Services\QueueService;
+use App\Services\QueueMqttService;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\Rule;
+
+class BarberQueueController extends Controller
+{
+	public function __construct(
+		private QueueService $queueService,
+		private QueueMqttService $queueMqttService,
+	) {}
+
+	// Create a new queue entry (walk-in)
+	public function store(Request $request): JsonResponse
+	{
+		$validated = $request->validate([
+			'location_id' => ['required','exists:locations,id'],
+			'customer_name' => ['required','string','max:255'],
+			'customer_phone' => ['nullable','string','max:50'],
+			'customer_id' => ['nullable','exists:customers,id'],
+			'barber_id' => ['nullable','exists:barbers,id'],
+			'estimated_start_time' => ['nullable','date'],
+			'total_duration' => ['nullable','integer','min:5','max:480'],
+			'service_id' => ['nullable','exists:services,id'],
+			'services' => ['nullable','array'],
+			'status' => ['nullable', Rule::in(['waiting','notified','confirmed','in_progress'])],
+		]);
+
+		// Build services payload
+		$servicesPayload = $validated['services'] ?? [];
+		$serviceId = $validated['service_id'] ?? null;
+		if ($serviceId) {
+			$svc = Service::find($serviceId);
+			if ($svc) {
+				$servicesPayload = [[
+					'id' => $svc->id,
+					'name' => $svc->name,
+					'duration_minutes' => $svc->duration_minutes,
+					'price' => $svc->price,
+					'category_id' => $svc->category_id,
+				]];
+			}
+		}
+		// Fallback to Buzz Cut if still empty
+		if (empty($servicesPayload)) {
+			$default = Service::where('name', 'Buzz Cut')->first();
+			if ($default) {
+				$servicesPayload = [[
+					'id' => $default->id,
+					'name' => $default->name,
+					'duration_minutes' => $default->duration_minutes,
+					'price' => $default->price,
+					'category_id' => $default->category_id,
+				]];
+				$serviceId = $default->id;
+			}
+		}
+
+		$payload = [
+			'location_id' => (int) $validated['location_id'],
+			'customer_id' => $validated['customer_id'] ?? null,
+			'barber_id' => $validated['barber_id'] ?? null,
+			'customer_name' => $validated['customer_name'],
+			'customer_phone' => $validated['customer_phone'] ?? 'Not provided',
+			'customer_email' => null,
+			'type' => 'walk_in',
+			'services' => $servicesPayload,
+			'scheduled_time' => null,
+			'customer_notes' => null,
+		];
+
+		// Use QueueService to compute estimated times and persist
+		$queueEntry = $this->queueService->addQueueEntry($payload);
+
+		// Prepare response with handy fields
+		$response = [
+			'id' => $queueEntry->id,
+			'location_id' => $queueEntry->location_id,
+			'barber_id' => $queueEntry->barber_id,
+			'customer_id' => $queueEntry->customer_id,
+			'customer_name' => $queueEntry->customer_name,
+			'customer_phone' => $queueEntry->customer_phone,
+			'position' => $queueEntry->position,
+			'status' => $queueEntry->status,
+			'estimated_start_time' => optional($queueEntry->estimated_start_time)->toDateTimeString(),
+			'estimated_end_time' => optional($queueEntry->estimated_end_time)->toDateTimeString(),
+			'estimated_wait_time' => $queueEntry->estimated_start_time 
+				? now()->diffInMinutes($queueEntry->estimated_start_time, false)
+				: 0,
+			'services' => $queueEntry->services,
+			'service_names' => $queueEntry->service_names,
+			'service_names_string' => $queueEntry->service_names_string,
+			'total_duration' => $queueEntry->total_duration,
+		];
+
+		return response()->json([
+			'success' => true,
+			'entry' => $response,
+		]);
+	}
+
+	// Update status of a queue entry
+	public function updateStatus(Request $request, QueueEntry $queueEntry): JsonResponse
+	{
+		$validated = $request->validate([
+			'status' => ['required', Rule::in(['waiting','notified','confirmed','in_progress','completed','cancelled','no_show'])],
+		]);
+
+		$queueEntry->update(['status' => $validated['status']]);
+
+		$this->queueMqttService->handleCustomerStatusChanged($queueEntry, $validated['status']);
+		$this->queueMqttService->handleQueueStatusUpdated(Location::findOrFail($queueEntry->location_id));
+
+		return response()->json([
+			'success' => true,
+			'entry' => $queueEntry->fresh(['barber','customer']),
+		]);
+	}
+
+	// Reschedule (change time and/or barber)
+	public function reschedule(Request $request, QueueEntry $queueEntry): JsonResponse
+	{
+		$validated = $request->validate([
+			'barber_id' => ['nullable','exists:barbers,id'],
+			'estimated_start_time' => ['nullable','date'],
+			'total_duration' => ['nullable','integer','min:5','max:480'],
+		]);
+
+		$queueEntry->update($validated);
+
+		$this->queueMqttService->handleCustomerStatusChanged($queueEntry, $queueEntry->status);
+		$this->queueMqttService->handleQueueStatusUpdated(Location::findOrFail($queueEntry->location_id));
+
+		return response()->json([
+			'success' => true,
+			'entry' => $queueEntry->fresh(['barber','customer']),
+		]);
+	}
+
+	// Remove from queue
+	public function destroy(QueueEntry $queueEntry): JsonResponse
+	{
+		$location = Location::findOrFail($queueEntry->location_id);
+		$this->queueMqttService->handleCustomerLeft($queueEntry, 'removed');
+		$queueEntry->delete();
+		$this->queueMqttService->handleQueueStatusUpdated($location);
+
+		return response()->json(['success' => true]);
+	}
+
+	// Recalculate queue (optional admin)
+	public function recalculate(Request $request): JsonResponse
+	{
+		$request->validate([
+			'location_id' => ['required','exists:locations,id'],
+		]);
+
+		$location = Location::findOrFail($request->integer('location_id'));
+		// If you have advanced logic in QueueService, call it here.
+		$this->queueMqttService->handleQueueStatusUpdated($location, ['recalculated' => true]);
+
+		return response()->json(['success' => true]);
+	}
+}

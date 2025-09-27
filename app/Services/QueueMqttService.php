@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Location;
 use App\Models\QueueEntry;
+use App\Services\QueueService;
 use App\Traits\PublishesToMqtt;
 
 /**
@@ -77,8 +78,13 @@ class QueueMqttService
      */
     private function getCustomerAddedData(QueueEntry $queueEntry): array
     {
+        $barberWaitTime = $queueEntry->barber_id ? 
+            app(QueueService::class)->calculateBarberQueueWaitTime($queueEntry->location_id, $queueEntry->barber_id) : 
+            null;
+
         return [
             'queue_entry_id' => $queueEntry->id,
+            'barber_id' => $queueEntry->barber_id,
             'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
             'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
             'customer_id' => $queueEntry->customer_id,
@@ -89,6 +95,8 @@ class QueueMqttService
             'service_names_string' => $queueEntry->service_names_string,
             'type' => $queueEntry->type,
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
+            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
+            'barber_wait_time' => $barberWaitTime,  // ✅ Add per-barber wait time
             'added_at' => $queueEntry->created_at,
             'event_type' => 'customer.added',
             'timestamp' => now()->toISOString(),
@@ -102,6 +110,7 @@ class QueueMqttService
     {
         return [
             'queue_entry_id' => $queueEntry->id,
+            'barber_id' => $queueEntry->barber_id,
             'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
             'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
             'customer_id' => $queueEntry->customer_id,
@@ -114,6 +123,7 @@ class QueueMqttService
             'status' => $status,
             'status_changed_at' => now(),
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
+            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
             'event_type' => 'customer.status_changed',
             'timestamp' => now()->toISOString(),
         ];
@@ -126,6 +136,7 @@ class QueueMqttService
     {
         return [
             'queue_entry_id' => $queueEntry->id,
+            'barber_id' => $queueEntry->barber_id,
             'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
             'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
             'customer_id' => $queueEntry->customer_id,
@@ -133,6 +144,7 @@ class QueueMqttService
             'reason' => $reason,
             'left_at' => now(),
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
+            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
             'event_type' => 'customer.left',
             'timestamp' => now()->toISOString(),
         ];
@@ -143,14 +155,63 @@ class QueueMqttService
      */
     private function getQueueStatusUpdatedData(Location $location, array $additionalData = []): array
     {
+        $queueService = app(QueueService::class);
+        $perBarberStats = $queueService->getPerBarberQueueStats($location->id);
+
         return array_merge([
             'location_id' => $location->id,
             'location_name' => $location->name,
             'current_queue_length' => $location->activeQueueEntries()->count(),
             'estimated_wait_time' => $location->getCurrentEstimatedWaitTime(),
+            
+            // per-barber snapshot for UI (id => {length, wait, name, availability})
+            'barber_snapshots' => $perBarberStats,
+            
+            // Summary statistics
+            'shortest_queue_barber' => $this->getShortestQueueBarber($perBarberStats),
+            'longest_queue_barber' => $this->getLongestQueueBarber($perBarberStats),
+            
             'updated_at' => now(),
             'event_type' => 'queue.updated',
             'timestamp' => now()->toISOString(),
         ], $additionalData);
+    }
+
+    /**
+     * Get barber with shortest queue.
+     */
+    private function getShortestQueueBarber(array $barberStats): ?array
+    {
+        if (empty($barberStats)) {
+            return null;
+        }
+
+        $shortest = null;
+        foreach ($barberStats as $barber) {
+            if ($shortest === null || $barber['queue_length'] < $shortest['queue_length']) {
+                $shortest = $barber;
+            }
+        }
+
+        return $shortest;
+    }
+
+    /**
+     * Get barber with longest queue.
+     */
+    private function getLongestQueueBarber(array $barberStats): ?array
+    {
+        if (empty($barberStats)) {
+            return null;
+        }
+
+        $longest = null;
+        foreach ($barberStats as $barber) {
+            if ($longest === null || $barber['queue_length'] > $longest['queue_length']) {
+                $longest = $barber;
+            }
+        }
+
+        return $longest;
     }
 }
