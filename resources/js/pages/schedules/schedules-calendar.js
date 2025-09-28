@@ -22,6 +22,7 @@ function initSchedulesCalendar() {
     if (!el) return;
 
     const {
+        isSelf,
         eventsUrl,
         createUrl,
         resourcesUrl,
@@ -55,20 +56,27 @@ function initSchedulesCalendar() {
         locale,
         timeZone: timezone,
 
-        initialView: 'resourceTimeGridDay',
+        initialView: isSelf ? 'timeGridDay' : 'resourceTimeGridDay',
         height: 'auto',
         expandRows: true,
         nowIndicator: true,
         allDaySlot: false,
-        selectable: true,
+        editable: !isSelf,
+        selectable: !isSelf,
         slotMinTime: '07:00:00',
         slotMaxTime: '18:00:00',
 
-        headerToolbar: {
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,resourceTimeGridDay,listWeek',
-        },
+        headerToolbar: isSelf
+            ? {
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+              }
+            : {
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,resourceTimeGridDay,listWeek',
+              },
 
         resourceAreaWidth: '220px',
         resourceAreaHeaderContent: 'Barbers',
@@ -176,142 +184,146 @@ function initSchedulesCalendar() {
         }
     });
 
-    injectCalendarFilters({
-        root: el,
-        locations: allLocations,
-        currentLocationId,
-        currentBarberId,
-        resourcesUrl,
-        onChange: (newLocId) => {
-            currentLocationId = newLocId;
-            currentBarberId = null;
-            const url = new URL(window.location.href);
-            if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
-            else url.searchParams.delete('location_id');
-            url.searchParams.delete('barber_id');
-            history.replaceState({}, '', url);
+    if (!isSelf) {
+        injectCalendarFilters({
+            root: el,
+            locations: allLocations,
+            currentLocationId,
+            currentBarberId,
+            resourcesUrl,
+            onChange: (newLocId) => {
+                currentLocationId = newLocId;
+                currentBarberId = null;
+                const url = new URL(window.location.href);
+                if (currentLocationId) url.searchParams.set('location_id', currentLocationId);
+                else url.searchParams.delete('location_id');
+                url.searchParams.delete('barber_id');
+                history.replaceState({}, '', url);
 
-            calendar.refetchResources();
-            calendar.refetchEvents();
-            syncBarberFilterVisibility();
-        },
-        onBarberChange: (newBarberId) => {
-            currentBarberId = newBarberId || null;
-
-            const url = new URL(window.location.href);
-            currentBarberId
-                ? url.searchParams.set('barber_id', currentBarberId)
-                : url.searchParams.delete('barber_id');
-            history.replaceState({}, '', url);
-
-            calendar.refetchEvents();
-        },
-    });
-
-    const barEl = el.querySelector('#barberFilter');
-    const locEl = el.querySelector('#locationFilter');
-    const syncBarberFilterVisibility = () => {
-        toggleBarberFilterByView({
-            barberEl: barEl,
-            viewType: calendar.view?.type,
-            hasLocation: !!(locEl && locEl.value),
-        });
-
-        if (barEl && barEl.style.display !== 'none' && currentBarberId) {
-            barEl.value = String(currentBarberId);
-        }
-
-        const url = new URL(window.location.href);
-        if (currentBarberId) {
-            url.searchParams.set('barber_id', currentBarberId);
-        } else {
-            url.searchParams.delete('barber_id');
-            barEl.selectedIndex = 0;
-        }
-        history.replaceState({}, '', url);
-    };
-
-    syncBarberFilterVisibility();
-    calendar.on('datesSet', syncBarberFilterVisibility);
-    locEl?.addEventListener('change', syncBarberFilterVisibility);
-
-    registerShiftClickHandler(calendar);
-
-    const newBtn = document.getElementById('newShiftBtn');
-    if (newBtn) {
-        newBtn.addEventListener('click', (e) => {
-            const dlg = document.getElementById('quickAddModal');
-            if (dlg?.showModal) {
-                e.preventDefault();
-                const start = roundToNext15(new Date());
-                const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
-
-                document.getElementById('qa_start').value = toLocalInput(start);
-                document.getElementById('qa_end').value = toLocalInput(end);
-
-                prepareQuickAddModal(currentBarberId);
-
-                const modalBarber = document.getElementById('qa_barber_id');
-                if (modalBarber && currentBarberId) modalBarber.value = String(currentBarberId);
-                dlg.showModal();
-            } else {
-                const href = newBtn.getAttribute('href') || '/schedules/create';
-                const start = roundToNext15(new Date());
-                const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
-                const params = new URLSearchParams({
-                    starts_at: start.toISOString(),
-                    ends_at: end.toISOString(),
-                });
-                newBtn.setAttribute('href', `${href}?${params.toString()}`);
-            }
-        });
-    }
-
-    const saveBtn = document.getElementById('qa_save');
-    if (saveBtn && createUrl) {
-        saveBtn.addEventListener('click', async () => {
-            const payload = {
-                barber_id: document.getElementById('qa_barber_id')?.value,
-                location_id: document.getElementById('qa_location_id')?.value,
-                starts_at: document.getElementById('qa_start')?.value,
-                ends_at: document.getElementById('qa_end')?.value,
-                note: document.getElementById('qa_note')?.value,
-                status: 'scheduled',
-            };
-
-            try {
-                const res = await fetch(createUrl, {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify(payload),
-                });
-                if (!res.ok) throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
-
-                // if (payload.location_id) currentLocationId = String(payload.location_id);
-                // if (payload.barber_id) currentBarberId = String(payload.barber_id);
-                //
-                // const url = new URL(window.location.href);
-                // currentLocationId
-                //     ? url.searchParams.set('location_id', currentLocationId)
-                //     : url.searchParams.delete('location_id');
-                // currentBarberId
-                //     ? url.searchParams.set('barber_id', currentBarberId)
-                //     : url.searchParams.delete('barber_id');
-                // history.replaceState({}, '', url);
-
-                document.getElementById('quickAddModal')?.close();
+                calendar.refetchResources();
                 calendar.refetchEvents();
-            } catch (e) {
-                alert('Failed to create shift');
-                console.error(e);
-            }
+                syncBarberFilterVisibility();
+            },
+            onBarberChange: (newBarberId) => {
+                currentBarberId = newBarberId || null;
+
+                const url = new URL(window.location.href);
+                currentBarberId
+                    ? url.searchParams.set('barber_id', currentBarberId)
+                    : url.searchParams.delete('barber_id');
+                history.replaceState({}, '', url);
+
+                calendar.refetchEvents();
+            },
         });
+
+        const barEl = el.querySelector('#barberFilter');
+        const locEl = el.querySelector('#locationFilter');
+        const syncBarberFilterVisibility = () => {
+            toggleBarberFilterByView({
+                barberEl: barEl,
+                viewType: calendar.view?.type,
+                hasLocation: !!(locEl && locEl.value),
+            });
+
+            if (barEl && barEl.style.display !== 'none' && currentBarberId) {
+                barEl.value = String(currentBarberId);
+            }
+
+            const url = new URL(window.location.href);
+            if (currentBarberId) {
+                url.searchParams.set('barber_id', currentBarberId);
+            } else {
+                url.searchParams.delete('barber_id');
+                barEl.selectedIndex = 0;
+            }
+            history.replaceState({}, '', url);
+        };
+
+        syncBarberFilterVisibility();
+        calendar.on('datesSet', syncBarberFilterVisibility);
+        locEl?.addEventListener('change', syncBarberFilterVisibility);
+
+        registerShiftClickHandler(calendar);
+
+        const newBtn = document.getElementById('newShiftBtn');
+        if (newBtn) {
+            newBtn.addEventListener('click', (e) => {
+                const dlg = document.getElementById('quickAddModal');
+                if (dlg?.showModal) {
+                    e.preventDefault();
+                    const start = roundToNext15(new Date());
+                    const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
+
+                    document.getElementById('qa_start').value = toLocalInput(start);
+                    document.getElementById('qa_end').value = toLocalInput(end);
+
+                    prepareQuickAddModal(currentBarberId);
+
+                    const modalBarber = document.getElementById('qa_barber_id');
+                    if (modalBarber && currentBarberId) modalBarber.value = String(currentBarberId);
+                    dlg.showModal();
+                } else {
+                    const href = newBtn.getAttribute('href') || '/schedules/create';
+                    const start = roundToNext15(new Date());
+                    const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
+                    const params = new URLSearchParams({
+                        starts_at: start.toISOString(),
+                        ends_at: end.toISOString(),
+                    });
+                    newBtn.setAttribute('href', `${href}?${params.toString()}`);
+                }
+            });
+        }
+
+        const saveBtn = document.getElementById('qa_save');
+        if (saveBtn && createUrl) {
+            saveBtn.addEventListener('click', async () => {
+                const payload = {
+                    barber_id: document.getElementById('qa_barber_id')?.value,
+                    location_id: document.getElementById('qa_location_id')?.value,
+                    starts_at: document.getElementById('qa_start')?.value,
+                    ends_at: document.getElementById('qa_end')?.value,
+                    note: document.getElementById('qa_note')?.value,
+                    status: 'scheduled',
+                };
+
+                try {
+                    const res = await fetch(createUrl, {
+                        method: 'POST',
+                        headers: {
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN':
+                                document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        credentials: 'same-origin',
+                        body: JSON.stringify(payload),
+                    });
+                    if (!res.ok)
+                        throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
+
+                    // if (payload.location_id) currentLocationId = String(payload.location_id);
+                    // if (payload.barber_id) currentBarberId = String(payload.barber_id);
+                    //
+                    // const url = new URL(window.location.href);
+                    // currentLocationId
+                    //     ? url.searchParams.set('location_id', currentLocationId)
+                    //     : url.searchParams.delete('location_id');
+                    // currentBarberId
+                    //     ? url.searchParams.set('barber_id', currentBarberId)
+                    //     : url.searchParams.delete('barber_id');
+                    // history.replaceState({}, '', url);
+
+                    document.getElementById('quickAddModal')?.close();
+                    calendar.refetchEvents();
+                } catch (e) {
+                    alert('Failed to create shift');
+                    console.error(e);
+                }
+            });
+        }
     }
 }
 
