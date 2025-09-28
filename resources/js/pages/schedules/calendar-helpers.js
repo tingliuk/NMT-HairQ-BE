@@ -11,6 +11,12 @@ export function qs(el, sel) {
 /**
  * Create an <option> element.
  * (Kept signature the same as your original: first param is unused.)
+ *
+ * @param {any} _el - Unused placeholder to keep call sites compatible.
+ * @param {string|number|null|undefined} value - The option's value (coerced to string, empty if nullish).
+ * @param {string} label - The option's visible text.
+ * @param {boolean} [selected=false] - Whether this option should be selected.
+ * @returns {HTMLOptionElement} A new <option> element.
  */
 export function option(_el, value, label, selected = false) {
     const o = document.createElement('option');
@@ -21,7 +27,11 @@ export function option(_el, value, label, selected = false) {
 }
 
 /**
- * Convert a Date/ISO string to a value suitable for <input type="datetime-local">
+ * Convert a Date/ISO-like input into a value suitable for
+ * `<input type="datetime-local">` (YYYY-MM-DDTHH:mm, zero-padded).
+ *
+ * @param {Date|string|number} dateLike - Date instance, ISO string, or ms epoch.
+ * @returns {string} Formatted local datetime string (no seconds).
  */
 export function toLocalInput(dateLike) {
     const d = dateLike instanceof Date ? dateLike : new Date(dateLike);
@@ -35,7 +45,10 @@ export function toLocalInput(dateLike) {
 }
 
 /**
- * Round a Date up to the next 15 minutes.
+ * Round a Date up to the next 15-minute boundary.
+ *
+ * @param {Date} [d=new Date()] - The date to round.
+ * @returns {Date} A new Date rounded up to the next 15 min slot.
  */
 export function roundToNext15(d = new Date()) {
     const ms = 15 * 60 * 1000;
@@ -43,7 +56,13 @@ export function roundToNext15(d = new Date()) {
 }
 
 /**
- * Reset the barber <select> in the Quick Add modal.
+ * Reset the barber <select> in the Quick Add modal to its default, hidden state.
+ *
+ * Looks for:
+ *  - wrapper:  #qa_barber_block
+ *  - select:   #qa_barber_id
+ *
+ * @returns {void}
  */
 export function resetBarberSelect() {
     const wrap = document.getElementById('qa_barber_block');
@@ -54,10 +73,32 @@ export function resetBarberSelect() {
     wrap.classList.add('hidden');
 }
 
+/**
+ * Determine whether the current FullCalendar view type should display
+ * the "Barber" filter (i.e., non-resource views).
+ *
+ * @param {string} type - FullCalendar view type (e.g., 'dayGridMonth', 'timeGridWeek', 'listWeek', etc.).
+ * @returns {boolean} True if the view supports the barber filter.
+ */
 export function isBarberFilterView(type) {
     return type === 'dayGridMonth' || type === 'timeGridWeek' || (type && type.startsWith('list'));
 }
 
+/**
+ * Populate the "Barber" filter <select> based on a selected location.
+ *
+ * Behavior:
+ *  - When no location is provided, hides/disables the select.
+ *  - Otherwise, fetches resources from `resourcesUrl?location_id=...` and fills options.
+ *
+ * @param {Object} params
+ * @param {string} params.resourcesUrl - Endpoint for resources (barbers) JSON.
+ * @param {string|number|null} params.locationId - Current location id (required to show options).
+ * @param {HTMLSelectElement} params.barberSelectEl - The <select> element to fill.
+ * @param {string|number|null} params.currentBarberId - Barber id to pre-select if still available.
+ * @returns {Promise<void>} Resolves when the select is updated.
+ * @throws {Error} If the fetch fails or returns a non-OK status.
+ */
 export async function loadBarberFilterOption({
     resourcesUrl,
     locationId,
@@ -97,6 +138,17 @@ export async function loadBarberFilterOption({
     }
 }
 
+
+/**
+ * Show/hide the barber filter depending on view and location state.
+ *
+ * @param {Object} opts
+ * @param {HTMLSelectElement} opts.barberEl - The barber <select> element.
+ * @param {string} opts.viewType - Current FullCalendar view type.
+ * @param {boolean} opts.hasLocation - Whether a location is currently selected.
+ * @param {() => void} [opts.onCleared] - Called when the filter is hidden/cleared.
+ * @returns {void}
+ */
 export function toggleBarberFilterByView({ barberEl, viewType, hasLocation, onCleared }) {
     const show = isBarberFilterView(viewType) && hasLocation;
     barberEl.style.display = show ? '' : 'none';
@@ -104,7 +156,14 @@ export function toggleBarberFilterByView({ barberEl, viewType, hasLocation, onCl
 }
 
 /**
- * Load barbers for a given location into the Quick Add modal.
+ * Load barbers for the Quick Add modal, based on the currently chosen location.
+ *
+ * Expects the dialog (#quickAddModal) to include `data-barbers-url-template`
+ * with a placeholder "___ID___" (e.g., "/locations/___ID___/barbers").
+ *
+ * @param {string|number} locationId - Selected location id.
+ * @param {string|number|null} [preferredBarberId=null] - Barber id to pre-select if present.
+ * @returns {Promise<void>}
  */
 export async function loadBarbersForLocation(locationId, preferredBarberId = null) {
     const dlg = document.getElementById('quickAddModal');
@@ -148,7 +207,12 @@ export async function loadBarbersForLocation(locationId, preferredBarberId = nul
 }
 
 /**
- * Prepare the Quick Add modal (location + barbers linkage).
+ * Prepare the Quick Add modal by syncing the location selector and
+ * auto-loading barbers for that location. Binds a change handler once.
+ *
+ * @param {string|number|null} [preferredBarberId=null] - Barber id to pre-select if available.
+ * @param {string|number|null} [preferredLocationId=null] - Location id to pre-select.
+ * @returns {void}
  */
 export function prepareQuickAddModal(preferredBarberId = null, preferredLocationId = null) {
     resetBarberSelect();

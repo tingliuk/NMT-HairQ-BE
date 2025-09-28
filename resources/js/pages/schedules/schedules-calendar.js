@@ -1,3 +1,36 @@
+/**
+ * Schedules Calendar bootstrapper.
+ *
+ * Renders a FullCalendar instance for HairQ scheduling with:
+ *  - Resource views (barbers as resources) when admin/manager is viewing
+ *  - Regular time grid views when a barber is viewing their own schedule
+ *  - Location & barber filters injected into the toolbar
+ *  - Quick-Add modal for creating new shifts
+ *  - Click-to-open modal for viewing/editing a shift (wired via registerShiftClickHandler)
+ *
+ * Expects #calendar element with data-* attributes:
+ *  - data-is-self         : "1"|"0" (stringy bool); barber self-view if truthy
+ *  - data-events-url      : endpoint for fetching events (GET)
+ *  - data-create-url      : endpoint for creating events (POST) used by Quick Add
+ *  - data-resources-url   : endpoint for fetching resources (GET)
+ *  - data-locale          : (optional) FC locale, default "en-au"
+ *  - data-timezone        : (optional) IANA TZ, default "Australia/Perth"
+ *  - data-locations       : JSON array of { id, name } used by injected filters
+ *
+ * DOM prerequisites elsewhere on the page:
+ *  - #quickAddModal dialog with inputs:
+ *      #qa_barber_id, #qa_location_id, #qa_start, #qa_end, #qa_note, and #qa_save button
+ *  - #newShiftBtn button (optional) to open Quick Add with prefilled 8h slot
+ *
+ * External helpers (from ./calendar-helpers.js):
+ *  - esc, injectCalendarFilters, isBarberFilterView, prepareQuickAddModal,
+ *    roundToNext15, toLocalInput, toggleBarberFilterByView
+ *
+ * @typedef {import('@fullcalendar/core').Calendar} FullCalendar
+ * @typedef {import('@fullcalendar/core').EventInput} EventInput
+ * @typedef {import('@fullcalendar/core').EventApi} EventApi
+ * @typedef {import('@fullcalendar/core').EventSourceInput} EventSourceInput
+ */
 import { Calendar } from '@fullcalendar/core';
 import enAu from '@fullcalendar/core/locales/en-au';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -17,6 +50,12 @@ import {
 } from './calendar-helpers.js';
 import { registerShiftClickHandler } from './schedules-modal.js';
 
+/**
+ * Initialize and render the schedules calendar.
+ * - Chooses initial view based on "isSelf" (barber vs admin).
+ * - Wires resource + event feeds with current filters.
+ * - Enables select-to-QuickAdd and event click → shift modal.
+ */
 function initSchedulesCalendar() {
     const el = document.getElementById('calendar');
     if (!el) return;
@@ -303,18 +342,6 @@ function initSchedulesCalendar() {
                     });
                     if (!res.ok)
                         throw new Error(await res.text().catch(() => 'HTTP ' + res.status));
-
-                    // if (payload.location_id) currentLocationId = String(payload.location_id);
-                    // if (payload.barber_id) currentBarberId = String(payload.barber_id);
-                    //
-                    // const url = new URL(window.location.href);
-                    // currentLocationId
-                    //     ? url.searchParams.set('location_id', currentLocationId)
-                    //     : url.searchParams.delete('location_id');
-                    // currentBarberId
-                    //     ? url.searchParams.set('barber_id', currentBarberId)
-                    //     : url.searchParams.delete('barber_id');
-                    // history.replaceState({}, '', url);
 
                     document.getElementById('quickAddModal')?.close();
                     calendar.refetchEvents();

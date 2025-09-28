@@ -10,8 +10,36 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * JSON API for schedules used by the FullCalendar frontend.
+ *
+ * Authorization model:
+ * - Staff/admins with `view_staff_schedules` can query any shifts.
+ * - Barbers are transparently scoped to their own shifts.
+ *
+ * Notable payloads:
+ * - feed(): returns FullCalendar-ready events, including barber colour fields
+ *   (`backgroundColor`, `borderColor`, `textColor`) and useful `extendedProps`.
+ */
 class SchedulesApiController extends Controller
 {
+    /**
+     * List shifts (basic, non-resource feed).
+     *
+     * Query params (all optional unless noted):
+     * - barber_id (int, staff only): filter by barber
+     * - start (datetime ISO/any parsable): only shifts with `ends_at` > start
+     * - end   (datetime ISO/any parsable): only shifts with `starts_at` < end
+     *
+     * Scoping:
+     * - If the user lacks `view_staff_schedules`, results are forced to the
+     *   authenticated user's barber id.
+     *
+     * @param  Request  $request
+     * @return JsonResponse  Array of events: id, title, start, end, extendedProps{status,note}
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Shift::class);
@@ -51,6 +79,17 @@ class SchedulesApiController extends Controller
         );
     }
 
+    /**
+     * Return the details of a single shift.
+     *
+     * Authorization:
+     * - Staff can view any shift.
+     *
+     * @param  Shift  $schedule
+     * @return JsonResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function show(Shift $schedule): JsonResponse
     {
         $this->authorize('view', $schedule);
@@ -72,6 +111,18 @@ class SchedulesApiController extends Controller
         ]);
     }
 
+    /**
+     * Provide editable metadata and the shift payload for the edit form/modal.
+     *
+     * Response shape:
+     * - schedule: the shift fields (id, barber/location ids & names, times, status, note)
+     * - meta: { statuses[], barbers[], locations[] } for select inputs
+     *
+     * @param  Shift  $schedule
+     * @return JsonResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function edit(Shift $schedule): JsonResponse
     {
         $this->authorize('update', $schedule);
@@ -89,7 +140,7 @@ class SchedulesApiController extends Controller
             ->get(['id','name'])
             ->map(fn ($l) => ['id' => $l->id,'name' => $l->name])->values();
 
-        $allowedStatuses = ['scheduled','completed','cancelled','no_show'];
+        $allowedStatuses = ['scheduled','completed','cancelled'];
 
         return response()->json([
             'schedule' => [
@@ -111,6 +162,19 @@ class SchedulesApiController extends Controller
         ]);
     }
 
+    /**
+     * Update an existing shift.
+     *
+     * Validates and normalizes date inputs, fills the model, persists, and
+     * returns the updated shift JSON.
+     *
+     * @param  Request  $request  Payload: barber_id, location_id, starts_at, ends_at, status, note
+     * @param  Shift    $schedule The shift to update.
+     * @return JsonResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     * @throws \Illuminate\Validation\ValidationException
+     */
     public function update(Request $request, Shift $schedule): JsonResponse
     {
         $this->authorize('update', $schedule);
@@ -148,6 +212,18 @@ class SchedulesApiController extends Controller
         ]);
     }
 
+    /**
+     * Delete a shift.
+     *
+     * Returns JSON `{deleted: true, id}` when the request expects JSON,
+     * otherwise redirects back to the index page with a flash message.
+     *
+     * @param  Request  $request
+     * @param  Shift    $schedule
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function destroy(Request $request, Shift $schedule)
     {
         $this->authorize('delete', $schedule);
@@ -161,6 +237,24 @@ class SchedulesApiController extends Controller
         return redirect()->route('schedule.index')->with('success', 'Shift deleted.');
     }
 
+    /**
+     * FullCalendar event feed.
+     *
+     * Query params (optional):
+     * - barber_id (int, staff only): filter by barber
+     * - location_id (int): staff → filter; barber → only if user is assigned to that location
+     * - start / end (datetime): time window (ends_at > start, starts_at < end)
+     *
+     * Response: array of event objects suitable for FullCalendar, including:
+     * - id, title, start, end, resourceId (barber id)
+     * - backgroundColor, borderColor, textColor (barber colour)
+     * - extendedProps { status, note, barber_id, barber_name, location_id, location_name }
+     *
+     * @param  Request  $request
+     * @return JsonResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function feed(Request $request): JsonResponse
     {
         $this->authorize('viewAny', Shift::class);
@@ -224,6 +318,16 @@ class SchedulesApiController extends Controller
         return response()->json($events);
     }
 
+    /**
+     * List barbers assigned to a given location.
+     *
+     * Staff: returns all barbers for the location.
+     * Barber: returns only themselves (403 if user has no barber profile).
+     *
+     * @param  Request   $request
+     * @param  Location  $location
+     * @return JsonResponse  Array of {id, name}
+     */
     public function barbersForLocation(Request $request, Location $location): JsonResponse
     {
         $user = $request->user();
@@ -247,6 +351,18 @@ class SchedulesApiController extends Controller
         return response()->json($barbers);
     }
 
+    /**
+     * FullCalendar "resources" endpoint for barbers (used by resource views).
+     *
+     * Requires `location_id` query param. If the user is a barber,
+     * the response is forced to that single barber.
+     *
+     * Response: array of resources with colours:
+     * - { id, title, eventBackgroundColor, eventBorderColor, textColor, extendedProps{hex} }
+     *
+     * @param  Request  $request
+     * @return JsonResponse
+     */
     public function resourceBarbers(Request $request): JsonResponse
     {
         $user = $request->user();

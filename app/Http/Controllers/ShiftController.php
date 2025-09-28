@@ -11,8 +11,31 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
+/**
+ * Controller for viewing and managing barber shift schedules in the web UI.
+ *
+ * Pages:
+ *  - index():   staff/manager calendar with filters (all barbers/locations)
+ *  - self():    barber’s own calendar (no filters/resources)
+ *  - create():  create form for a new shift
+ *  - store():   persists a new shift
+ *
+ * Authorization:
+ *  - Uses ShiftPolicy@viewAny/create. Methods will throw
+ *    \Illuminate\Auth\Access\AuthorizationException on failure.
+ */
 class ShiftController extends Controller
 {
+    /**
+     * Show the staff/manager schedules page (with filters/resources).
+     *
+     * Requires ability: ShiftPolicy@viewAny. Data includes lists of barbers and locations
+     * for the filter UI.
+     *
+     * @return View The schedules.index Blade view.
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function index(): View
     {
         $this->authorize('viewAny', Shift::class);
@@ -35,6 +58,17 @@ class ShiftController extends Controller
         return view('schedules.index', compact('barbers', 'selectedBarberId', 'locations'));
     }
 
+    /**
+     * Show the “My Schedule” page for the currently authenticated barber.
+     *
+     * Uses the same policy gate as index() (ShiftPolicy@viewAny), but the
+     * Blade rendered here does not expose filters/resources. Server-side
+     * controllers and policies still enforce “self only”.
+     *
+     * @return View The schedules.self-index Blade view.
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function self(): View
     {
         $this->authorize('viewAny', Shift::class);
@@ -42,6 +76,18 @@ class ShiftController extends Controller
         return view('schedules.self-index');
     }
 
+    /**
+     * Show the create-shift form.
+     *
+     * Requires ability: ShiftPolicy@create (typically `manage_schedules`).
+     * Prefills the time inputs to the next 15-minute slot and default
+     * duration of 8 hours, unless `starts_at`/`ends_at` are provided.
+     *
+     * @param  Request  $request The incoming request (may include starts_at/ends_at).
+     * @return View              The schedules.create Blade view with form data.
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     */
     public function create(Request $request): View
     {
         $this->authorize('create', Shift::class);
@@ -68,6 +114,20 @@ class ShiftController extends Controller
         return view('schedules.create', compact('barbers', 'start', 'end', 'locations'));
     }
 
+    /**
+     * Persist a newly created shift.
+     *
+     * Requires ability: ShiftPolicy@create. Validates inputs, normalizes
+     * timestamps to 'Y-m-d H:i:s', creates the Shift, and returns either:
+     *  - JSON 201 with minimal event data if the request expects JSON, or
+     *  - Redirect with a success flash message to the schedules index.
+     *
+     * @param  Request  $request The incoming request payload.
+     * @return JsonResponse|\Illuminate\Http\RedirectResponse
+     *
+     * @throws \Illuminate\Auth\Access\AuthorizationException
+     * @throws \Illuminate\Validation\ValidationException
+     */
     public function store(Request $request)
     {
         $this->authorize('create', Shift::class);

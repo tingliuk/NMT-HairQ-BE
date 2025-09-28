@@ -1,4 +1,39 @@
-// resources/js/shift-modal.js
+/**
+ * Shift details modal: view, edit, save & delete workflows for a FullCalendar event.
+ *
+ * Expects a <dialog id="shiftModal"> element with:
+ *   - data-show-tmpl, data-edit-tmpl, data-update-tmpl, data-delete-tmpl:
+ *     URL templates containing "___ID___" placeholder.
+ *   - descendant elements with the following IDs:
+ *       #shiftModalBody, #shiftModalMeta, #shiftModalTitle
+ *       #shiftEditBtn, #shiftCancelBtn, #shiftSaveBtn, #shiftDeleteBtn
+ *
+ * Also expects a <meta name="csrf-token" content="..."> for PUT/DELETE.
+ *
+ * Usage:
+ *   import { registerShiftClickHandler } from './shift-modal.js'
+ *   registerShiftClickHandler(calendar)
+ *
+ * @typedef {Object} Schedule
+ * @property {number|string} id
+ * @property {number|string|null} barber_id
+ * @property {number|string|null} location_id
+ * @property {string|null} starts_at  // "YYYY-MM-DD HH:mm:ss" in local time
+ * @property {string|null} ends_at    // "YYYY-MM-DD HH:mm:ss" in local time
+ * @property {('scheduled'|'completed'|'cancelled'|string)=} status
+ * @property {string|null} note
+ * @property {string|null} updated_at
+ * @property {string=} barber_name
+ * @property {string=} location_name
+ *
+ * @typedef {Object} EditMeta
+ * @property {string[]} statuses
+ * @property {{id:number|string, name:string}[]} locations
+ * @property {{id:number|string, name:string}[]} barbers
+ *
+ * @param {import('@fullcalendar/core').Calendar} calendar
+ *   A rendered FullCalendar instance whose events represent Shift records.
+ */
 export function registerShiftClickHandler(calendar) {
     const modal = document.getElementById('shiftModal');
     if (!modal) return;
