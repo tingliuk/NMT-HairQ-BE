@@ -14,10 +14,18 @@ class SchedulesApiController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', Shift::class);
+
         $q = Shift::query()->with('barber');
 
-        if ($request->filled('barber_id')) {
-            $q->where('barber_id', $request->integer('barber_id'));
+        if ($request->user()->cannot('view_staff_schedules')) {
+            $me = optional($request->user()->barber)->id;
+            abort_unless($me, 403);
+            $q->where('barber_id', $me);
+        } else {
+            if ($request->filled('barber_id')) {
+                $q->where('barber_id', $request->integer('barber_id'));
+            }
         }
 
         if ($request->filled('start')) {
@@ -45,6 +53,8 @@ class SchedulesApiController extends Controller
 
     public function show(Shift $schedule): JsonResponse
     {
+        $this->authorize('view', $schedule);
+
         $schedule->load(['barber.user', 'location']);
 
         return response()->json([
@@ -64,6 +74,8 @@ class SchedulesApiController extends Controller
 
     public function edit(Shift $schedule): JsonResponse
     {
+        $this->authorize('update', $schedule);
+
         $schedule->load(['barber.user','location']);
 
         $barbers = Barber::query()
@@ -101,6 +113,8 @@ class SchedulesApiController extends Controller
 
     public function update(Request $request, Shift $schedule): JsonResponse
     {
+        $this->authorize('update', $schedule);
+
         $data = $request->validate([
             'barber_id' => ['sometimes','integer','exists:barbers,id'],
             'location_id' => ['sometimes','integer','exists:locations,id'],
@@ -136,6 +150,8 @@ class SchedulesApiController extends Controller
 
     public function destroy(Request $request, Shift $schedule)
     {
+        $this->authorize('delete', $schedule);
+
         $schedule->delete();
 
         if ($request->expectsJson()) {
@@ -147,31 +163,52 @@ class SchedulesApiController extends Controller
 
     public function feed(Request $request): JsonResponse
     {
-        $query = Shift::query()->with('barber.user');
+        $this->authorize('viewAny', Shift::class);
 
-        if ($request->filled('location_id')) {
-            $query->where('location_id', $request->integer('location_id'));
-        }
+        $query = Shift::query()
+            ->leftJoin('barber_colours as bc', 'bc.barber_id', '=', 'schedules.barber_id')
+            ->with(['barber.user', 'location'])
+            ->select('schedules.*', 'bc.hex as color_hex');
 
-        if ($request->filled('barber_id')) {
-            $query->where('barber_id', $request->integer('barber_id'));
+        if ($request->user()->cannot('view_staff_schedules')) {
+            $me = optional($request->user()->barber)->id;
+            abort_unless($me, 403);
+            $query->where('schedules.barber_id', $me);
+            if ($request->filled('location_id')) {
+                $locId = $request->integer('location_id');
+                $belongs = DB::table('location_user')->where('user_id', $request->user()->id)->where('location_id', $locId)->exists();
+                if ($belongs) {
+                    $query->where('schedules.location_id', $locId);
+                }
+            }
+        } else {
+            if ($request->filled('barber_id')) {
+                $query->where('schedules.barber_id',   $request->integer('barber_id'));
+            }
+            if ($request->filled('location_id')) {
+                $query->where('schedules.location_id', $request->integer('location_id'));
+            }
         }
 
         if ($request->filled('start')) {
-            $query->where('ends_at', '>', Carbon::parse($request->input('start'))->format('Y-m-d H:i:s'));
+            $query->where('schedules.ends_at', '>', Carbon::parse($request->input('start'))->format('Y-m-d H:i:s'));
         }
         if ($request->filled('end')) {
-            $query->where('starts_at', '<', Carbon::parse($request->input('end'))->format('Y-m-d H:i:s'));
+            $query->where('schedules.starts_at', '<', Carbon::parse($request->input('end'))->format('Y-m-d H:i:s'));
         }
 
         $events = $query->get()->map(function (Shift $shift) {
             $name = $shift->barber?->user?->name;
+            $hex = $shift->color_hex ?? '#1F2937';
 
             return [
                 'id' => $shift->id,
                 'title' => $name ? ($name.' shift') : 'Shift',
                 'start' => optional($shift->starts_at)->toIso8601String(),
                 'end' => optional($shift->ends_at)->toIso8601String(),
+                'backgroundColor' => $hex,
+                'borderColor' => $hex,
+                'textColor' => '#FFFFFF',
                 'resourceId' => $shift->barber_id,
                 'extendedProps' => [
                     'status' => $shift->status,
@@ -187,15 +224,24 @@ class SchedulesApiController extends Controller
         return response()->json($events);
     }
 
-    public function barbersForLocation(Location $location): JsonResponse
+    public function barbersForLocation(Request $request, Location $location): JsonResponse
     {
-        $barbers = Barber::query()
+        $user = $request->user();
+
+        $q = Barber::query()
             ->join('users', 'users.id', '=', 'barbers.user_id')
             ->join('location_user as lu', 'lu.user_id', '=', 'users.id')
-            ->where('lu.location_id', $location->id)
-            ->orderBy('users.name')
-            ->get(['barbers.id', 'users.name'])
-            ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name])
+            ->where('lu.location_id', $location->id);
+
+        if ($user->cannot('view_staff_schedules')) {
+            $me = optional($user->barber)->id;
+            abort_unless($me, 403);
+            $q->where('barbers.id', $me);
+        }
+
+        $barbers = $q->orderBy('users.name')
+            ->get(['barbers.id as id', 'users.name'])
+            ->map(fn ($m) => ['id' => (int)$m->id, 'name' => $m->name])
             ->values();
 
         return response()->json($barbers);
@@ -203,6 +249,8 @@ class SchedulesApiController extends Controller
 
     public function resourceBarbers(Request $request): JsonResponse
     {
+        $user = $request->user();
+
         $q = DB::table('barbers')
             ->join('users', 'users.id', '=', 'barbers.user_id')
             ->leftJoin('barber_colours as bc', 'bc.barber_id', '=', 'barbers.id');
@@ -212,6 +260,12 @@ class SchedulesApiController extends Controller
                 ->where('lu.location_id', $request->integer('location_id'));
         } else {
             return response()->json([]);
+        }
+
+        if ($user->cannot('view_staff_schedules')) {
+            $me = optional($user->barber)->id;
+            abort_unless($me, 403);
+            $q->where('barbers.id', $me);
         }
 
         $rows = $q->orderBy('users.name')

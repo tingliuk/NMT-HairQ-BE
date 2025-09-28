@@ -15,6 +15,8 @@ class ShiftController extends Controller
 {
     public function index(): View
     {
+        $this->authorize('viewAny', Shift::class);
+
         $barbers = Barber::query()
             ->join('users', 'users.id', '=', 'barbers.user_id')
             ->orderBy('users.name')
@@ -33,8 +35,17 @@ class ShiftController extends Controller
         return view('schedules.index', compact('barbers', 'selectedBarberId', 'locations'));
     }
 
+    public function self(): View
+    {
+        $this->authorize('viewAny', Shift::class);
+
+        return view('schedules.self-index');
+    }
+
     public function create(Request $request): View
     {
+        $this->authorize('create', Shift::class);
+
         $barbers = Barber::query()
             ->join('users', 'users.id', '=', 'barbers.user_id')
             ->orderBy('users.name')
@@ -59,6 +70,8 @@ class ShiftController extends Controller
 
     public function store(Request $request)
     {
+        $this->authorize('create', Shift::class);
+
         $validated = $request->validate([
             'barber_id' => ['required','exists:barbers,id'],
             'location_id' => ['required','exists:locations,id'],
