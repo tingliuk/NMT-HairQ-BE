@@ -79,6 +79,10 @@ Route::middleware('auth', 'verified')->group(function () {
         Route::get('/schedules/create', [ShiftController::class, 'create'])->name('schedule.create');
         Route::post('/schedules', [ShiftController::class, 'store'])->name('schedule.store');
     });
+
+    Route::middleware('permission:view_my_schedule')->group(function () {
+        Route::get('/my-schedule', [ShiftController::class, 'self'])->name('my-schedule');
+    });
 });
 
 require __DIR__.'/auth.php';

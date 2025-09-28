@@ -28,6 +28,13 @@ Route::middleware(['web','auth','verified'])->group(function () {
         Route::delete('/schedules/{schedule}', [SchedulesApiController::class, 'destroy'])
             ->name('schedule.destroy');
     });
+
+    Route::middleware('permission:view_my_schedule')->group(function () {
+        Route::get('/schedules/feed', [SchedulesApiController::class, 'feed'])
+            ->name('schedule.feed');
+        Route::get('/resources/barbers', [SchedulesApiController::class, 'resourceBarbers'])
+            ->name('resources.barbers');
+    });
 });
 
 
