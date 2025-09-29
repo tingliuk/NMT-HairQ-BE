@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\SchedulesApiController;
+use App\Http\Controllers\ShiftController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth', 'verified')->group(function () {

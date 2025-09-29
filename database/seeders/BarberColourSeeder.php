@@ -15,5 +15,4 @@ class BarberColourSeeder extends Seeder
             $assign($barber);
         });
     }
-
 }

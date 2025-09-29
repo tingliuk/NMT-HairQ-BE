@@ -123,7 +123,6 @@ class Colour
      * @param  float $l Lightness  [0,1]
      * @return int[]    Array [R, G, B] with each component in 0–255.
      */
-
     private static function hslToRgb(float $h, float $s, float $l): array
     {
         if ($s == 0) {
