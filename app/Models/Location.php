@@ -65,19 +65,106 @@ class Location extends Model
     }
 
     /**
-     * Get formatted opening hours for a specific day
+     * Get the queue entries for this location.
+     */
+    public function queueEntries()
+    {
+        return $this->hasMany(QueueEntry::class);
+    }
+
+    /**
+     * Get active queue entries (waiting, notified, confirmed, in_progress).
+     */
+    public function activeQueueEntries()
+    {
+        return $this->queueEntries()->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress']);
+    }
+
+    /**
+     * Get waiting queue entries.
+     */
+    public function waitingQueueEntries()
+    {
+        return $this->queueEntries()->where('status', 'waiting')->orderBy('position');
+    }
+
+    /**
+     * Get current estimated wait time with a given position or all entries.
+     */
+    public function getCurrentEstimatedWaitTime(?int $position = null): int
+    {
+        $query = QueueEntry::where('location_id', $this->id)
+            ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
+            ->whereDate('created_at', '=', now()->toDateString());
+        
+        // If position is given, get entries ahead of that position
+        if ($position !== null) {
+            $query->where('position', '<', $position);
+        }
+        
+        $queueEntries = $query->get();
+        
+        $totalEstimatedWaitTime = 0;
+
+        if (! $queueEntries->isEmpty()) {
+            foreach ($queueEntries as $entry) {
+                $totalEstimatedWaitTime += $entry->total_duration;
+            }
+        }
+
+        return $totalEstimatedWaitTime;
+    }
+
+    /**
+     * Get past average service time in a given number of days.
+     */
+    public function getRecentAverageServiceTime(int $days): int
+    {
+        $recentServices = QueueEntry::where('location_id', $this->id)
+            ->where('status', 'completed')
+            ->where('updated_at', '>=', now()->subDays($days))
+            ->get()
+            ->pluck('total_duration')
+            ->toArray();
+
+        if (empty($recentServices)) {
+            return 0;
+        }
+
+        return (int) round(array_sum($recentServices) / count($recentServices));
+    }
+
+    /**
+     * Get closing time for today as Carbon instance
+     */
+    public function getClosingTimeForToday(): ?Carbon
+    {
+        $dayOfWeek = Carbon::now()->format('l');
+        $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        $closeTime = $hours['close'] ?? null;
+
+        if (! $closeTime) {
+            return null;
+        }
+
+        return Carbon::createFromFormat('H:i', $closeTime);
+    }
+
+    /**
+     * Get opening hours for a specific day
      */
     public function getDayHours($day)
     {
-        $day = strtolower($day);
         $hours = $this->opening_hours[$day] ?? null;
+        $openTime = $hours['open'] ?? null;
+        $closeTime = $hours['close'] ?? null;
 
-        if (! $hours || ($hours['closed'] ?? false)) {
+        if (! $hours || ! $closeTime) {
             return 'Closed';
         }
 
-        if (isset($hours['open']) && isset($hours['close'])) {
-            return $this->formatTime($hours['open']) . ' - ' . $this->formatTime($hours['close']);
+        if ($openTime && $closeTime) {
+            return $openTime . ' - ' . $closeTime;
         }
 
         return 'Not set';
@@ -88,21 +175,9 @@ class Location extends Model
      */
     public function getAllOpeningHours()
     {
-        return collect(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
-            ->mapWithKeys(fn ($day) => [ucfirst($day) => $this->getDayHours($day)])
+        return collect(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+            ->mapWithKeys(fn ($day) => [$day => $this->getDayHours($day)])
             ->toArray();
-    }
-
-    /**
-     * Format time for display
-     */
-    private function formatTime($time)
-    {
-        if (! $time) {
-            return '';
-        }
-        
-        return Carbon::createFromFormat('H:i', $time)->format('H:i');
     }
 
     /**
@@ -115,20 +190,19 @@ class Location extends Model
             return false;
         }
 
-        $now = Carbon::now();
-        $dayOfWeek = strtolower($now->format('l'));
+        $dayOfWeek = Carbon::now()->format('l');
         
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
 
-        if (! $hours || ($hours['closed'] ?? false)) {
+        $openTime = $hours['open'] ?? null;
+        $closeTime = $hours['close'] ?? null;
+
+        if (! $hours || ! $closeTime) {
             return false;
         }
 
-        if (isset($hours['open']) && isset($hours['close'])) {
-            $openTime = Carbon::createFromFormat('H:i', $hours['open']);
-            $closeTime = Carbon::createFromFormat('H:i', $hours['close']);
-            
-            return $now->between($openTime, $closeTime);
+        if ($openTime && $closeTime) {
+            return now()->between($openTime, $closeTime);
         }
 
         return false;
@@ -153,14 +227,38 @@ class Location extends Model
     public static function getDefaultOpeningHours()
     {
         return [
-            'monday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'tuesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'wednesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
-            'saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
-            'sunday' => ['open' => null, 'close' => null, 'closed' => true],
+            'Monday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Tuesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Wednesday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
+            'Saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
+            'Sunday' => ['open' => null, 'close' => null, 'closed' => true],
         ];
+    }
+
+    /**
+     * Get business status class
+     */
+    public function getStatusClass()
+    {
+        return match($this->status) {
+            'active' => 'bg-green-100 text-green-800',
+            'maintenance' => 'bg-yellow-100 text-yellow-800',
+            'inactive' => 'bg-red-100 text-red-800',
+            default => 'bg-gray-100 text-gray-800'
+        };
+    }
+
+    /**
+     * Get business open status class
+     */
+    public function getOpenClass()
+    {
+        return match($this->isCurrentlyOpen()) {
+            true => 'bg-blue-100 text-blue-800',
+            false => 'bg-gray-100 text-gray-800',
+        };
     }
 
     /**
@@ -168,7 +266,7 @@ class Location extends Model
      */
     public function getCurrentWaitTime()
     {
-        return 0;
+        return $this->getCurrentEstimatedWaitTime();
     }
 
     /**
@@ -176,6 +274,6 @@ class Location extends Model
      */
     public function getTodayCustomerCount()
     {
-        return 0;
+        return $this->queueEntries()->whereDate('created_at', now()->toDateString())->count();
     }
 }

@@ -13,7 +13,27 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Register FCM Service as singleton for performance
+        $this->app->singleton(\App\Services\FcmService::class, function ($app) {
+            return new \App\Services\FcmService();
+        });
+
+        // Register Queue Service as singleton for performance
+        $this->app->singleton(\App\Services\MqttService::class, function ($app) {
+            return new \App\Services\MqttService();
+        });
+
+        // Register Queue MQTT Service as singleton for performance
+        $this->app->singleton(\App\Services\QueueMqttService::class, function ($app) {
+            return new \App\Services\QueueMqttService();
+        });
+
+        // Register Queue Service as singleton for performance
+        $this->app->singleton(\App\Services\QueueService::class, function ($app) {
+            return new \App\Services\QueueService(
+                $app->make(\App\Services\QueueMqttService::class)
+            );
+        });
     }
 
     /**

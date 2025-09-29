@@ -13,4 +13,10 @@ export default defineConfig({
             refresh: true,
         }),
     ],
+    optimizeDeps: {
+        include: ['mqtt'],
+    },
+    define: {
+        global: 'globalThis',
+    },
 });
