@@ -138,7 +138,6 @@ export async function loadBarberFilterOption({
     }
 }
 
-
 /**
  * Show/hide the barber filter depending on view and location state.
  *
