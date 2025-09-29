@@ -40,7 +40,7 @@
     },
     "dependencies": {
         "@fullcalendar/resource": "^6.1.19",
-        "@fullcalendar/resource-common": "^5.11.5"
+        "@fullcalendar/resource-common": "^5.11.5",
         "firebase": "^12.2.1",
         "mqtt": "^5.3.4"
     }
