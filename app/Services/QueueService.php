@@ -67,9 +67,8 @@ use Illuminate\Support\Facades\DB;
 *
 * 7: SERVICE & DURATION HANDLING
 * ================================
-* Supports both legacy single service_id and new services array format
+* Handles service objects array format
 * Auto-calculates total_duration from service data
-* Handles service object creation from IDs or existing objects
 * Fallback duration of 30 minutes if no service data available
 */
 class QueueService
@@ -118,40 +117,11 @@ class QueueService
         
             if (isset($data['services']) && is_array($data['services'])) {
                 foreach ($data['services'] as $service) {
-                    // Handle both service IDs and service objects
+                    // Handle service objects
                     if (is_array($service) && isset($service['id'])) {
-                        // Service object already provided
                         $services[] = $service;
                         $totalDuration += $service['duration_minutes'] ?? 0;
-                    } elseif (is_numeric($service)) {
-                        // Service ID provided, fetch full service data
-                        $serviceModel = Service::find($service);
-                        if ($serviceModel) {
-                            $serviceObject = [
-                                'id' => $serviceModel->id,
-                                'name' => $serviceModel->name,
-                                'duration_minutes' => $serviceModel->duration_minutes,
-                                'price' => $serviceModel->price ?? 0,
-                                'category_id' => $serviceModel->category_id ?? null,
-                            ];
-                            $services[] = $serviceObject;
-                            $totalDuration += $serviceModel->duration_minutes;
-                        }
                     }
-                }
-            } elseif (isset($data['service_id']) && is_numeric($data['service_id'])) {
-                // Handle single service_id (legacy format)
-                $serviceModel = Service::find($data['service_id']);
-                if ($serviceModel) {
-                    $serviceObject = [
-                        'id' => $serviceModel->id,
-                        'name' => $serviceModel->name,
-                        'duration_minutes' => $serviceModel->duration_minutes,
-                        'price' => $serviceModel->price ?? 0,
-                        'category_id' => $serviceModel->category_id ?? null,
-                    ];
-                    $services[] = $serviceObject;
-                    $totalDuration += $serviceModel->duration_minutes;
                 }
             }
 
@@ -302,10 +272,10 @@ class QueueService
      */
     public function calculateWaitTimeForPosition(int $locationId, int $position, ?int $barberId = null): int
     {
-        // --- CASE 1: Specific barber ---
+        // CASE 1: Specific barber
         if ($barberId) {
             $entriesAhead = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barberId)  // ✅ Filter by specific barber
+                ->where('barber_id', $barberId)  // Filter by specific barber
                 ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
                 ->where('position', '<', $position)
                 ->sum('total_duration');
@@ -313,7 +283,7 @@ class QueueService
             return (int) $entriesAhead;
         }
 
-        // --- CASE 2: No barber assigned -> use minimum wait across all available barbers ---
+        //  CASE 2: No barber assigned -> use minimum wait across all available barbers
         $availableBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
             $q->where('location_id', $locationId);
         })
@@ -383,7 +353,7 @@ class QueueService
 
     /**
      * Calculate dynamic max capacity based on barbers, current wait time and closing time.
-     * ✅ FIX: Increased capacity to be more reasonable and allow for reasonable queue lengths.
+     *  Increased capacity to be more reasonable and allow for reasonable queue lengths.
      */
     public function calculateMaxCapacity(int $locationId): int
     {
@@ -402,7 +372,7 @@ class QueueService
             return 0;
         }
 
-        // ✅ FIX: Set a reasonable base capacity (minimum 25 per barber, max 50 total)
+        // Set a reasonable base capacity (minimum 25 per barber, max 50 total)
         $baseCapacity = min(50, max(25, $availableBarbers * 15));
 
         // Get current time and closing time
@@ -419,12 +389,12 @@ class QueueService
         
         // Safety check to prevent division by zero
         if ($avgServiceTime <= 0) {
-            return $baseCapacity; // ✅ FIX: Return base capacity if no service time data
+            return $baseCapacity; //  Return base capacity if no service time data
         }
         
         $calculatedCapacity = (int) floor(($remainingMinutes / $avgServiceTime) * $availableBarbers);
         
-        // ✅ FIX: Return the higher of base capacity or calculated capacity, but cap at reasonable limit
+        // Return the higher of base capacity or calculated capacity, but cap at reasonable limit
         return min(100, max($baseCapacity, $calculatedCapacity));
     }
 
@@ -781,8 +751,6 @@ class QueueService
         })
             ->where('availability', BarberAvailability::AVAILABLE);
 
-        // TODO: If there is a skills/services relation, apply filtering here.
-        // For now, ignore $serviceIds and return available barbers at the location.
 
         return $query->get();
     }
