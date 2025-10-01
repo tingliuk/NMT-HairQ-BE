@@ -245,10 +245,8 @@ class MqttManager {
      * Update wait time in UI - handles both global and personal wait times
      */
     updateWaitTime(waitTime, isPersonal = false, barberId = null) {
-        const elements =
-            barberId == null
-                ? document.querySelectorAll('[data-wait-time]:not([data-barber-id])')
-                : document.querySelectorAll(`[data-wait-time][data-barber-id="${barberId}"]`);
+        // Only update personal/customer wait times, not barber-level wait times
+        const elements = document.querySelectorAll('[data-wait-time]:not([data-barber-id])');
         elements.forEach((element) => {
             const isPersonalElement =
                 element.hasAttribute('data-personal-wait-time') ||

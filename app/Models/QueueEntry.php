@@ -18,6 +18,7 @@ class QueueEntry extends Model
         'customer_id',
         'barber_id',
         'services',
+        'total_duration',
         'customer_name',
         'customer_phone',
         'customer_email',
@@ -74,20 +75,11 @@ class QueueEntry extends Model
     }
 
     /**
-     * Calculate total duration from services.
+     * Get total duration (use database field directly for better performance).
      */
     public function getTotalDurationAttribute(): int
     {
-        if (! $this->services) {
-            return 0;
-        }
-        
-        $total = 0;
-        foreach ($this->services as $service) {
-            $total += $service['duration_minutes'] ?? 0;
-        }
-
-        return $total;
+        return $this->attributes['total_duration'] ?? 0;
     }
 
     /**
@@ -146,11 +138,11 @@ class QueueEntry extends Model
     }
 
     /**
-     * Get the customer's name (from user or stored name).
+     * Get the customer's name (optimized - use direct access).
      */
     public function getCustomerNameAttribute(): string
     {
-        return $this->customer ? $this->customer->name : $this->attributes['customer_name'];
+        return $this->attributes['customer_name'] ?? $this->customer?->name ?? '';
     }
 
     /**
@@ -171,6 +163,7 @@ class QueueEntry extends Model
 
     /**
      * Get estimated wait time in minutes.
+     * This is the cumulative wait time based on customers ahead in the same barber's queue.
      */
     public function getEstimatedWaitTimeAttribute(): int
     {
@@ -179,8 +172,12 @@ class QueueEntry extends Model
             return 0;
         }
 
-        // Return the total duration of services (service time)
-        return $this->total_duration ?? $this->getTotalDurationAttribute() ?? 30;
+        // Use single aggregate query instead of fetching all entries
+        return (int) QueueEntry::where('location_id', $this->location_id)
+            ->where('barber_id', $this->barber_id)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->where('position', '<', $this->position)
+            ->sum('total_duration');
     }
 
     /**

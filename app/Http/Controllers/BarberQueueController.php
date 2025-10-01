@@ -169,4 +169,72 @@ class BarberQueueController extends Controller
 
 		return response()->json(['success' => true]);
 	}
+
+	// Get available barbers and queue statistics
+	public function availableBarbers(Request $request): JsonResponse
+	{
+		$validated = $request->validate([
+			'location_id' => ['required', 'exists:locations,id'],
+			'service_id' => ['nullable', 'exists:services,id'],
+		]);
+
+		$locationId = $validated['location_id'];
+		$serviceId = $validated['service_id'] ?? null;
+
+		// Get current queue statistics
+		$currentQueueLength = $this->queueService->getCurrentQueueLength($locationId);
+		$estimatedWaitTime = $this->queueService->calculateWaitTimeForPosition($locationId, $currentQueueLength + 1);
+
+		// Get barber snapshots with per-barber statistics
+		$barberSnapshots = [];
+		$barbers = \App\Models\Barber::whereHas('user.locations', function ($q) use ($locationId) {
+			$q->where('location_id', $locationId);
+		})->with('user')->orderBy('id')->get(); // Use consistent ordering
+
+		// Format barbers for dropdown (frontend expects this format)
+		$barbersForDropdown = [];
+
+		foreach ($barbers as $barber) {
+			$barberQueueLength = QueueEntry::where('location_id', $locationId)
+				->where('barber_id', $barber->id)
+				->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+				->count();
+
+			$barberWaitTime = QueueEntry::where('location_id', $locationId)
+				->where('barber_id', $barber->id)
+				->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+				->sum('total_duration');
+
+			$barberSnapshots[$barber->id] = [
+				'barber_id' => $barber->id,
+				'barber_name' => $barber->user->name ?? 'Barber',
+				'queue_length' => $barberQueueLength,
+				'estimated_wait_time' => $barberWaitTime,
+			];
+
+			// Add to dropdown format
+			$barbersForDropdown[] = [
+				'id' => $barber->id,
+				'name' => $barber->user->name ?? 'Barber',
+			];
+		}
+
+		// Find shortest queue barber
+		$shortestQueueBarber = null;
+		$shortestQueueLength = PHP_INT_MAX;
+		foreach ($barberSnapshots as $barberId => $stats) {
+			if ($stats['queue_length'] < $shortestQueueLength) {
+				$shortestQueueLength = $stats['queue_length'];
+				$shortestQueueBarber = $stats;
+			}
+		}
+
+		return response()->json([
+			'current_queue_length' => $currentQueueLength,
+			'estimated_wait_time' => $estimatedWaitTime,
+			'barber_snapshots' => $barberSnapshots,
+			'shortest_queue_barber' => $shortestQueueBarber,
+			'barbers' => $barbersForDropdown, // For dropdown population
+		]);
+	}
 }

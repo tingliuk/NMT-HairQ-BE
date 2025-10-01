@@ -70,7 +70,7 @@ class ScheduleController extends Controller
                     $q->where('locations.id', $locationId);
                 })
                 ->with('user')
-                ->inRandomOrder()
+                ->orderBy('id') // Use consistent ordering instead of random
                 ->take(5)
                 ->get();
             $barbers = $fallbackBarbers->keyBy('id');

@@ -77,29 +77,13 @@ class QueueMqttService
      */
     private function getCustomerAddedData(QueueEntry $queueEntry): array
     {
-        $barberWaitTime = $queueEntry->barber_id ?
-            app(QueueService::class)->calculateBarberQueueWaitTime($queueEntry->location_id, $queueEntry->barber_id) :
-            null;
-
-        return [
-            'queue_entry_id' => $queueEntry->id,
-            'barber_id' => $queueEntry->barber_id,
-            'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
-            'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
-            'customer_id' => $queueEntry->customer_id,
-            'position' => $queueEntry->position,
-            'estimated_wait_time' => $queueEntry->estimated_wait_time,
-            'estimated_start_time' => $queueEntry->estimated_start_time,
-            'service_names' => $queueEntry->service_names,
-            'service_names_string' => $queueEntry->service_names_string,
-            'type' => $queueEntry->type,
-            'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
-            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
-            'barber_wait_time' => $barberWaitTime,  //  Add per-barber wait time
+        return array_merge($this->buildBaseCustomerData($queueEntry), [
+            'barber_wait_time' => $queueEntry->barber_id ?
+                app(QueueService::class)->calculateBarberQueueWaitTime($queueEntry->location_id, $queueEntry->barber_id) : null,
             'added_at' => $queueEntry->created_at,
             'event_type' => 'customer.added',
             'timestamp' => now()->toISOString(),
-        ];
+        ]);
     }
 
     /**
@@ -107,25 +91,12 @@ class QueueMqttService
      */
     private function getCustomerStatusChangedData(QueueEntry $queueEntry, string $status): array
     {
-        return [
-            'queue_entry_id' => $queueEntry->id,
-            'barber_id' => $queueEntry->barber_id,
-            'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
-            'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
-            'customer_id' => $queueEntry->customer_id,
-            'position' => $queueEntry->position,
-            'estimated_wait_time' => $queueEntry->estimated_wait_time,
-            'estimated_start_time' => $queueEntry->estimated_start_time,
-            'service_names' => $queueEntry->service_names,
-            'service_names_string' => $queueEntry->service_names_string,
-            'type' => $queueEntry->type,
+        return array_merge($this->buildBaseCustomerData($queueEntry), [
             'status' => $status,
             'status_changed_at' => now(),
-            'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
-            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
             'event_type' => 'customer.status_changed',
             'timestamp' => now()->toISOString(),
-        ];
+        ]);
     }
 
     /**
@@ -133,19 +104,34 @@ class QueueMqttService
      */
     private function getCustomerLeftData(QueueEntry $queueEntry, string $reason): array
     {
+        return array_merge($this->buildBaseCustomerData($queueEntry), [
+            'reason' => $reason,
+            'left_at' => now(),
+            'event_type' => 'customer.left',
+            'timestamp' => now()->toISOString(),
+        ]);
+    }
+
+    /**
+     * Build base customer data for all events
+     */
+    private function buildBaseCustomerData(QueueEntry $queueEntry): array
+    {
         return [
             'queue_entry_id' => $queueEntry->id,
             'barber_id' => $queueEntry->barber_id,
-            'customer_name' => $queueEntry->customer ? $queueEntry->customer->name : $queueEntry->customer_name,
-            'customer_phone' => $queueEntry->customer ? $queueEntry->customer->phone : $queueEntry->customer_phone,
+            'customer_name' => $queueEntry->customer_name,
+            'customer_phone' => $queueEntry->customer_phone,
             'customer_id' => $queueEntry->customer_id,
             'position' => $queueEntry->position,
-            'reason' => $reason,
-            'left_at' => now(),
+            'estimated_wait_time' => $queueEntry->estimated_wait_time,
+            'estimated_start_time' => $queueEntry->estimated_start_time,
+            'service_names' => $queueEntry->service_names,
+            'service_names_string' => $queueEntry->service_names_string,
+            'type' => $queueEntry->type,
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
-            'barber_queue_length' => $queueEntry->barber_id ? $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
-            'event_type' => 'customer.left',
-            'timestamp' => now()->toISOString(),
+            'barber_queue_length' => $queueEntry->barber_id ? 
+                $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
         ];
     }
 

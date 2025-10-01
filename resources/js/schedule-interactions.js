@@ -568,14 +568,6 @@ class ScheduleInteractions {
                 if (barberQueueElement && typeof stats.queue_length === 'number') {
                     barberQueueElement.textContent = stats.queue_length;
                 }
-
-                // Update wait time using actual calculated wait time
-                const barberWaitElement = document.querySelector(
-                    `[data-wait-time][data-barber-id="${barberId}"]`
-                );
-                if (barberWaitElement && typeof stats.estimated_wait_time === 'number') {
-                    barberWaitElement.textContent = `${stats.estimated_wait_time} mins`;
-                }
             });
         }
 
@@ -586,13 +578,6 @@ class ScheduleInteractions {
             );
             if (barberQueueElement) {
                 barberQueueElement.textContent = data.barber_queue_length;
-            }
-
-            const barberWaitElement = document.querySelector(
-                `[data-wait-time][data-barber-id="${data.barber_id}"]`
-            );
-            if (barberWaitElement && typeof data.barber_wait_time === 'number') {
-                barberWaitElement.textContent = `${data.barber_wait_time} mins`;
             }
         }
 
@@ -611,13 +596,6 @@ class ScheduleInteractions {
         );
         if (anyBarberElement) {
             anyBarberElement.textContent = shortestQueueBarber.queue_length || 0;
-        }
-
-        const anyBarberWaitElement = document.querySelector(
-            '[data-wait-time][data-barber-id="any"]'
-        );
-        if (anyBarberWaitElement) {
-            anyBarberWaitElement.textContent = `${shortestQueueBarber.estimated_wait_time || 0} mins`;
         }
     }
 

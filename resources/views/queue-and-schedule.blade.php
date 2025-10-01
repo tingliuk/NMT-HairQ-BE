@@ -71,7 +71,6 @@ $barberCount = $displayBarbers->count();
                         <div class="font-medium text-blue-600">{{ $barber->user->name ?? 'Barber' }}</div>
                         <div class="text-xs text-gray-600 mb-1">
                             <span class="mr-3">Queue: <span data-queue-length data-barber-id="{{ $barber->id }}">{{ $perBarberStats[$barber->id]['queue_length'] ?? 0 }}</span></span>
-                            <span>Wait: <span data-wait-time data-barber-id="{{ $barber->id }}">{{ $perBarberStats[$barber->id]['estimated_wait_time'] ?? 0 }} mins</span></span>
                         </div>
 
                         @php $list = $queuesForSidebar->get($barber->id) ?? collect(); @endphp
