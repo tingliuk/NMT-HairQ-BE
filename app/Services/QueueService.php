@@ -112,19 +112,16 @@ class QueueService
 
             $position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
 
-            // Calculate total duration and build proper service structure
-            $totalDuration = 0;
+            // Build services array and calculate total duration
             $services = [];
-        
+            $totalDuration = 0;
+            
             if (isset($data['services']) && is_array($data['services'])) {
                 foreach ($data['services'] as $service) {
-                    // Handle both service IDs and service objects
                     if (is_array($service) && isset($service['id'])) {
-                        // Service object already provided
                         $services[] = $service;
                         $totalDuration += $service['duration_minutes'] ?? 0;
-                    } elseif (is_numeric($service)) {
-                        // Service ID provided, fetch full service data
+                    } else {
                         $serviceModel = Service::find($service);
                         if ($serviceModel) {
                             $serviceObject = [
@@ -139,8 +136,7 @@ class QueueService
                         }
                     }
                 }
-            } elseif (isset($data['service_id']) && is_numeric($data['service_id'])) {
-                // Handle single service_id (legacy format)
+            } elseif (isset($data['service_id'])) {
                 $serviceModel = Service::find($data['service_id']);
                 if ($serviceModel) {
                     $serviceObject = [
@@ -154,24 +150,17 @@ class QueueService
                     $totalDuration += $serviceModel->duration_minutes;
                 }
             }
-
-            //  Ensure total_duration is always calculated properly
+            
+            // Fallback duration if no services found
             if ($totalDuration <= 0) {
-                $totalDuration = $this->calculateTotalDurationFromServices($services);
+                $totalDuration = 30;
             }
-        
-            // Add total_duration to the data array if not provided or invalid
-            if (! isset($data['total_duration']) || $data['total_duration'] <= 0) {
-                $data['total_duration'] = $totalDuration;
-            }
-
-            $data['services'] = $services;
 
             $queueEntry = QueueEntry::create([
                 'location_id' => $data['location_id'],
                 'customer_id' => $data['customer_id'] ?? null,
-                'barber_id' => $assignedBarberId,  //  Always assign a barber (or null if none available)
-                'services' => $services, // Store full service objects, not just IDs
+                'barber_id' => $assignedBarberId,
+                'services' => $services,
                 'total_duration' => $totalDuration,
                 'customer_name' => $data['customer_name'],
                 'customer_phone' => $data['customer_phone'],
@@ -204,50 +193,12 @@ class QueueService
     {
         if ($barberId) {
             // SPECIFIC BARBER SCENARIO: Get next position in this barber's queue
-            $lastEntry = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barberId)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->orderBy('position', 'desc')
-                ->first();
-
-            return $lastEntry ? $lastEntry->position + 1 : 1;
+            return $this->getNextPositionForBarber($locationId, $barberId);
         } else {
-            // ANY BARBER SCENARIO: Find the barber with shortest queue and get next position
-            $availableBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-                $q->where('location_id', $locationId);
-            })
-            ->where('availability', BarberAvailability::AVAILABLE)
-            ->get();
+            // ANY BARBER SCENARIO: Use auto-assign logic
+            $assignedBarberId = $this->autoAssignBarber($locationId);
 
-            if ($availableBarbers->isEmpty()) {
-                // No barbers available - assign to position 1 with no barber (fallback)
-                return 1;
-            }
-
-            // Find barber with shortest queue
-            $shortestQueueBarber = null;
-            $shortestQueueLength = PHP_INT_MAX;
-
-            foreach ($availableBarbers as $barber) {
-                $queueLength = QueueEntry::where('location_id', $locationId)
-                    ->where('barber_id', $barber->id)
-                    ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                    ->count();
-
-                if ($queueLength < $shortestQueueLength) {
-                    $shortestQueueLength = $queueLength;
-                    $shortestQueueBarber = $barber;
-                }
-            }
-
-            // Get next position for the barber with shortest queue
-            $lastEntry = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $shortestQueueBarber->id)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->orderBy('position', 'desc')
-                ->first();
-
-            return $lastEntry ? $lastEntry->position + 1 : 1;
+            return $assignedBarberId ? $this->getNextPositionForBarber($locationId, $assignedBarberId) : 1;
         }
     }
 
@@ -256,33 +207,32 @@ class QueueService
      */
     public function autoAssignBarber(int $locationId): ?int
     {
-        $availableBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
+        // Get barber with shortest queue using single query
+        $barberWithShortestQueue = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->selectRaw('barber_id, COUNT(*) as queue_length')
+            ->groupBy('barber_id')
+            ->orderBy('queue_length')
+            ->first();
+
+        if ($barberWithShortestQueue) {
+            return $barberWithShortestQueue->barber_id;
+        }
+
+        // If no barbers have queues, get any available barber
+        $availableBarber = Barber::whereHas('user.locations', function ($q) use ($locationId) {
             $q->where('location_id', $locationId);
         })
         ->where('availability', BarberAvailability::AVAILABLE)
-        ->get();
+        ->orderBy('id')
+        ->first();
 
-        if ($availableBarbers->isEmpty()) {
-            return null;
-        }
-
-        // Find barber with shortest queue
-        $shortestQueueBarber = null;
-        $shortestQueueLength = PHP_INT_MAX;
-
-        foreach ($availableBarbers as $barber) {
-            $queueLength = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barber->id)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->count();
-
-            if ($queueLength < $shortestQueueLength) {
-                $shortestQueueLength = $queueLength;
-                $shortestQueueBarber = $barber;
-            }
-        }
-
-        return $shortestQueueBarber ? $shortestQueueBarber->id : null;
+        return $availableBarber ? $availableBarber->id : null;
     }
 
     /**
@@ -302,38 +252,28 @@ class QueueService
      */
     public function calculateWaitTimeForPosition(int $locationId, int $position, ?int $barberId = null): int
     {
-        // --- CASE 1: Specific barber ---
+        // CASE 1: Specific barber
         if ($barberId) {
-            $entriesAhead = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barberId)  // ✅ Filter by specific barber
+            return (int) QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barberId)
                 ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
                 ->where('position', '<', $position)
                 ->sum('total_duration');
-
-            return (int) $entriesAhead;
         }
 
-        // --- CASE 2: No barber assigned -> use minimum wait across all available barbers ---
-        $availableBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-            $q->where('location_id', $locationId);
-        })
-            ->where('availability', BarberAvailability::AVAILABLE)
-            ->pluck('id');
-
-        if ($availableBarbers->isEmpty()) {
-            // fallback: if no barber available, assume 0 wait (customer cannot be served anyway)
-            return 0;
-        }
-
-        $minWait = null;
-        foreach ($availableBarbers as $bId) {
-            $sum = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $bId)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->sum('total_duration');
-
-            $minWait = is_null($minWait) ? $sum : min($minWait, $sum);
-        }
+        // CASE 2: No barber assigned -> use minimum wait across all available barbers
+        // Single query with subquery to get minimum wait time
+        $minWait = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->selectRaw('barber_id, SUM(total_duration) as total_wait')
+            ->groupBy('barber_id')
+            ->orderBy('total_wait')
+            ->value('total_wait') ?? 0;
 
         return max(0, (int) $minWait);
     }
@@ -354,26 +294,37 @@ class QueueService
      */
     public function getPerBarberQueueStats(int $locationId): array
     {
-        $barbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
+        // Single query to get all barber stats at once
+        $barberStats = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->with(['barber.user'])
+            ->selectRaw('barber_id, COUNT(*) as queue_length, SUM(total_duration) as estimated_wait_time')
+            ->groupBy('barber_id')
+            ->get()
+            ->keyBy('barber_id');
+
+        // Get all available barbers to ensure we include barbers with no queue
+        $allBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
             $q->where('location_id', $locationId);
         })
         ->where('availability', BarberAvailability::AVAILABLE)
+        ->with('user')
+        ->orderBy('id')
         ->get();
 
         $stats = [];
-        foreach ($barbers as $barber) {
-            $queueLength = QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barber->id)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->count();
-
-            $waitTime = $this->calculateBarberQueueWaitTime($locationId, $barber->id);
-
+        foreach ($allBarbers as $barber) {
+            $barberStat = $barberStats->get($barber->id);
             $stats[$barber->id] = [
                 'barber_id' => $barber->id,
                 'barber_name' => $barber->user->name ?? 'Barber',
-                'queue_length' => $queueLength,
-                'estimated_wait_time' => $waitTime,
+                'queue_length' => $barberStat ? (int) $barberStat->queue_length : 0,
+                'estimated_wait_time' => $barberStat ? (int) $barberStat->estimated_wait_time : 0,
                 'availability' => $barber->availability,
             ];
         }
@@ -383,7 +334,7 @@ class QueueService
 
     /**
      * Calculate dynamic max capacity based on barbers, current wait time and closing time.
-     * ✅ FIX: Increased capacity to be more reasonable and allow for reasonable queue lengths.
+     *  Increased capacity to be more reasonable and allow for reasonable queue lengths.
      */
     public function calculateMaxCapacity(int $locationId): int
     {
@@ -402,7 +353,7 @@ class QueueService
             return 0;
         }
 
-        // ✅ FIX: Set a reasonable base capacity (minimum 25 per barber, max 50 total)
+        // Set a reasonable base capacity (minimum 25 per barber, max 50 total)
         $baseCapacity = min(50, max(25, $availableBarbers * 15));
 
         // Get current time and closing time
@@ -419,12 +370,12 @@ class QueueService
         
         // Safety check to prevent division by zero
         if ($avgServiceTime <= 0) {
-            return $baseCapacity; // ✅ FIX: Return base capacity if no service time data
+            return $baseCapacity; //  Return base capacity if no service time data
         }
         
         $calculatedCapacity = (int) floor(($remainingMinutes / $avgServiceTime) * $availableBarbers);
         
-        // ✅ FIX: Return the higher of base capacity or calculated capacity, but cap at reasonable limit
+        // Return the higher of base capacity or calculated capacity, but cap at reasonable limit
         return min(100, max($baseCapacity, $calculatedCapacity));
     }
 
@@ -781,25 +732,21 @@ class QueueService
         })
             ->where('availability', BarberAvailability::AVAILABLE);
 
-        // TODO: If there is a skills/services relation, apply filtering here.
-        // For now, ignore $serviceIds and return available barbers at the location.
 
         return $query->get();
     }
 
     /**
-     * Calculate total duration from services array.
+     * Get next position for a specific barber.
      */
-    private function calculateTotalDurationFromServices(array $services): int
+    private function getNextPositionForBarber(int $locationId, int $barberId): int
     {
-        $totalDuration = 0;
-        
-        foreach ($services as $service) {
-            if (is_array($service) && isset($service['duration_minutes'])) {
-                $totalDuration += (int) $service['duration_minutes'];
-            }
-        }
-        
-        return $totalDuration > 0 ? $totalDuration : 30; // Default 30 minutes
+        $lastEntry = QueueEntry::where('location_id', $locationId)
+            ->where('barber_id', $barberId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->orderBy('position', 'desc')
+            ->first();
+
+        return $lastEntry ? $lastEntry->position + 1 : 1;
     }
 }

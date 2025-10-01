@@ -143,7 +143,7 @@ class Location extends Model
         
         // Ensure opening_hours is an array, not an Optional object
         $openingHours = $this->opening_hours;
-        if (! is_array($openingHours)) {
+        if (!is_array($openingHours)) {
             return null;
         }
         
@@ -168,7 +168,7 @@ class Location extends Model
     {
         // Ensure opening_hours is an array, not an Optional object
         $openingHours = $this->opening_hours;
-        if (! is_array($openingHours)) {
+        if (!is_array($openingHours)) {
             return 'Not set';
         }
         
@@ -211,7 +211,7 @@ class Location extends Model
         
         // Ensure opening_hours is an array, not an Optional object
         $openingHours = $this->opening_hours;
-        if (! is_array($openingHours)) {
+        if (!is_array($openingHours)) {
             return false;
         }
         
