@@ -156,7 +156,6 @@ class QueueService
                 'customer_id' => $data['customer_id'] ?? null,
                 'barber_id' => $assignedBarberId,
                 'services' => $services,
-                'total_duration' => $totalDuration,
                 'customer_name' => $data['customer_name'],
                 'customer_phone' => $data['customer_phone'],
                 'customer_email' => $data['customer_email'] ?? null,
@@ -249,26 +248,33 @@ class QueueService
     {
         // CASE 1: Specific barber
         if ($barberId) {
-            return (int) QueueEntry::where('location_id', $locationId)
-                ->where('barber_id', $barberId)
-                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-                ->where('position', '<', $position)
-                ->sum('total_duration');
+        return (int) QueueEntry::where('location_id', $locationId)
+            ->where('barber_id', $barberId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->where('position', '<', $position)
+            ->get()
+            ->sum(function($entry) {
+                return $entry->total_duration; // Use accessor method
+            });
         }
 
         // CASE 2: No barber assigned -> use minimum wait across all available barbers
-        // Single query with subquery to get minimum wait time
-        $minWait = QueueEntry::where('location_id', $locationId)
+        $entries = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->whereHas('barber', function ($query) use ($locationId) {
                 $query->whereHas('user.locations', function ($q) use ($locationId) {
                     $q->where('location_id', $locationId);
                 })->where('availability', BarberAvailability::AVAILABLE);
             })
-            ->selectRaw('barber_id, SUM(total_duration) as total_wait')
-            ->groupBy('barber_id')
-            ->orderBy('total_wait')
-            ->value('total_wait') ?? 0;
+            ->get();
+
+        $minWait = $entries->groupBy('barber_id')
+            ->map(function($entries) {
+                return $entries->sum(function($entry) {
+                    return $entry->total_duration; // Use accessor method
+                });
+            })
+            ->min() ?? 0;
 
         return max(0, (int) $minWait);
     }
@@ -281,7 +287,10 @@ class QueueService
         return (int) QueueEntry::where('location_id', $locationId)
             ->where('barber_id', $barberId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->sum('total_duration');
+            ->get()
+            ->sum(function($entry) {
+                return $entry->total_duration; // Use accessor method
+            });
     }
 
     /**
@@ -298,10 +307,17 @@ class QueueService
                 })->where('availability', BarberAvailability::AVAILABLE);
             })
             ->with(['barber.user'])
-            ->selectRaw('barber_id, COUNT(*) as queue_length, SUM(total_duration) as estimated_wait_time')
-            ->groupBy('barber_id')
             ->get()
-            ->keyBy('barber_id');
+            ->groupBy('barber_id')
+            ->map(function($entries, $barberId) {
+                return [
+                    'barber_id' => $barberId,
+                    'queue_length' => $entries->count(),
+                    'estimated_wait_time' => $entries->sum(function($entry) {
+                        return $entry->total_duration; // Use accessor method
+                    })
+                ];
+            });
 
         // Get all available barbers to ensure we include barbers with no queue
         $allBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
@@ -318,8 +334,8 @@ class QueueService
             $stats[$barber->id] = [
                 'barber_id' => $barber->id,
                 'barber_name' => $barber->user->name ?? 'Barber',
-                'queue_length' => $barberStat ? (int) $barberStat->queue_length : 0,
-                'estimated_wait_time' => $barberStat ? (int) $barberStat->estimated_wait_time : 0,
+                'queue_length' => $barberStat ? (int) $barberStat['queue_length'] : 0,
+                'estimated_wait_time' => $barberStat ? (int) $barberStat['estimated_wait_time'] : 0,
                 'availability' => $barber->availability,
             ];
         }
