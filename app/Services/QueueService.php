@@ -248,14 +248,14 @@ class QueueService
     {
         // CASE 1: Specific barber
         if ($barberId) {
-        return (int) QueueEntry::where('location_id', $locationId)
-            ->where('barber_id', $barberId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->where('position', '<', $position)
-            ->get()
-            ->sum(function($entry) {
-                return $entry->total_duration; // Use accessor method
-            });
+            return (int) QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barberId)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->where('position', '<', $position)
+                ->get()
+                ->sum(function ($entry) {
+                    return $entry->total_duration; // Use accessor method
+                });
         }
 
         // CASE 2: No barber assigned -> use minimum wait across all available barbers
@@ -269,8 +269,8 @@ class QueueService
             ->get();
 
         $minWait = $entries->groupBy('barber_id')
-            ->map(function($entries) {
-                return $entries->sum(function($entry) {
+            ->map(function ($entries) {
+                return $entries->sum(function ($entry) {
                     return $entry->total_duration; // Use accessor method
                 });
             })
@@ -288,7 +288,7 @@ class QueueService
             ->where('barber_id', $barberId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->get()
-            ->sum(function($entry) {
+            ->sum(function ($entry) {
                 return $entry->total_duration; // Use accessor method
             });
     }
@@ -309,13 +309,13 @@ class QueueService
             ->with(['barber.user'])
             ->get()
             ->groupBy('barber_id')
-            ->map(function($entries, $barberId) {
+            ->map(function ($entries, $barberId) {
                 return [
                     'barber_id' => $barberId,
                     'queue_length' => $entries->count(),
-                    'estimated_wait_time' => $entries->sum(function($entry) {
+                    'estimated_wait_time' => $entries->sum(function ($entry) {
                         return $entry->total_duration; // Use accessor method
-                    })
+                    }),
                 ];
             });
 
