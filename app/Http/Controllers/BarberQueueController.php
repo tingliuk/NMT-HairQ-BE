@@ -203,7 +203,10 @@ class BarberQueueController extends Controller
 			$barberWaitTime = QueueEntry::where('location_id', $locationId)
 				->where('barber_id', $barber->id)
 				->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-				->sum('total_duration');
+				->get()
+				->sum(function($entry) {
+					return $entry->total_duration; // Use accessor method
+				});
 
 			$barberSnapshots[$barber->id] = [
 				'barber_id' => $barber->id,

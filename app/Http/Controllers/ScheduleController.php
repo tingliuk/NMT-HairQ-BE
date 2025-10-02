@@ -367,7 +367,9 @@ class ScheduleController extends Controller
             $queueLength = $barberQueues->count();
             
             // Calculate total wait time for this barber's queue
-            $waitTime = $barberQueues->sum('total_duration');
+            $waitTime = $barberQueues->sum(function($entry) {
+                return $entry->total_duration; // Use accessor method
+            });
             
             $perBarberStats[$barber->id] = [
                 'barber_id' => $barber->id,
@@ -379,7 +381,9 @@ class ScheduleController extends Controller
 
         // Calculate global statistics
         $globalQueueLength = $queues->count();
-        $globalWaitTime = $queues->sum('total_duration');
+        $globalWaitTime = $queues->sum(function($entry) {
+            return $entry->total_duration; // Use accessor method
+        });
 
         return view('queue-and-schedule', [
             'date' => $day,

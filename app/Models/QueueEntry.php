@@ -17,7 +17,6 @@ class QueueEntry extends Model
         'customer_id',
         'barber_id',
         'services',
-        'total_duration',
         'customer_name',
         'customer_phone',
         'customer_email',
@@ -78,7 +77,16 @@ class QueueEntry extends Model
      */
     public function getTotalDurationAttribute(): int
     {
-        return $this->attributes['total_duration'] ?? 0;
+        if (! $this->services) {
+            return 0;
+        }
+        
+        $total = 0;
+        foreach ($this->services as $service) {
+            $total += $service['duration_minutes'] ?? 0;
+        }
+
+        return $total;
     }
 
     /**
@@ -171,12 +179,19 @@ class QueueEntry extends Model
             return 0;
         }
 
-        // Use single aggregate query instead of fetching all entries
-        return (int) QueueEntry::where('location_id', $this->location_id)
+        // Calculate wait time by summing durations of customers ahead in the same barber's queue
+        $entriesAhead = QueueEntry::where('location_id', $this->location_id)
             ->where('barber_id', $this->barber_id)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->where('position', '<', $this->position)
-            ->sum('total_duration');
+            ->get();
+
+        $totalWaitTime = 0;
+        foreach ($entriesAhead as $entry) {
+            $totalWaitTime += $entry->total_duration; // This will use the accessor method
+        }
+
+        return $totalWaitTime;
     }
 
     /**
