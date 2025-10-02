@@ -103,13 +103,13 @@ class ScheduleController extends Controller
             }
         }
 
-        // Temporary UI requirement: make one barber work only 4 hours today (e.g., 09:00–13:00)
+        // Temporary UI requirement: make one barber work extended hours to include queue entries
         // Choose the first barber in the list if available
         $firstBarber = $barbers->first();
         if ($firstBarber) {
             $barberShiftWindows[$firstBarber->id] = [[
-                'starts_at' => $day->copy()->setTime(9, 0, 0),
-                'ends_at' => $day->copy()->setTime(13, 0, 0),
+                'starts_at' => $day->copy()->setTime(8, 0, 0),
+                'ends_at' => $day->copy()->setTime(18, 0, 0),
             ]];
         }
 
@@ -251,12 +251,12 @@ class ScheduleController extends Controller
                     }
                 }
                 
-                // If start time falls outside working hours, adjust to last available slot
+                // If start time falls outside working hours, adjust to first available slot
                 $startSlotIndex = $slotIndex($start);
                 if (!empty($barberWorkingSlots) && !in_array($startSlotIndex, $barberWorkingSlots)) {
-                    // Find the last working slot for this barber
-                    $lastWorkingSlot = max($barberWorkingSlots);
-                    $adjustedStart = $workStart->copy()->addMinutes($lastWorkingSlot * $slotMinutes);
+                    // Find the first working slot for this barber (not the last)
+                    $firstWorkingSlot = min($barberWorkingSlots);
+                    $adjustedStart = $workStart->copy()->addMinutes($firstWorkingSlot * $slotMinutes);
                     $adjustedEnd = $adjustedStart->copy()->addMinutes($qEntry->total_duration ?? 30);
                     
                     // Update meta to indicate this was adjusted

@@ -130,7 +130,7 @@ class QueueMqttService
             'service_names_string' => $queueEntry->service_names_string,
             'type' => $queueEntry->type,
             'current_queue_length' => $queueEntry->location->activeQueueEntries()->count(),
-            'barber_queue_length' => $queueEntry->barber_id ? 
+            'barber_queue_length' => $queueEntry->barber_id ?
                 $queueEntry->location->activeQueueEntries()->where('barber_id', $queueEntry->barber_id)->count() : null,
         ];
     }
@@ -141,62 +141,16 @@ class QueueMqttService
     private function getQueueStatusUpdatedData(Location $location, array $additionalData = []): array
     {
         $queueService = app(QueueService::class);
-        $perBarberStats = $queueService->getPerBarberQueueStats($location->id);
-
+        
         return array_merge([
             'location_id' => $location->id,
             'location_name' => $location->name,
             'current_queue_length' => $location->activeQueueEntries()->count(),
             'estimated_wait_time' => $location->getCurrentEstimatedWaitTime(),
-            
-            // per-barber snapshot for UI (id => {length, wait, name, availability})
-            'barber_snapshots' => $perBarberStats,
-            
-            // Summary statistics
-            'shortest_queue_barber' => $this->getShortestQueueBarber($perBarberStats),
-            'longest_queue_barber' => $this->getLongestQueueBarber($perBarberStats),
-            
+            'barber_snapshots' => $queueService->getPerBarberQueueStats($location->id),
             'updated_at' => now(),
             'event_type' => 'queue.updated',
             'timestamp' => now()->toISOString(),
         ], $additionalData);
-    }
-
-    /**
-     * Get barber with shortest queue.
-     */
-    private function getShortestQueueBarber(array $barberStats): ?array
-    {
-        if (empty($barberStats)) {
-            return null;
-        }
-
-        $shortest = null;
-        foreach ($barberStats as $barber) {
-            if ($shortest === null || $barber['queue_length'] < $shortest['queue_length']) {
-                $shortest = $barber;
-            }
-        }
-
-        return $shortest;
-    }
-
-    /**
-     * Get barber with longest queue.
-     */
-    private function getLongestQueueBarber(array $barberStats): ?array
-    {
-        if (empty($barberStats)) {
-            return null;
-        }
-
-        $longest = null;
-        foreach ($barberStats as $barber) {
-            if ($longest === null || $barber['queue_length'] > $longest['queue_length']) {
-                $longest = $barber;
-            }
-        }
-
-        return $longest;
     }
 }
