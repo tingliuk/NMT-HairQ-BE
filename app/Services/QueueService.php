@@ -150,11 +150,6 @@ class QueueService
                     $totalDuration += $serviceModel->duration_minutes;
                 }
             }
-            
-            // Fallback duration if no services found
-            if ($totalDuration <= 0) {
-                $totalDuration = 30;
-            }
 
             $queueEntry = QueueEntry::create([
                 'location_id' => $data['location_id'],
@@ -720,7 +715,6 @@ class QueueService
 
     /**
      * Get available barbers for a location, optionally filtered by services.
-     * If service capability mapping is not implemented, falls back to availability only.
      */
     public function getAvailableBarbers(int $locationId, array $serviceIds = []): Collection
     {

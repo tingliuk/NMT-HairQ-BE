@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Services\QueueService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -75,7 +74,7 @@ class QueueEntry extends Model
     }
 
     /**
-     * Get total duration (use database field directly for better performance).
+     * Calculate total duration from services.
      */
     public function getTotalDurationAttribute(): int
     {
@@ -138,11 +137,11 @@ class QueueEntry extends Model
     }
 
     /**
-     * Get the customer's name (optimized - use direct access).
+     * Get the customer's name (from user or stored name).
      */
     public function getCustomerNameAttribute(): string
     {
-        return $this->attributes['customer_name'] ?? $this->customer?->name ?? '';
+        return $this->customer ? $this->customer->name : $this->attributes['customer_name'];
     }
 
     /**
@@ -168,7 +167,7 @@ class QueueEntry extends Model
     public function getEstimatedWaitTimeAttribute(): int
     {
         // Only show wait time for customers who are actually waiting
-        if (!in_array($this->status, ['waiting', 'notified', 'confirmed', 'in_progress'])) {
+        if (! in_array($this->status, ['waiting', 'notified', 'confirmed', 'in_progress'])) {
             return 0;
         }
 
