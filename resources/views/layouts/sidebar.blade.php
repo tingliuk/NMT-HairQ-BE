@@ -67,14 +67,6 @@
                             </a>
                         </li>
                         @endcan
-                        @can('manage_schedules')
-                        <li>
-                            <a href="#" class="flex items-center px-3 py-2 text-gray-400 hover:text-white">
-                                <i class="fa-solid fa-scissors mr-3 text-xs"></i>
-                                {{ __('Managing Schedules') }}
-                            </a>
-                        </li>
-                        @endcan
                     </ul>
                 </details>
             </li>
