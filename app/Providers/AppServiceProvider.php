@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Barber;
+use App\Observers\BarberObserver;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -39,6 +41,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Barber::observe(BarberObserver::class);
     }
 }

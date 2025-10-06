@@ -5,3 +5,40 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.fc .hq-stripe {
+    box-shadow: inset 4px 0 0 var(--hq-stripe, #9ca3af);
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+}
+
+.fc .hq-stripe .fc-event-main {
+    padding-left: 8px;
+}
+.fc .hq-stripe.fc-list-event > a {
+    padding-left: 8px;
+}
+
+hq-status-scheduled {
+    --hq-stripe: #9ca3af;
+}
+.hq-status-completed {
+    --hq-stripe: #10b981;
+}
+.hq-status-cancelled {
+    --hq-stripe: #ef4444;
+}
+
+.fc .hq-event-lines {
+    font-size: 11px;
+    line-height: 1.15;
+    padding: 2px 4px 2px 8px;
+}
+
+.fc .fc-list-event .hq-event-lines {
+    padding: 0;
+}
+
+.fc .hq-stripe .hq-event-lines {
+    padding-left: 8px;
+}
