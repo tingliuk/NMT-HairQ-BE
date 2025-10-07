@@ -116,6 +116,15 @@ class MqttManager {
                 this.handleQueueStatusUpdate(data);
             }
         });
+
+        // Ensure subscriptions reflect current location
+        try {
+            if (!mqttClient.isSubscribed(`${mqttClient.currentLocationId}/queue/status`)) {
+                mqttClient.subscribeToTopics && mqttClient.subscribeToTopics();
+            }
+        } catch (e) {
+            // ignore
+        }
     }
 
     /**
@@ -124,6 +133,9 @@ class MqttManager {
     handleCustomerAdded(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, true); // Personal wait time
             this.updatePosition(data.position);
@@ -141,6 +153,9 @@ class MqttManager {
     handleCustomerLeft(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
         }
@@ -157,6 +172,9 @@ class MqttManager {
     handleCustomerStatusChanged(data) {
         // Automatic UI updates based on detected elements
         if (this.options.autoUpdateUI) {
+            if (data.barber_id && typeof data.barber_queue_length === 'number') {
+                this.updateQueueLength(data.barber_queue_length, data.barber_id);
+            }
             this.updateQueueLength(data.current_queue_length);
             this.updateWaitTime(data.estimated_wait_time, true); // Personal wait time
             this.updateCustomerStatus(data.status, data.status_change);
@@ -187,8 +205,11 @@ class MqttManager {
     /**
      * Update queue length in UI - updates ALL elements with data-queue-length
      */
-    updateQueueLength(length) {
-        const elements = document.querySelectorAll('[data-queue-length]');
+    updateQueueLength(length, barberId = null) {
+        const elements =
+            barberId == null
+                ? document.querySelectorAll('[data-queue-length]:not([data-barber-id])')
+                : document.querySelectorAll(`[data-queue-length][data-barber-id="${barberId}"]`);
         elements.forEach((element) => {
             element.textContent = length;
         });
@@ -198,13 +219,13 @@ class MqttManager {
      * Update wait time in UI - handles both global and personal wait times
      */
     updateWaitTime(waitTime, isPersonal = false) {
-        const elements = document.querySelectorAll('[data-wait-time]');
+        // Only update personal/customer wait times, not barber-level wait times
+        const elements = document.querySelectorAll('[data-wait-time]:not([data-barber-id])');
         elements.forEach((element) => {
             // Check if this element is for personal wait time
             const isPersonalElement =
                 element.hasAttribute('data-personal-wait-time') ||
                 element.hasAttribute('data-customer-id');
-
             // Update based on type
             if (isPersonal && isPersonalElement) {
                 // Personal wait time - only update user-specific elements

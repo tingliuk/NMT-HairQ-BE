@@ -178,14 +178,28 @@ class QueueEntry extends Model
 
     /**
      * Get estimated wait time in minutes.
+     * This is the cumulative wait time based on customers ahead in the same barber's queue.
      */
     public function getEstimatedWaitTimeAttribute(): int
     {
-        if ($this->status !== 'waiting') {
+        // Only show wait time for customers who are actually waiting
+        if (! in_array($this->status, ['waiting', 'notified', 'confirmed', 'in_progress'])) {
             return 0;
         }
 
-        return $this->location->getCurrentEstimatedWaitTime($this->position);
+        // Calculate wait time by summing durations of customers ahead in the same barber's queue
+        $entriesAhead = QueueEntry::where('location_id', $this->location_id)
+            ->where('barber_id', $this->barber_id)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->where('position', '<', $this->position)
+            ->get();
+
+        $totalWaitTime = 0;
+        foreach ($entriesAhead as $entry) {
+            $totalWaitTime += $entry->total_duration; // This will use the accessor method
+        }
+
+        return $totalWaitTime;
     }
 
     /**

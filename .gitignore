@@ -26,3 +26,8 @@ Thumbs.db
 yarn-error.log
 /.php-cs-fixer.cache
 *.local.*
+
+# Ignore certs
+/mqtt/certs/*.pem
+/mqtt/certs/*.srl
+/mqtt/data/mosquitto.db

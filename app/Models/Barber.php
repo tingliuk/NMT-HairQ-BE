@@ -78,4 +78,9 @@ class Barber extends Model
     {
         return $this->belongsToMany(Service::class, 'barber_service');
     }
+
+    public function colour()
+    {
+        return $this->hasOne(BarberColour::class);
+    }
 }
