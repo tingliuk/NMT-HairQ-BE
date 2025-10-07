@@ -73,6 +73,14 @@ class QueueEntry extends Model
     }
 
     /**
+     * Get the service.
+     */
+    public function service()
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    /**
      * Calculate total duration from services.
      */
     public function getTotalDurationAttribute(): int
@@ -80,7 +88,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return 0;
         }
-        
+
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['duration_minutes'] ?? 0;
@@ -97,7 +105,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return 0;
         }
-        
+
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['price'] ?? 0;
@@ -114,7 +122,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return [];
         }
-        
+
         return array_map(function ($service) {
             return $service['name'] ?? 'Unknown Service';
         }, $this->services);
@@ -298,6 +306,41 @@ class QueueEntry extends Model
             'actual_end_time' => now(),
             'barber_id' => null,
         ]);
+    }
+
+    public function markAsCompleted(): bool
+    {
+        return $this->updateAsCompleted();
+    }
+
+// Cancel queue entry
+    public function cancel(string $cancelledBy, ?string $reason = null): bool
+    {
+        return $this->updateAsCancelled($cancelledBy, $reason);
+    }
+
+// Mark as no-show
+    public function markAsNoShow(): bool
+    {
+        return $this->updateAsNoShow();
+    }
+
+// Mark as confirmed
+    public function markAsConfirmed(): bool
+    {
+        return $this->updateAsConfirmed();
+    }
+
+// Mark as in progress
+    public function markAsInProgress(): bool
+    {
+        return $this->updateAsInProgress();
+    }
+
+// Mark as notified
+    public function markAsNotified(): bool
+    {
+        return $this->updateAsNotified();
     }
 
     /**

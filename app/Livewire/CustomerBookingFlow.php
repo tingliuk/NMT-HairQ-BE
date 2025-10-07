@@ -3,67 +3,64 @@
 namespace App\Livewire;
 
 use App\Models\Category;
-use Livewire\Component;
 use App\Models\Location;
 use App\Models\Service;
 use App\Models\User;
-use App\Models\QueueEntry;
-use App\Events\CustomerAdded;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Livewire\Component;
+use App\Http\Controllers\CustomerBookingController;
 
 class CustomerBookingFlow extends Component
 {
-    // Steps: 1=Start, 2=Location, 3=Service, 4=Barber, 5=Review
+    protected CustomerBookingController $bookingController;
+
     public int $step = 1;
 
-    // Lists
     public $locations = [];
-    public $services  = [];
     public $categories = [];
-    public $barbers   = [];
+    public $barbers = [];
 
-    // Selections (ids)
     public ?int $locationId = null;
-    public ?int $serviceId  = null;
-    public ?int $barberId   = null;
+    public ?int $serviceId = null;
+    public ?int $barberId = null;
 
-    // Summary labels
     public ?string $locationName = null;
-    public ?string $serviceName  = null;
-    public ?float $servicePrice  = null;
-    public ?string $barberName   = null;
+    public ?string $serviceName = null;
+    public ?float $servicePrice = null;
+    public ?string $barberName = null;
 
-    // Guests details
     public bool $showGuestModal = false;
     public string $guestName = '';
     public string $guestPhone = '';
 
+
+    public function boot(CustomerBookingController $bookingController)
+    {
+        // Inject controller via Livewire boot
+        $this->bookingController = $bookingController;
+    }
     public function mount(): void
     {
-        // Load locations up front (name + id only is enough)
-        $this->locations = Location::select('id','name')
-            ->orderBy('name')
-            ->get();
+        $this->locations = cache()->remember('locations', 60, fn() =>
+        Location::select('id', 'name')->orderBy('name')->get()
+        );
     }
 
     public function start(): void
     {
         $this->resetSelections();
-        $this->step = 2; // go to Location
+        $this->step = 2;
     }
 
     public function selectLocation(int $locationId): void
     {
-        $this->locationId   = $locationId;
+        $this->locationId = $locationId;
         $this->locationName = optional(collect($this->locations)->firstWhere('id', $locationId))->name;
 
-        // Load categories with their active services
-        $this->categories = Category::with(['services' => function($query) {
-            $query->where('status', true)
-                ->orderBy('name');
-        }])->get();
+        $this->categories = cache()->remember('categories_with_services', 60, fn() =>
+        Category::with(['services' => fn($q) => $q->where('status', true)->orderBy('name')])->get()
+        );
 
-        // Clear downstream choices
         $this->serviceId = $this->barberId = null;
         $this->serviceName = $this->barberName = null;
         $this->servicePrice = null;
@@ -75,23 +72,20 @@ class CustomerBookingFlow extends Component
     {
         $this->serviceId = $serviceId;
 
-        $service = collect($this->services)->firstWhere('id', $serviceId)
-            ?? Service::select('id','name','price')->find($serviceId);
+        $service = collect($this->categories->pluck('services')->flatten())
+            ->firstWhere('id', $serviceId)
+            ?? Service::select('id','name','price','duration_minutes')->find($serviceId);
 
         $this->serviceName = $service?->name;
         $this->servicePrice = $service?->price;
 
-        // Load barbers for this location (barbers are Users with role 'barber')
-        $this->barbers = Location::findOrFail($this->locationId)
-            ->users()
-            ->role('barber')
-            ->select('users.id','users.name')
-            ->orderBy('users.name')
-            ->get();
+        $this->barbers = cache()->remember("location_{$this->locationId}_barbers", 60, fn() =>
+        Location::find($this->locationId)
+            ->users()->role('barber')->select('users.id','users.name')->orderBy('users.name')->get()
+        );
 
         $this->barberId = null;
         $this->barberName = null;
-
         $this->step = 4;
     }
 
@@ -99,11 +93,11 @@ class CustomerBookingFlow extends Component
     {
         $this->barberId = $barberId;
 
-        $barberUser = collect($this->barbers)->firstWhere('id', $barberId)
+        $barber = collect($this->barbers)->firstWhere('id', $barberId)
             ?? User::select('id','name')->find($barberId);
 
-        $this->barberName = $barberUser?->name;
-        $this->step = 5; // Review
+        $this->barberName = $barber?->name;
+        $this->step = 5;
     }
 
     public function back(): void
@@ -111,131 +105,72 @@ class CustomerBookingFlow extends Component
         if ($this->step > 1) $this->step--;
     }
 
-    public function joinQueue(): void
+    public function joinQueue()
     {
+        if (!$this->locationId || !$this->serviceId) {
+            session()->flash('error', 'Please choose a location and service first.');
+            return null;
+        }
+
         if (auth()->check()) {
-            try {
-                // require selections
-                if (!$this->locationId || !$this->serviceId) {
-                    session()->flash('error', 'Please choose a location and service first.');
-                    return;
-                }
-
-                // load service data
-                $service = Service::select('id', 'name', 'duration_minutes', 'price')->findOrFail($this->serviceId);
-
-                $servicesArray = [[
-                    'service_id' => $service->id,
-                    'name' => $service->name,
-                    'duration_minutes' => $service->duration_minutes,
-                    'price' => $service->price,
-                ]];
-
-                DB::beginTransaction();
-
-                // position = max(current active positions) + 1
-                $position = QueueEntry::where('location_id', $this->locationId)
-                    ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
-                    ->max('position') ?? 0;
-                $position++;
-
-                $entry = QueueEntry::create([
-                    'location_id' => $this->locationId,
-                    'customer_id' => auth()->id(),
-                    'barber_id' => $this->barberId,
-                    'services' => $servicesArray,
-                    'customer_name' => auth()->user()?->name,
-                    'customer_phone' => auth()->user()?->phone,
-                    'type' => 'walk_in',
-                    'status' => 'waiting',
-                    'position' => $position,
-                ]);
-
-                DB::commit();
-
-                // Broadcast to location + (customer) channels
-                event(new CustomerAdded($entry));
-
-                session()->flash('success', 'You joined the queue successfully!');
-                $this->resetSelections();
-                $this->step = 1;
-
-            } catch (\Exception $e) {
-                DB::rollBack();
-                session()->flash('error', 'Failed to join queue: ' . $e->getMessage());
-            }
-
-            session()->flash('success', 'You joined the queue successfully!');
-            $this->resetSelections();
-            $this->step = 1;
+            return $this->handleQueue(auth()->id(), auth()->user()?->name, auth()->user()?->phone);
         } else {
-            // open modal for guest info
             $this->showGuestModal = true;
         }
+
+        return null;
     }
 
-    public function confirmGuestJoin(): void
+    public function confirmGuestJoin()
     {
-        $this->validate([
-            'guestName'  => ['required', 'string', 'min:2', 'max:50'],
-            'guestPhone' => ['required', 'string', 'min:7', 'max:15', 'regex:/^\+?[0-9\s\-\(\)]+$/'],
-        ], [
-            'guestName.required' => 'Please enter your name.',
-            'guestName.min'      => 'Your name seems too short.',
-            'guestName.max'      => 'Your name is too long, please shorten it.',
-            'guestPhone.required'=> 'We need your phone number to confirm your spot.',
-            'guestPhone.min'     => 'That phone number seems too short.',
-            'guestPhone.max'     => 'That phone number seems too long.',
-            'guestPhone.regex'   => 'Please enter a valid phone number (numbers, +, -, or brackets).',
+
+        Log::info('confirmGuestJoin triggered', [
+            'guestName' => $this->guestName,
+            'guestPhone' => $this->guestPhone
         ]);
 
+        $this->validate([
+            'guestName' => 'required|string|max:255',
+            'guestPhone' => 'required|string|max:50',
+        ]);
+
+        return $this->handleQueue(null, $this->guestName, $this->guestPhone);
+    }
+
+    protected function handleQueue(?int $customerId, string $customerName, string $customerPhone)
+    {
+        Log::info('handleQueue called', compact('customerId', 'customerName', 'customerPhone'));
         try {
-            $service = Service::select('id','name','duration_minutes','price')->findOrFail($this->serviceId);
-
-            $servicesArray = [[
-                'service_id' => $service->id,
-                'name' => $service->name,
-                'duration_minutes' => $service->duration_minutes,
-                'price' => $service->price,
-            ]];
-
-            DB::beginTransaction();
-
-            $position = QueueEntry::where('location_id', $this->locationId)
-                ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
-                ->max('position') ?? 0;
-            $position++;
-
-            $entry = QueueEntry::create([
+            $data = [
+                'customer_id' => $customerId,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
                 'location_id' => $this->locationId,
-                'customer_id' => null,
+                'service_id' => $this->serviceId,
                 'barber_id' => $this->barberId,
-                'services' => $servicesArray,
-                'customer_name' => $this->guestName,
-                'customer_phone' => $this->guestPhone,
-                'type' => 'walk_in',
-                'status' => 'waiting',
-                'position' => $position,
+            ];
+
+            Log::info('Preparing data for CustomerBookingController', [
+                'locationId' => $this->locationId,
+                'serviceId' => $this->serviceId,
+                'barberId' => $this->barberId,
             ]);
+            // Use injected controller
+            $queueEntry = $this->bookingController->addToQueue($data);
 
-            DB::commit();
-
-            event(new CustomerAdded($entry));
-
+            Log::info('Queue entry created', ['queueEntryId' => $queueEntry->id ?? null]);
             $this->showGuestModal = false;
-            session()->flash('success', 'You joined the queue successfully as guest!');
-            $this->resetSelections();
-            $this->step = 1;
+            session()->flash('success', 'You joined the queue successfully!');
 
+            return redirect()->route('customer-queue-status', ['queueEntryId' => $queueEntry->id]);
         } catch (\Exception $e) {
-            DB::rollBack();
-            session()->flash('error', 'Failed to join queue: ' . $e->getMessage());
+            Log::error('handleQueue error', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            session()->flash('error', $e->getMessage());
+            return null;
         }
-
-        $this->showGuestModal = false;
-        session()->flash('success', 'You joined the queue successfully as guest!');
-        $this->resetSelections();
-        $this->step = 1;
     }
 
     private function resetSelections(): void

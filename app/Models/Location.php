@@ -96,14 +96,14 @@ class Location extends Model
         $query = QueueEntry::where('location_id', $this->id)
             ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
             ->whereDate('created_at', '=', now()->toDateString());
-        
+
         // If position is given, get entries ahead of that position
         if ($position !== null) {
             $query->where('position', '<', $position);
         }
-        
+
         $queueEntries = $query->get();
-        
+
         $totalEstimatedWaitTime = 0;
 
         if (! $queueEntries->isEmpty()) {
@@ -191,7 +191,7 @@ class Location extends Model
         }
 
         $dayOfWeek = Carbon::now()->format('l');
-        
+
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
 
         $openTime = $hours['open'] ?? null;
@@ -233,7 +233,7 @@ class Location extends Model
             'Thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
             'Friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
             'Saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
-            'Sunday' => ['open' => null, 'close' => null, 'closed' => true],
+            'Sunday' => ['open' => null, 'close' => null, 'closed' => false],
         ];
     }
 

@@ -13,11 +13,16 @@ use App\Http\Controllers\RolePermission\RolePermissionController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Middleware\RedirectBasedOnRole;
 use Illuminate\Support\Facades\Route;
+use App\Livewire\CustomerQueueStatus;
 use App\Http\Controllers\CustomerBookingController;
 
 Route::get('/', function () {
     return view('customers-booking.dashboard');
 });
+
+Route::get('/queue-status/{queueEntryId}', function ($queueEntryId) {
+    return view('customers-booking.queue-position', compact('queueEntryId'));
+})->name('customer-queue-status');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
