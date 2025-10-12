@@ -13,6 +13,12 @@
     },
     "devDependencies": {
         "@fortawesome/fontawesome-free": "^7.0.0",
+        "@fullcalendar/core": "^6.1.19",
+        "@fullcalendar/daygrid": "^6.1.19",
+        "@fullcalendar/interaction": "^6.1.19",
+        "@fullcalendar/list": "^6.1.19",
+        "@fullcalendar/resource-timegrid": "^6.1.19",
+        "@fullcalendar/timegrid": "^6.1.19",
         "@tailwindcss/forms": "^0.5.2",
         "@tailwindcss/vite": "^4.0.0",
         "alpinejs": "^3.4.2",
@@ -34,6 +40,8 @@
     },
     "dependencies": {
         "chart.js": "^4.5.0",
+        "@fullcalendar/resource": "^6.1.19",
+        "@fullcalendar/resource-common": "^5.11.5",
         "firebase": "^12.2.1",
         "mqtt": "^5.3.4"
     }

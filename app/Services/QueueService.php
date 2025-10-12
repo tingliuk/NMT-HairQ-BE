@@ -16,47 +16,61 @@ use Illuminate\Support\Facades\DB;
 * QUEUE SERVICE METHODS DOCUMENTATION
 *--------------------------------------------------------------------------
 *
-* 1: Queue Entry MANAGEMENT
+* 1: QUEUE ENTRY MANAGEMENT
 * ==============================
-* addQueueEntry()              - Add new queue entry to queue
-* getQueueEntryStatus()      - Get customer's queue status
-* getQueueStatusByLocation() - Get overall queue status for location
+* addQueueEntry()                    - Add new queue entry to queue with auto-assignment
+* getQueueEntryStatus()              - Get customer's queue status
+* getQueueStatusByLocation()         - Get overall queue status for location
+* getQueueEntriesByLocation()        - Get queue entries for a location with filters
+* getQueueEntriesByBarber()          - Get queue entries assigned to specific barber
 *
 * 2: POSITION & WAIT TIME CALCULATIONS
 * =============================================
-* getNextAvailablePosition() - Get next available position number
-* calculateWaitTimeForPosition() - Calculate wait time for specific position
-* calculateEstimatedStartTime()  - Calculate when customer will be called
-* updateQueuePositions()     - Reorder positions after changes
+* getNextAvailablePosition()         - Get next available position number for barber
+* calculateWaitTimeForPosition()     - Calculate wait time for specific position
+* calculateEstimatedStartTime()      - Calculate when customer will be called
+* calculateBarberQueueWaitTime()     - Calculate total wait time for barber's queue
+* updateQueuePositions()             - Reorder positions after changes
 *
-* 3: QUEUE CAPACITY & STATUS
-* ==================================
-* calculateMaxCapacity()     - Calculate dynamic max capacity
-* isQueueAtCapacity()        - Check if queue is full
-* getCurrentQueueLength()    - Get current number of customers
-* acceptsWalkIns()           - Check if accepting walk-ins
-* acceptsAppointments()      - Check if accepting appointments
-* getNextQueueEntry()        - Get next customer to call
+* 3: BARBER ASSIGNMENT & MANAGEMENT
+* ===================================
+* autoAssignBarber()                 - Auto-assign customer to barber with shortest queue
+* assignBarber()                     - Manually assign barber to queue entry
+* getAvailableBarbers()              - Get available barbers for location/services
+* getPerBarberQueueStats()           - Get queue statistics per barber
+* updateBarberAvailability()         - Update barber availability status
 *
-* 4: Queue Entry STATUS UPDATES
-* ==================================
-* callNextQueueEntry()       - Call next queue entry in queue
-* markAsCompleted()          - Mark queue entry as completed
-* markAsCancelled()          - Mark queue entry as cancelled
-* markAsNoShow()             - Mark queue entry as no-show
-* markAsConfirmed()          - Mark queue entry as confirmed
-* markAsInProgress()         - Mark queue entry as in progress
-* markAsCalled()             - Mark queue entry as called
+* 4: QUEUE CAPACITY & STATUS CHECKS
+* ===================================
+* calculateMaxCapacity()             - Calculate dynamic max capacity with base limits
+* isQueueAtCapacity()                - Check if queue is full
+* getCurrentQueueLength()            - Get current number of customers
+* acceptsWalkIns()                   - Check if accepting walk-ins
+* acceptsAppointments()              - Check if accepting appointments
+* getNextQueueEntry()               - Get next customer to call
 *
-* 5: BARBER MANAGEMENT
-* ============================
-* assignBarber()             - Assign barber to queue entry
+* 5: QUEUE ENTRY STATUS UPDATES
+* ===============================
+* callNextQueueEntry()               - Call next queue entry and assign barber
+* markAsCompleted()                  - Mark queue entry as completed
+* markAsCancelled()                  - Mark queue entry as cancelled
+* markAsNoShow()                     - Mark queue entry as no-show
+* markAsConfirmed()                  - Mark queue entry as confirmed
+* markAsInProgress()                 - Mark queue entry as in progress
+* markAsNotified()                   - Mark queue entry as notified/called
 *
-* 6: UTILITY METHODS
-* ==========================
-* getAverageServiceTime()    - Get average service time for location
-* updateQueueEntryStatus()   - Private helper for status updates
+* 6: UTILITY & HELPER METHODS
+* =============================
+* getAverageServiceTime()            - Get average service time for location
+* updateQueueEntryStatus()           - Private helper for status updates with MQTT
+* calculateTotalDurationFromServices() - Calculate duration from services array
 *
+* 7: SERVICE & DURATION HANDLING
+* ================================
+* Supports both legacy single service_id and new services array format
+* Auto-calculates total_duration from service data
+* Handles service object creation from IDs or existing objects
+* Fallback duration of 30 minutes if no service data available
 */
 class QueueService
 {
@@ -88,13 +102,60 @@ class QueueService
                 throw new \Exception('This location is not currently accepting appointments.');
             }
 
-            $position = $this->getNextAvailablePosition($data['location_id']);
+            // Handle barber assignment for both scenarios
+            $assignedBarberId = $data['barber_id'] ?? null;
+        
+            if (! $assignedBarberId) {
+                // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
+                $assignedBarberId = $this->autoAssignBarber($data['location_id']);
+            }
+
+            $position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
+
+            // Build services array and calculate total duration
+            $services = [];
+            $totalDuration = 0;
+            
+            if (isset($data['services']) && is_array($data['services'])) {
+                foreach ($data['services'] as $service) {
+                    if (is_array($service) && isset($service['id'])) {
+                        $services[] = $service;
+                        $totalDuration += $service['duration_minutes'] ?? 0;
+                    } else {
+                        $serviceModel = Service::find($service);
+                        if ($serviceModel) {
+                            $serviceObject = [
+                                'id' => $serviceModel->id,
+                                'name' => $serviceModel->name,
+                                'duration_minutes' => $serviceModel->duration_minutes,
+                                'price' => $serviceModel->price ?? 0,
+                                'category_id' => $serviceModel->category_id ?? null,
+                            ];
+                            $services[] = $serviceObject;
+                            $totalDuration += $serviceModel->duration_minutes;
+                        }
+                    }
+                }
+            } elseif (isset($data['service_id'])) {
+                $serviceModel = Service::find($data['service_id']);
+                if ($serviceModel) {
+                    $serviceObject = [
+                        'id' => $serviceModel->id,
+                        'name' => $serviceModel->name,
+                        'duration_minutes' => $serviceModel->duration_minutes,
+                        'price' => $serviceModel->price ?? 0,
+                        'category_id' => $serviceModel->category_id ?? null,
+                    ];
+                    $services[] = $serviceObject;
+                    $totalDuration += $serviceModel->duration_minutes;
+                }
+            }
 
             $queueEntry = QueueEntry::create([
                 'location_id' => $data['location_id'],
                 'customer_id' => $data['customer_id'] ?? null,
-                'barber_id' => $data['barber_id'] ?? null,
-                'services' => $data['services'],
+                'barber_id' => $assignedBarberId,
+                'services' => $services,
                 'customer_name' => $data['customer_name'],
                 'customer_phone' => $data['customer_phone'],
                 'customer_email' => $data['customer_email'] ?? null,
@@ -105,7 +166,7 @@ class QueueService
                 'customer_notes' => $data['customer_notes'] ?? null,
             ]);
 
-            $estimatedStartTime = $this->calculateEstimatedStartTime($data['location_id'], $position);
+            $estimatedStartTime = $this->calculateEstimatedStartTime($data['location_id'], $position, $assignedBarberId);
             $estimatedEndTime = $estimatedStartTime->copy()->addMinutes($queueEntry->total_duration);
 
             $queueEntry->update([
@@ -120,49 +181,171 @@ class QueueService
     }
 
     /**
-     * Get the next available position in queue for a location.
+     * Get the next available position in queue for a location and barber.
      */
-    public function getNextAvailablePosition(int $locationId): int
+    public function getNextAvailablePosition(int $locationId, ?int $barberId = null): int
     {
-        $lastEntry = QueueEntry::where('location_id', $locationId)
+        if ($barberId) {
+            // SPECIFIC BARBER SCENARIO: Get next position in this barber's queue
+            return $this->getNextPositionForBarber($locationId, $barberId);
+        } else {
+            // ANY BARBER SCENARIO: Use auto-assign logic
+            $assignedBarberId = $this->autoAssignBarber($locationId);
+
+            return $assignedBarberId ? $this->getNextPositionForBarber($locationId, $assignedBarberId) : 1;
+        }
+    }
+
+    /**
+     * Auto-assign barber to customer based on shortest queue strategy.
+     */
+    public function autoAssignBarber(int $locationId): ?int
+    {
+        // Get barber with shortest queue using single query
+        $barberWithShortestQueue = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->orderBy('position', 'desc')
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->selectRaw('barber_id, COUNT(*) as queue_length')
+            ->groupBy('barber_id')
+            ->orderBy('queue_length')
             ->first();
 
-        return $lastEntry ? $lastEntry->position + 1 : 1;
+        if ($barberWithShortestQueue) {
+            return $barberWithShortestQueue->barber_id;
+        }
+
+        // If no barbers have queues, get any available barber
+        $availableBarber = Barber::whereHas('user.locations', function ($q) use ($locationId) {
+            $q->where('location_id', $locationId);
+        })
+        ->where('availability', BarberAvailability::AVAILABLE)
+        ->orderBy('id')
+        ->first();
+
+        return $availableBarber ? $availableBarber->id : null;
     }
 
     /**
      * Calculate estimated start time for a position.
      */
-    public function calculateEstimatedStartTime(int $locationId, int $position): Carbon
+    public function calculateEstimatedStartTime(int $locationId, int $position, ?int $barberId = null): Carbon
     {
-        $totalWaitTime = $this->calculateWaitTimeForPosition($locationId, $position);
+        $totalWaitTime = $this->calculateWaitTimeForPosition($locationId, $position, $barberId);
 
         return now()->addMinutes($totalWaitTime);
     }
 
     /**
      * Calculate wait time in minutes for a specific position.
+     * - If barber is specified: calculate queue ahead of this barber.
+     * - If no barber: estimate based on the *shortest queue* among available barbers.
      */
-    public function calculateWaitTimeForPosition(int $locationId, int $position): int
+    public function calculateWaitTimeForPosition(int $locationId, int $position, ?int $barberId = null): int
     {
-        $entriesAhead = QueueEntry::where('location_id', $locationId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->where('position', '<', $position)
-            ->orderBy('position')
-            ->get();
-
-        $totalWaitTime = 0;
-        foreach ($entriesAhead as $entry) {
-            $totalWaitTime += $entry->total_duration;
+        // CASE 1: Specific barber
+        if ($barberId) {
+            return (int) QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barberId)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->where('position', '<', $position)
+                ->get()
+                ->sum(function ($entry) {
+                    return $entry->total_duration; // Use accessor method
+                });
         }
 
-        return $totalWaitTime;
+        // CASE 2: No barber assigned -> use minimum wait across all available barbers
+        $entries = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->get();
+
+        $minWait = $entries->groupBy('barber_id')
+            ->map(function ($entries) {
+                return $entries->sum(function ($entry) {
+                    return $entry->total_duration; // Use accessor method
+                });
+            })
+            ->min() ?? 0;
+
+        return max(0, (int) $minWait);
+    }
+
+    /**
+     * Calculate total wait time for all customers in a specific barber's queue.
+     */
+    public function calculateBarberQueueWaitTime(int $locationId, int $barberId): int
+    {
+        return (int) QueueEntry::where('location_id', $locationId)
+            ->where('barber_id', $barberId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->get()
+            ->sum(function ($entry) {
+                return $entry->total_duration; // Use accessor method
+            });
+    }
+
+    /**
+     * Get per-barber queue statistics for a location.
+     */
+    public function getPerBarberQueueStats(int $locationId): array
+    {
+        // Single query to get all barber stats at once
+        $barberStats = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereHas('barber', function ($query) use ($locationId) {
+                $query->whereHas('user.locations', function ($q) use ($locationId) {
+                    $q->where('location_id', $locationId);
+                })->where('availability', BarberAvailability::AVAILABLE);
+            })
+            ->with(['barber.user'])
+            ->get()
+            ->groupBy('barber_id')
+            ->map(function ($entries, $barberId) {
+                return [
+                    'barber_id' => $barberId,
+                    'queue_length' => $entries->count(),
+                    'estimated_wait_time' => $entries->sum(function ($entry) {
+                        return $entry->total_duration; // Use accessor method
+                    }),
+                ];
+            });
+
+        // Get all available barbers to ensure we include barbers with no queue
+        $allBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
+            $q->where('location_id', $locationId);
+        })
+        ->where('availability', BarberAvailability::AVAILABLE)
+        ->with('user')
+        ->orderBy('id')
+        ->get();
+
+        $stats = [];
+        foreach ($allBarbers as $barber) {
+            $barberStat = $barberStats->get($barber->id);
+            $stats[$barber->id] = [
+                'barber_id' => $barber->id,
+                'barber_name' => $barber->user->name ?? 'Barber',
+                'queue_length' => $barberStat ? (int) $barberStat['queue_length'] : 0,
+                'estimated_wait_time' => $barberStat ? (int) $barberStat['estimated_wait_time'] : 0,
+                'availability' => $barber->availability,
+            ];
+        }
+
+        return $stats;
     }
 
     /**
      * Calculate dynamic max capacity based on barbers, current wait time and closing time.
+     *  Increased capacity to be more reasonable and allow for reasonable queue lengths.
      */
     public function calculateMaxCapacity(int $locationId): int
     {
@@ -181,6 +364,9 @@ class QueueService
             return 0;
         }
 
+        // Set a reasonable base capacity (minimum 25 per barber, max 50 total)
+        $baseCapacity = min(50, max(25, $availableBarbers * 15));
+
         // Get current time and closing time
         $now = now();
         $closingTime = $location->getClosingTimeForToday();
@@ -193,7 +379,15 @@ class QueueService
         
         $avgServiceTime = $this->getAverageServiceTime($locationId);
         
-        return (int) floor(($remainingMinutes / $avgServiceTime) * $availableBarbers);
+        // Safety check to prevent division by zero
+        if ($avgServiceTime <= 0) {
+            return $baseCapacity; //  Return base capacity if no service time data
+        }
+        
+        $calculatedCapacity = (int) floor(($remainingMinutes / $avgServiceTime) * $availableBarbers);
+        
+        // Return the higher of base capacity or calculated capacity, but cap at reasonable limit
+        return min(100, max($baseCapacity, $calculatedCapacity));
     }
 
     /**
@@ -203,7 +397,10 @@ class QueueService
     {
         $location = Location::find($locationId);
 
-        return $location ? $location->getRecentAverageServiceTime(7) : 0;
+        $avgTime = $location ? $location->getRecentAverageServiceTime(7) : 0;
+        
+        // Fallback to 30 minutes if no recent data available
+        return $avgTime > 0 ? $avgTime : 30;
     }
 
     /**
@@ -268,25 +465,33 @@ class QueueService
      */
     public function updateQueuePositions(int $locationId): void
     {
-        $entries = QueueEntry::where('location_id', $locationId)
+        // Recalculate positions per barber (including unassigned null barber_id) to keep queues isolated
+        $barberIds = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->orderBy('position')
-            ->get();
+            ->distinct()
+            ->pluck('barber_id');
 
-        foreach ($entries as $index => $entry) {
-            $newPosition = $index + 1;
-            if ($entry->position !== $newPosition) {
-                $oldPosition = $entry->position;
-                $entry->update(['position' => $newPosition]);
-                
-                // Recalculate estimated times
-                $estimatedStartTime = $this->calculateEstimatedStartTime($locationId, $newPosition);
-                $estimatedEndTime = $estimatedStartTime->copy()->addMinutes($entry->total_duration);
-                
-                $entry->update([
-                    'estimated_start_time' => $estimatedStartTime,
-                    'estimated_end_time' => $estimatedEndTime,
-                ]);
+        foreach ($barberIds as $bId) {
+            $entries = QueueEntry::where('location_id', $locationId)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->when(is_null($bId), fn ($q) => $q->whereNull('barber_id'), fn ($q) => $q->where('barber_id', $bId))
+                ->orderBy('position')
+                ->get();
+
+            foreach ($entries as $index => $entry) {
+                $newPosition = $index + 1;
+                if ($entry->position !== $newPosition) {
+                    $entry->update(['position' => $newPosition]);
+
+                    // Recalculate estimated times
+                    $estimatedStartTime = $this->calculateEstimatedStartTime($locationId, $newPosition, $entry->barber_id);
+                    $estimatedEndTime = $estimatedStartTime->copy()->addMinutes($entry->total_duration);
+
+                    $entry->update([
+                        'estimated_start_time' => $estimatedStartTime,
+                        'estimated_end_time' => $estimatedEndTime,
+                    ]);
+                }
             }
         }
     }
@@ -409,6 +614,16 @@ class QueueService
         $queueEntry = QueueEntry::findOrFail($queueEntryId);
         $queueEntry->update(['barber_id' => $barberId]);
         
+        // Emit a queue status update for this location so UIs refresh
+        try {
+            $location = Location::find($queueEntry->location_id);
+            if ($location) {
+                $this->mqttService->handleQueueStatusUpdated($location);
+            }
+        } catch (\Throwable $e) {
+            // fail-safe: avoid breaking main flow on MQTT issues
+        }
+
         return $queueEntry;
     }
 
@@ -512,5 +727,36 @@ class QueueService
             ->with(['service', 'customer', 'location'])
             ->orderBy('position')
             ->get();
+    }
+
+    /**
+     * Get available barbers for a location, optionally filtered by services.
+     */
+    public function getAvailableBarbers(int $locationId, array $serviceIds = []): Collection
+    {
+        // Base: barbers linked to location and currently AVAILABLE
+        $query = Barber::whereHas('user', function ($query) use ($locationId) {
+            $query->whereHas('locations', function ($locationQuery) use ($locationId) {
+                $locationQuery->where('location_id', $locationId);
+            });
+        })
+            ->where('availability', BarberAvailability::AVAILABLE);
+
+
+        return $query->get();
+    }
+
+    /**
+     * Get next position for a specific barber.
+     */
+    private function getNextPositionForBarber(int $locationId, int $barberId): int
+    {
+        $lastEntry = QueueEntry::where('location_id', $locationId)
+            ->where('barber_id', $barberId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->orderBy('position', 'desc')
+            ->first();
+
+        return $lastEntry ? $lastEntry->position + 1 : 1;
     }
 }
