@@ -24,7 +24,7 @@ class BarberQueueController extends Controller
 		$validated = $request->validate([
 			'location_id' => ['required','exists:locations,id'],
 			'customer_name' => ['required','string','max:255'],
-			'customer_phone' => ['nullable','string','max:50'],
+			'customer_phone' => ['required','string','max:50'],
 			'customer_id' => ['nullable','exists:customers,id'],
 			'barber_id' => ['nullable','exists:barbers,id'],
 			'estimated_start_time' => ['nullable','date'],
@@ -114,9 +114,20 @@ class BarberQueueController extends Controller
 			'status' => ['required', Rule::in(['waiting','notified','confirmed','in_progress','completed','cancelled','no_show'])],
 		]);
 
-		$queueEntry->update(['status' => $validated['status']]);
+		// Use QueueService methods for status changes that have special logic
+		if ($validated['status'] === 'in_progress') {
+			$queueEntry = $this->queueService->markAsInProgress($queueEntry->id);
+		} elseif ($validated['status'] === 'completed') {
+			$queueEntry = $this->queueService->markAsCompleted($queueEntry->id);
+		} elseif ($validated['status'] === 'cancelled') {
+			$queueEntry = $this->queueService->markAsCancelled($queueEntry->id, 'staff', 'Status changed via admin panel');
+		} elseif ($validated['status'] === 'no_show') {
+			$queueEntry = $this->queueService->markAsNoShow($queueEntry->id);
+		} else {
+			$queueEntry->update(['status' => $validated['status']]);
+			$this->queueMqttService->handleCustomerStatusChanged($queueEntry, $validated['status']);
+		}
 
-		$this->queueMqttService->handleCustomerStatusChanged($queueEntry, $validated['status']);
 		$this->queueMqttService->handleQueueStatusUpdated(Location::findOrFail($queueEntry->location_id));
 
 		return response()->json([
@@ -168,6 +179,23 @@ class BarberQueueController extends Controller
 		$this->queueMqttService->handleQueueStatusUpdated($location, ['recalculated' => true]);
 
 		return response()->json(['success' => true]);
+	}
+
+	// Clean up end of day queue
+	public function cleanupEndOfDay(Request $request): JsonResponse
+	{
+		$request->validate([
+			'location_id' => ['required','exists:locations,id'],
+		]);
+
+		$locationId = $request->integer('location_id');
+		$results = $this->queueService->cleanupEndOfDayQueue($locationId);
+
+		return response()->json([
+			'success' => true,
+			'message' => "Cleaned up {$results['total']} queue entries",
+			'results' => $results
+		]);
 	}
 
 	// Get available barbers and queue statistics
@@ -238,6 +266,41 @@ class BarberQueueController extends Controller
 			'barber_snapshots' => $barberSnapshots,
 			'shortest_queue_barber' => $shortestQueueBarber,
 			'barbers' => $barbersForDropdown, // For dropdown population
+		]);
+	}
+
+	// Get no shows for a specific date and location
+	public function getNoShows(Request $request): JsonResponse
+	{
+		$validated = $request->validate([
+			'date' => ['required', 'date'],
+			'location_id' => ['required', 'exists:locations,id'],
+		]);
+
+		$date = $validated['date'];
+		$locationId = $validated['location_id'];
+
+		// Get queue entries with no_show status for the given date and location
+		$noShows = \App\Models\QueueEntry::where('location_id', $locationId)
+			->whereDate('created_at', $date)
+			->where('status', 'no_show')
+			->with(['barber.user', 'customer'])
+			->get()
+			->map(function ($entry) {
+				return [
+					'id' => $entry->id,
+					'customer_name' => $entry->customer_name,
+					'customer_phone' => $entry->customer_phone,
+					'service_names_string' => $entry->service_names_string,
+					'barber_name' => $entry->barber?->user?->name ?? 'Unknown',
+					'scheduled_start_time' => $entry->scheduled_time?->toDateTimeString(),
+					'created_at' => $entry->created_at->toDateTimeString(),
+				];
+			});
+
+		return response()->json([
+			'no_shows' => $noShows,
+			'count' => $noShows->count(),
 		]);
 	}
 }

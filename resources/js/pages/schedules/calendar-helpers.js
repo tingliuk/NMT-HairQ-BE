@@ -45,13 +45,13 @@ export function toLocalInput(dateLike) {
 }
 
 /**
- * Round a Date up to the next 15-minute boundary.
+ * Round a Date up to the next 10-minute boundary.
  *
  * @param {Date} [d=new Date()] - The date to round.
- * @returns {Date} A new Date rounded up to the next 15 min slot.
+ * @returns {Date} A new Date rounded up to the next 10 min slot.
  */
-export function roundToNext15(d = new Date()) {
-    const ms = 15 * 60 * 1000;
+export function roundToNext10(d = new Date()) {
+    const ms = 10 * 60 * 1000;
     return new Date(Math.ceil(d.getTime() / ms) * ms);
 }
 

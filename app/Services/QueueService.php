@@ -46,7 +46,6 @@ use Illuminate\Support\Facades\DB;
 * isQueueAtCapacity()                - Check if queue is full
 * getCurrentQueueLength()            - Get current number of customers
 * acceptsWalkIns()                   - Check if accepting walk-ins
-* acceptsAppointments()              - Check if accepting appointments
 * getNextQueueEntry()               - Get next customer to call
 *
 * 5: QUEUE ENTRY STATUS UPDATES
@@ -75,10 +74,12 @@ use Illuminate\Support\Facades\DB;
 class QueueService
 {
     protected QueueMqttService $mqttService;
+    protected BarberAvailabilityService $availabilityService;
 
-    public function __construct(QueueMqttService $mqttService)
+    public function __construct(QueueMqttService $mqttService, BarberAvailabilityService $availabilityService)
     {
         $this->mqttService = $mqttService;
+        $this->availabilityService = $availabilityService;
     }
 
     /**
@@ -94,13 +95,10 @@ class QueueService
                 throw new \Exception('Cannot create queue entry for inactive location.');
             }
             
-            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
+            if (! $this->acceptsWalkIns($data['location_id'])) {
                 throw new \Exception('This location is not currently accepting walk-ins.');
             }
             
-            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
-                throw new \Exception('This location is not currently accepting appointments.');
-            }
 
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
@@ -108,6 +106,11 @@ class QueueService
             if (! $assignedBarberId) {
                 // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
                 $assignedBarberId = $this->autoAssignBarber($data['location_id']);
+            }
+
+            // Validate barber availability (considering shift schedules)
+            if ($assignedBarberId && !$this->availabilityService->isBarberAvailable($assignedBarberId, $data['location_id'])) {
+                throw new \Exception('Selected barber is not available for queue assignment at this time.');
             }
 
             $position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
@@ -160,9 +163,8 @@ class QueueService
                 'customer_phone' => $data['customer_phone'],
                 'customer_email' => $data['customer_email'] ?? null,
                 'position' => $position,
-                'type' => $data['type'] ?? 'walk_in',
+                'type' => 'walk_in',
                 'status' => 'waiting',
-                'scheduled_time' => $data['scheduled_time'] ?? null,
                 'customer_notes' => $data['customer_notes'] ?? null,
             ]);
 
@@ -198,35 +200,46 @@ class QueueService
 
     /**
      * Auto-assign barber to customer based on shortest queue strategy.
+     * Now considers both availability enum and active shift schedules.
      */
     public function autoAssignBarber(int $locationId): ?int
     {
-        // Get barber with shortest queue using single query
-        $barberWithShortestQueue = QueueEntry::where('location_id', $locationId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->whereHas('barber', function ($query) use ($locationId) {
-                $query->whereHas('user.locations', function ($q) use ($locationId) {
-                    $q->where('location_id', $locationId);
-                })->where('availability', BarberAvailability::AVAILABLE);
-            })
-            ->selectRaw('barber_id, COUNT(*) as queue_length')
-            ->groupBy('barber_id')
-            ->orderBy('queue_length')
-            ->first();
-
-        if ($barberWithShortestQueue) {
-            return $barberWithShortestQueue->barber_id;
+        // Get available barbers (considering both availability enum and shift schedules)
+        $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId);
+        
+        if ($availableBarbers->isEmpty()) {
+            return null;
         }
 
-        // If no barbers have queues, get any available barber
-        $availableBarber = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-            $q->where('location_id', $locationId);
-        })
-        ->where('availability', BarberAvailability::AVAILABLE)
-        ->orderBy('id')
-        ->first();
+        $barberIds = $availableBarbers->pluck('id')->toArray();
+        
+        // Get wait time for each available barber (including those with 0 customers)
+        $barberWaitTimes = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereIn('barber_id', $barberIds)
+            ->get()
+            ->groupBy('barber_id')
+            ->map(function ($entries) {
+                return $entries->sum(function ($entry) {
+                    return $entry->total_duration; // Use accessor method
+                });
+            })
+            ->toArray();
 
-        return $availableBarber ? $availableBarber->id : null;
+        // Find barber with shortest wait time (0 for barbers with no customers)
+        $barberWithShortestQueue = null;
+        $shortestWaitTime = PHP_INT_MAX;
+        
+        foreach ($barberIds as $barberId) {
+            $waitTime = $barberWaitTimes[$barberId] ?? 0; // 0 if no queue entries
+            
+            if ($waitTime < $shortestWaitTime) {
+                $shortestWaitTime = $waitTime;
+                $barberWithShortestQueue = $barberId;
+            }
+        }
+
+        return $barberWithShortestQueue;
     }
 
     /**
@@ -266,7 +279,7 @@ class QueueService
                     $q->where('location_id', $locationId);
                 })->where('availability', BarberAvailability::AVAILABLE);
             })
-            ->get();
+                ->get();
 
         $minWait = $entries->groupBy('barber_id')
             ->map(function ($entries) {
@@ -326,7 +339,7 @@ class QueueService
         ->where('availability', BarberAvailability::AVAILABLE)
         ->with('user')
         ->orderBy('id')
-        ->get();
+                ->get();
 
         $stats = [];
         foreach ($allBarbers as $barber) {
@@ -351,14 +364,8 @@ class QueueService
     {
         $location = Location::findOrFail($locationId);
         
-        // Get available barbers at this location
-        $availableBarbers = Barber::whereHas('user', function ($query) use ($location) {
-            $query->whereHas('locations', function ($locationQuery) use ($location) {
-                $locationQuery->where('location_id', $location->id);
-            });
-        })
-        ->where('availability', BarberAvailability::AVAILABLE)
-        ->count();
+        // Get available barbers at this location (using shift-based availability)
+        $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId)->count();
 
         if ($availableBarbers === 0) {
             return 0;
@@ -431,22 +438,23 @@ class QueueService
 
     /**
      * Check if queue is accepting walk-ins.
+     * Now also checks if there are available barbers with active shifts.
+     * Allows walk-ins if barbers are working, even if location is technically "closed".
      */
     public function acceptsWalkIns(int $locationId): bool
     {
         $location = Location::findOrFail($locationId);
 
-        return $location->status === 'active' && ! $this->isQueueAtCapacity($locationId) && $location->isCurrentlyOpen();
-    }
+        $hasAvailableBarbers = $this->availabilityService->getAvailableBarbers($locationId)->isNotEmpty();
 
-    /**
-     * Check if queue is accepting appointments.
-     */
-    public function acceptsAppointments(int $locationId): bool
-    {
-        $location = Location::findOrFail($locationId);
-
-        return $location->status === 'active' && $location->isCurrentlyOpen();
+        // Allow walk-ins if:
+        // 1. Location is active
+        // 2. Queue is not at capacity
+        // 3. Either location is open OR there are active barber shifts
+        return $location->status === 'active' && 
+               ! $this->isQueueAtCapacity($locationId) && 
+               ($location->isCurrentlyOpen() || $hasAvailableBarbers) &&
+               $hasAvailableBarbers;
     }
 
     /**
@@ -458,6 +466,99 @@ class QueueService
             ->whereIn('status', ['waiting', 'notified'])
             ->orderBy('position')
             ->first();
+    }
+
+    /**
+     * Clean up queue entries at end of day.
+     * Marks unfinished entries as no-show or cancelled for rescheduling.
+     */
+    public function cleanupEndOfDayQueue(int $locationId): array
+    {
+        $location = Location::findOrFail($locationId);
+        
+        // Get active queue entries
+        $activeEntries = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->with(['customer', 'barber.user'])
+            ->get();
+
+        $results = [
+            'no_show' => 0,
+            'rescheduled' => 0,
+            'completed' => 0,
+            'total' => $activeEntries->count()
+        ];
+
+        foreach ($activeEntries as $entry) {
+            $action = $this->determineEndOfDayAction($entry);
+            
+            switch ($action) {
+                case 'no_show':
+                    $entry->updateAsNoShow();
+                    $this->mqttService->handleCustomerLeft($entry, 'no_show');
+                    $results['no_show']++;
+                    break;
+                    
+                case 'reschedule':
+                    $entry->updateAsCancelled('system', 'End of day - customer will be contacted for rescheduling');
+                    $this->mqttService->handleCustomerLeft($entry, 'reschedule');
+                    $results['rescheduled']++;
+                    break;
+                    
+                case 'completed':
+                    $entry->updateAsCompleted();
+                    $this->mqttService->handleCustomerStatusChanged($entry, 'completed');
+                    $results['completed']++;
+                    break;
+            }
+        }
+
+        // Trigger queue status update
+        $this->mqttService->handleQueueStatusUpdated($location);
+
+        return $results;
+    }
+
+    /**
+     * Determine what action to take for an entry at end of day.
+     */
+    private function determineEndOfDayAction(QueueEntry $entry): string
+    {
+        $now = now();
+        $createdAt = $entry->created_at;
+        $hoursSinceCreated = $createdAt->diffInHours($now);
+
+        // If customer was notified but didn't confirm within 30 minutes
+        if ($entry->status === 'notified' && $entry->notified_at) {
+            $minutesSinceNotified = $entry->notified_at->diffInMinutes($now);
+            if ($minutesSinceNotified > 30) {
+                return 'no_show';
+            }
+        }
+
+        // If customer was confirmed but didn't start within 15 minutes
+        if ($entry->status === 'confirmed' && $entry->confirmed_at) {
+            $minutesSinceConfirmed = $entry->confirmed_at->diffInMinutes($now);
+            if ($minutesSinceConfirmed > 15) {
+                return 'no_show';
+            }
+        }
+
+        // If customer has been waiting for more than 3 hours
+        if ($hoursSinceCreated > 3) {
+            return 'no_show';
+        }
+
+        // If it's an appointment and past scheduled time + 30 minutes
+        if ($entry->isAppointment() && $entry->scheduled_time) {
+            $minutesPastScheduled = $entry->scheduled_time->diffInMinutes($now, false);
+            if ($minutesPastScheduled > 30) {
+                return 'no_show';
+            }
+        }
+
+        // Default: reschedule for next day
+        return 'reschedule';
     }
 
     /**
@@ -525,8 +626,17 @@ class QueueService
      */
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
-        $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        $queueEntry->update([
+            'status' => 'completed',
+            'actual_end_time' => now(),
+        ]);
+        
+        // Update schedule grid (time card color change)
+        $this->mqttService->handleCustomerStatusChanged($queueEntry, 'completed');
+        
+        // Update sidebar (remove from active queue list)
+        $this->mqttService->handleQueueStatusUpdated($queueEntry->location);
 
         return $queueEntry;
     }
@@ -536,8 +646,18 @@ class QueueService
      */
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        $queueEntry->update([
+            'status' => 'cancelled',
+            'cancelled_by' => $cancelledBy,
+            'cancellation_reason' => $reason,
+            'cancelled_at' => now(),
+        ]);
+        $this->updateQueuePositions($queueEntry->location_id);
         $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
+        
+        // Update sidebar (remove from active queue list)
+        $this->mqttService->handleQueueStatusUpdated($queueEntry->location);
 
         return $queueEntry;
     }
@@ -547,8 +667,15 @@ class QueueService
      */
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        $queueEntry->update([
+            'status' => 'no_show',
+            'actual_end_time' => now(),
+        ]);
         $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
+        
+        // Update sidebar (remove from active queue list)
+        $this->mqttService->handleQueueStatusUpdated($queueEntry->location);
 
         return $queueEntry;
     }
@@ -558,19 +685,32 @@ class QueueService
      */
     public function markAsConfirmed(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        $queueEntry->update([
+            'status' => 'confirmed',
+            'confirmed_at' => now(),
+        ]);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'confirmed');
 
         return $queueEntry;
     }
 
     /**
-     * Mark service as in progress.
+     * Mark service as in progress and notify next customer in queue.
      */
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        
+        $queueEntry->update([
+            'status' => 'in_progress',
+            'actual_start_time' => now(),
+        ]);
+        
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'in_progress');
+
+        // Notify next customer in the same barber's queue
+        $this->notifyNextCustomerInQueue($queueEntry);
 
         return $queueEntry;
     }
@@ -580,10 +720,57 @@ class QueueService
      */
     public function markAsNotified(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNotified', false);
+        $queueEntry = QueueEntry::findOrFail($queueEntryId);
+        $queueEntry->update([
+            'status' => 'notified',
+            'notified_at' => now(),
+        ]);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'notified');
 
         return $queueEntry;
+    }
+
+    /**
+     * Notify the next customer in the same barber's queue.
+     */
+    private function notifyNextCustomerInQueue(QueueEntry $currentQueueEntry): void
+    {
+        // Find the next customer in the same barber's queue
+        $nextCustomer = QueueEntry::where('location_id', $currentQueueEntry->location_id)
+            ->where('barber_id', $currentQueueEntry->barber_id)
+            ->where('status', 'waiting')
+            ->where('position', '>', $currentQueueEntry->position)
+            ->orderBy('position')
+            ->first();
+
+        if ($nextCustomer) {
+            // Change status from 'waiting' to 'notified' and send notification
+            $nextCustomer->update([
+                'status' => 'notified',
+                'notified_at' => now(),
+            ]);
+            
+            $this->mqttService->handleCustomerStatusChanged($nextCustomer, 'notified');
+            
+            // Send push notification to customer's mobile app
+            $fcmService = app(\App\Services\FcmService::class);
+            $serviceName = $nextCustomer->service_names_string ?? 'Service';
+            $fcmService->sendQueueNotification(
+                $nextCustomer->id,
+                $nextCustomer->customer_name,
+                $serviceName
+            );
+            
+            // Log the notification
+            \Log::info("Notified next customer in queue", [
+                'next_customer_id' => $nextCustomer->id,
+                'next_customer_name' => $nextCustomer->customer_name,
+                'barber_id' => $currentQueueEntry->barber_id,
+                'current_customer_id' => $currentQueueEntry->id,
+                'current_customer_name' => $currentQueueEntry->customer_name,
+                'notification_sent' => true,
+            ]);
+        }
     }
 
     /**
@@ -623,7 +810,7 @@ class QueueService
         } catch (\Throwable $e) {
             // fail-safe: avoid breaking main flow on MQTT issues
         }
-
+        
         return $queueEntry;
     }
 
@@ -655,7 +842,6 @@ class QueueService
             'estimated_wait_time' => $estimatedWaitTime,
             'max_capacity' => $this->calculateMaxCapacity($locationId),
             'is_accepting_walk_ins' => $this->acceptsWalkIns($locationId),
-            'is_accepting_appointments' => $this->acceptsAppointments($locationId),
             'is_operating' => $location->isCurrentlyOpen(),
         ];
     }
@@ -723,7 +909,7 @@ class QueueService
     public function getQueueEntriesByBarber(int $barberId): Collection
     {
         return QueueEntry::where('barber_id', $barberId)
-            ->whereIn('status', ['notified', 'confirmed', 'in_progress'])
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->with(['service', 'customer', 'location'])
             ->orderBy('position')
             ->get();
@@ -731,19 +917,23 @@ class QueueService
 
     /**
      * Get available barbers for a location, optionally filtered by services.
+     * Now considers both availability enum and active shift schedules.
      */
     public function getAvailableBarbers(int $locationId, array $serviceIds = []): Collection
     {
-        // Base: barbers linked to location and currently AVAILABLE
-        $query = Barber::whereHas('user', function ($query) use ($locationId) {
-            $query->whereHas('locations', function ($locationQuery) use ($locationId) {
-                $locationQuery->where('location_id', $locationId);
+        // Get available barbers (considering both availability enum and shift schedules)
+        $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId);
+        
+        // If service filtering is needed, filter by services
+        if (!empty($serviceIds)) {
+            $availableBarbers = $availableBarbers->filter(function ($barber) use ($serviceIds) {
+                // Add service filtering logic here if needed
+                // For now, return all available barbers
+                return true;
             });
-        })
-            ->where('availability', BarberAvailability::AVAILABLE);
-
-
-        return $query->get();
+        }
+        
+        return $availableBarbers;
     }
 
     /**

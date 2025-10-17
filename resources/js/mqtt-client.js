@@ -14,6 +14,7 @@ class MqttClient {
         this.config = {
             ...MQTT_CONFIG.connection,
             ...config,
+            clientId: config.clientId || `mqttjs_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).substr(2, 5)}`, // Unique client ID
         };
 
         // Connection state
@@ -30,6 +31,7 @@ class MqttClient {
         this.currentLocationId = this.getCurrentLocationId();
         this.currentCustomerId = this.getCurrentCustomerId();
         this.notificationPermission = null;
+        this.hasSubscribedToTopics = false; // Track if topics have been subscribed
 
         // Hook system
         this.hooks = {
@@ -85,10 +87,11 @@ class MqttClient {
                     reject(new Error('Connection timeout'));
                 }, this.config.connectTimeout);
 
-                this.client.on('connect', () => {
-                    clearTimeout(timeout);
-                    this.isConnected = true;
-                    this.reconnectAttempts = 0;
+        this.client.on('connect', () => {
+            clearTimeout(timeout);
+            this.isConnected = true;
+            this.reconnectAttempts = 0;
+            console.log('✅ MQTT connected successfully');
                     this.isReconnecting = false;
                     this.triggerHooks('connect', [this, false]);
                     this.processMessageQueue();
@@ -98,6 +101,7 @@ class MqttClient {
 
                 this.client.on('error', (error) => {
                     clearTimeout(timeout);
+                    console.error('❌ MQTT connection error:', error);
                     this.triggerHooks('error', [this, error]);
                     reject(error);
                 });
@@ -127,6 +131,7 @@ class MqttClient {
         });
 
         this.client.on('message', (topic, message, packet) => {
+            console.log('📨 MQTT client received raw message:', topic, message.toString());
             this.handleMessage(topic, message, packet);
         });
     }
@@ -149,15 +154,19 @@ class MqttClient {
     handleMessage(topic, message, packet) {
         try {
             const data = JSON.parse(message.toString());
+            console.log('🔧 Parsed MQTT message data:', data);
 
             // Extract event type from data or topic
             const eventType = data.event_type || this.extractEventTypeFromTopic(topic);
+            console.log('🔧 Event type:', eventType);
 
             // Handle notifications for important events
             this.handleNotifications(eventType, data);
 
             // Trigger hooks for other components
+            console.log('🔧 Triggering message hooks...');
             this.triggerHooks('message', [this, topic, data, packet.qos, packet.retain]);
+            console.log('✅ Message hooks triggered');
         } catch (error) {
             console.error('Failed to parse MQTT message:', error);
             this.triggerHooks('error', [this, error]);
@@ -198,7 +207,8 @@ class MqttClient {
      * Subscribe to all relevant topics for current location and customer
      */
     subscribeToTopics() {
-        if (!this.isConnected) {
+        // Check if we've already subscribed to avoid duplicates
+        if (this.hasSubscribedToTopics) {
             return;
         }
 
@@ -222,7 +232,7 @@ class MqttClient {
         // Subscribe to all topics at once
         if (topics.length > 0) {
             this.subscribeMultiple(topics);
-            // Subscribed to topics
+            this.hasSubscribedToTopics = true; // Mark as subscribed to prevent duplicates
         }
     }
 
@@ -247,9 +257,12 @@ class MqttClient {
                 console.error('Failed to subscribe to topics:', error);
                 this.triggerHooks('error', [this, error]);
             } else {
+                console.log('✅ Successfully subscribed to topics:', Object.keys(mqttTopics));
+                console.log('📋 Topics being subscribed:', Object.keys(mqttTopics));
                 topics.forEach(({ topic }) => {
                     this.subscribedTopics.add(topic);
                 });
+                console.log('📋 All subscribed topics:', Array.from(this.subscribedTopics));
             }
         });
 
@@ -541,9 +554,14 @@ class MqttClient {
     }
 }
 
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-    window.mqttClient = new MqttClient();
-});
+// Export to global scope for use in other scripts
+window.MqttClient = MqttClient;
+
+// Don't auto-create client - let schedule-interactions.js handle it with proper location ID
+// document.addEventListener('DOMContentLoaded', () => {
+//     if (!window.mqttClient) {
+//         window.mqttClient = new MqttClient();
+//     }
+// });
 
 export default MqttClient;

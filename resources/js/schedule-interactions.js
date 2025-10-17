@@ -97,9 +97,13 @@ class ScheduleInteractions {
         this.setupDeleteHandlers();
         this.setupDragAndDrop();
         this.setupCancelledModal();
+        this.setupNoShowsModal();
+        this.setupDropdownHandlers();
         this.setupPolling();
         this.setupServiceBarberFiltering();
         this.setupJoinQueueForm();
+        this.setupStartServiceButtons();
+        this.setupCleanupButton();
     }
 
     setupDateNavigation() {
@@ -225,28 +229,43 @@ class ScheduleInteractions {
             document.querySelectorAll('.qs-status-menu').forEach((m) => m.classList.add('hidden'));
         });
 
-        // Status selection
-        document.querySelectorAll('.qs-status-menu button').forEach((item) => {
-            item.onclick = async (e) => {
-                const status = e.currentTarget.getAttribute('data-status');
-                const card = e.currentTarget.closest('.qs-booking');
+        // Complete button handler
+        document.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('complete-btn')) {
+                const status = e.target.getAttribute('data-status');
+                const card = e.target.closest('.qs-booking');
                 const id = this.getQueueEntryId(card);
                 if (!id) return;
 
                 // Optimistic color update
                 this.applyStatusColor(card, status);
-                card.querySelector('.qs-status-menu')?.classList.add('hidden');
 
                 try {
-                    await fetch(`${this.baseUrl}/queue/entries/${id}/status`, {
+                    const response = await fetch(`${this.baseUrl}/queue/entries/${id}/status`, {
                         method: 'PATCH',
                         headers: this.jsonHeaders(),
                         body: JSON.stringify({ status }),
                     });
+                    
+                    if (response.ok) {
+                        // Update button appearance
+                        e.target.classList.remove('bg-green-500');
+                        e.target.classList.add('bg-gray-400');
+                        e.target.textContent = '✓';
+                        e.target.disabled = true;
+                        
+                        // Refresh the schedule grid to show updated status
+                        setTimeout(() => {
+                            this.refreshScheduleGrid();
+                        }, 300);
+                    } else {
+                        alert('Failed to update status');
+                    }
                 } catch (err) {
+                    console.error('Error updating status:', err);
                     alert('Failed to update status');
                 }
-            };
+            }
         });
     }
 
@@ -388,6 +407,136 @@ class ScheduleInteractions {
         }
     }
 
+    setupNoShowsModal() {
+        // View no shows modal
+        const toggleBtn = document.getElementById('qsToggleNoShows');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                this.loadNoShows();
+                const dlg = document.getElementById('noShowsModal');
+                if (dlg?.showModal) dlg.showModal();
+            });
+        }
+    }
+
+    async loadNoShows() {
+        try {
+            const response = await fetch(`${this.apiBase}/queue/no-shows?date=${this.currentDate.toISOString().split('T')[0]}&location_id=${this.locationId}`, {
+                method: 'GET',
+                headers: this.jsonHeaders()
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to load no shows');
+            }
+
+            const data = await response.json();
+            this.renderNoShows(data.no_shows);
+        } catch (error) {
+            console.error('Error loading no shows:', error);
+            document.getElementById('noShowsContent').innerHTML = '<div class="text-sm text-red-600">Error loading no shows</div>';
+        }
+    }
+
+    renderNoShows(noShows) {
+        const content = document.getElementById('noShowsContent');
+        
+        if (!noShows || noShows.length === 0) {
+            content.innerHTML = '<div class="text-sm text-gray-600">No no-shows for this day.</div>';
+            return;
+        }
+
+        const table = `
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="text-left text-gray-600">
+                        <th class="py-2">Customer</th>
+                        <th class="py-2">Phone</th>
+                        <th class="py-2">Service</th>
+                        <th class="py-2">Barber</th>
+                        <th class="py-2">Scheduled Time</th>
+                        <th class="py-2">Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${noShows.map(entry => `
+                        <tr class="border-t">
+                            <td class="py-2">${entry.customer_name}</td>
+                            <td class="py-2">${entry.customer_phone || 'N/A'}</td>
+                            <td class="py-2">${entry.service_names_string || 'N/A'}</td>
+                            <td class="py-2">${entry.barber_name}</td>
+                            <td class="py-2">${entry.scheduled_start_time ? new Date(entry.scheduled_start_time).toLocaleTimeString() : 'N/A'}</td>
+                            <td class="py-2">${new Date(entry.created_at).toLocaleString()}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+        
+        content.innerHTML = table;
+    }
+
+    setupDropdownHandlers() {
+        // Handle dropdown visibility
+        document.addEventListener('click', (e) => {
+            // Close all dropdowns when clicking outside
+            if (!e.target.closest('.dropdown-trigger')) {
+                document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                    menu.classList.add('hidden');
+                });
+            }
+        });
+
+        // Handle dropdown toggle
+        document.querySelectorAll('.dropdown-trigger button').forEach(button => {
+            button.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const menu = button.parentElement.querySelector('.dropdown-menu');
+                const isHidden = menu.classList.contains('hidden');
+                
+                // Close all other dropdowns
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                
+                // Toggle current dropdown
+                if (isHidden) {
+                    menu.classList.remove('hidden');
+                }
+            });
+        });
+
+        // Handle status change buttons
+        document.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('status-change-btn')) {
+                const entryId = e.target.dataset.entryId;
+                const newStatus = e.target.dataset.status;
+                
+                try {
+                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
+                        method: 'PATCH',
+                        headers: this.jsonHeaders(),
+                        body: JSON.stringify({ status: newStatus })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Failed to update status');
+                    }
+
+                    // Close dropdown
+                    e.target.closest('.dropdown-menu').classList.add('hidden');
+                    
+                    // Refresh the queue display
+                    this.updateQueueDisplay();
+                    
+                    // Show success message
+                    this.showMessage(`Customer marked as ${newStatus.replace('_', ' ')}`, 'success');
+                } catch (error) {
+                    console.error('Error updating status:', error);
+                    this.showMessage('Failed to update customer status', 'error');
+                }
+            }
+        });
+    }
+
     setupPolling() {
         // Polling to refresh queues (placeholder)
         setInterval(() => {
@@ -416,16 +565,19 @@ class ScheduleInteractions {
 
     applyStatusColor(card, status) {
         const colorClasses = {
-            waiting: 'bg-yellow-200',
-            notified: 'bg-blue-100',
-            in_progress: 'bg-purple-200',
-            completed: 'bg-green-600',
+            waiting: '', // No background for waiting
+            notified: '', // No background for notified
+            confirmed: '', // No background for confirmed
+            in_progress: 'bg-yellow-500',
+            completed: 'bg-green-500',
             cancelled: 'bg-gray-400',
             no_show: 'bg-red-500',
         };
-        const newColor = colorClasses[status] || 'bg-yellow-200';
+        const newColor = colorClasses[status] || '';
         card.className = card.className.replace(/bg-[^\s]+/g, '');
-        card.classList.add(newColor);
+        if (newColor) {
+            card.classList.add(newColor);
+        }
     }
 
     createQueueCard(data) {
@@ -447,8 +599,6 @@ class ScheduleInteractions {
 				<button data-status="notified" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Notified</button>
 				<button data-status="in_progress" class="block w-full text-left px-2 py-1 hover:bg-gray-100">In Progress</button>
 				<button data-status="completed" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Completed</button>
-				<button data-status="cancelled" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Cancelled</button>
-				<button data-status="no_show" class="block w-full text-left px-2 py-1 hover:bg-gray-100">No Show</button>
 			</div>
 			<button class="qs-delete absolute top-1 right-1 text-red-600">×</button>
 		`;
@@ -456,46 +606,114 @@ class ScheduleInteractions {
     }
 
     /**
+     * Refresh the schedule grid without page reload
+     */
+    refreshScheduleGrid() {
+        // Get current URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const locationId = urlParams.get('location_id');
+        const date = urlParams.get('date') || new Date().toISOString().split('T')[0];
+        
+        // Fetch updated schedule data
+        fetch(`/queue-and-schedule?location_id=${locationId}&date=${date}&ajax=1`, {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            // Find the schedule grid container and replace its content
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = html;
+            
+            // Extract the schedule grid content - try multiple selectors
+            const newScheduleGrid = tempDiv.querySelector('.qs-schedule-grid') || tempDiv.querySelector('#schedule-grid') || tempDiv.querySelector('.schedule-grid');
+            const currentScheduleGrid = document.querySelector('.qs-schedule-grid') || document.querySelector('#schedule-grid') || document.querySelector('.schedule-grid');
+            
+            if (newScheduleGrid && currentScheduleGrid) {
+                currentScheduleGrid.innerHTML = newScheduleGrid.innerHTML;
+                
+                // Re-initialize event handlers for the new content
+                this.setupScheduleInteractions();
+            } else {
+                console.error('Could not find schedule grid elements');
+            }
+        })
+        .catch(error => {
+            console.error('Error refreshing schedule grid:', error);
+            // Fallback: reload the page
+            console.log('Falling back to page reload...');
+            window.location.reload();
+        });
+    }
+
+    /**
      * Initialize MQTT connection and manager
      */
-    async initializeMqtt() {
+    async initializeMqtt(retryCount = 0) {
+        // Prevent multiple initialization
+        if (this.mqttInitialized) {
+            return;
+        }
         try {
+            // Prevent multiple initializations
+            if (this.mqttManager) {
+                return;
+            }
+
             // Get location ID from DOM
             const locationElement = document.getElementById('qsSidebar');
             const locationId = locationElement?.getAttribute('data-location-id');
 
             if (!locationId) {
-                console.warn('No location ID found for MQTT initialization');
+                console.error('Location ID not found');
                 return;
             }
-
-            console.log('Initializing MQTT for location:', locationId);
 
             // Check if MQTT modules are available
-            if (typeof MqttClient === 'undefined' || typeof MqttManager === 'undefined') {
-                console.warn('MQTT modules not available, skipping MQTT initialization');
+            if (typeof window.MqttClient === 'undefined' || typeof window.MqttManager === 'undefined') {
+                if (retryCount < 5) {
+                    setTimeout(() => this.initializeMqtt(retryCount + 1), 1000);
+                } else {
+                    console.error('MQTT modules failed to load after 5 attempts. Please refresh the page.');
+                }
                 return;
             }
 
-            // Initialize MQTT client
-            this.mqttClient = new MqttClient({
-                host: 'localhost',
-                port: 9002,
-                protocol: 'ws',
-            });
+            // Create the global MQTT client with proper location ID (only if not exists and not connected)
+            if (!window.mqttClient || !window.mqttClient.isConnected) {
+                if (window.mqttClient && !window.mqttClient.isConnected) {
+                    window.mqttClient.disconnect();
+                }
+                window.mqttClient = new window.MqttClient(parseInt(locationId, 10));
+            }
+            
+            this.mqttClient = window.mqttClient;
 
-            // Initialize MQTT manager with UI update handlers
-            this.mqttManager = new MqttManager({
-                locationId: parseInt(locationId, 10),
-                autoUpdateUI: true,
-                onCustomerAdded: (data) => this.handleCustomerAdded(data),
-                onCustomerLeft: (data) => this.handleCustomerLeft(data),
-                onQueueStatusUpdated: (data) => this.handleQueueStatusUpdated(data),
-            });
+            // Initialize MQTT manager with UI update handlers (only if not already created)
+            if (!window.mqttManager) {
+                this.mqttManager = new window.MqttManager({
+                    locationId: parseInt(locationId, 10),
+                    autoUpdateUI: true,
+                    onCustomerAdded: (data) => this.handleCustomerAdded(data),
+                    onCustomerLeft: (data) => this.handleCustomerLeft(data),
+                    onCustomerStatusChanged: (data) => this.handleCustomerStatusChanged(data),
+                    onQueueStatusUpdated: (data) => this.handleQueueStatusUpdated(data),
+                });
+                window.mqttManager = this.mqttManager; // Store globally
+            } else {
+                this.mqttManager = window.mqttManager;
+            }
 
-            // Connect to MQTT broker
-            await this.mqttClient.connect();
-            console.log('MQTT connected successfully');
+            // Connect to MQTT broker if not already connected
+            if (!this.mqttClient.isConnected) {
+                await this.mqttClient.connect();
+            }
+            
+            // Mark as initialized
+            this.mqttInitialized = true;
         } catch (error) {
             console.error('Failed to initialize MQTT:', error);
         }
@@ -505,17 +723,41 @@ class ScheduleInteractions {
      * Handle customer added event
      */
     handleCustomerAdded(data) {
-        console.log('Customer added:', data);
         // Update queue length and wait time
         this.updateQueueDisplay(data);
+        
+        // Also refresh the schedule grid to show updated queue numbers
+        setTimeout(() => {
+            this.refreshScheduleGrid();
+        }, 300);
     }
 
     /**
      * Handle customer left event
      */
     handleCustomerLeft(data) {
-        console.log('Customer left:', data);
         // Update queue length and wait time
+        this.updateQueueDisplay(data);
+        
+        // Also refresh the schedule grid to show updated queue numbers
+        setTimeout(() => {
+            this.refreshScheduleGrid();
+        }, 300);
+    }
+
+    /**
+     * Handle customer status changed event
+     */
+    handleCustomerStatusChanged(data) {
+        // If customer status changed to in_progress or completed, refresh the schedule grid
+        if (data.status === 'in_progress' || data.status === 'completed') {
+            // Small delay to ensure the backend has processed the change
+            setTimeout(() => {
+                this.refreshScheduleGrid();
+            }, 500);
+        }
+        
+        // Update all queue displays
         this.updateQueueDisplay(data);
     }
 
@@ -523,15 +765,58 @@ class ScheduleInteractions {
      * Handle queue status updated event
      */
     handleQueueStatusUpdated(data) {
-        console.log('Queue status updated:', data);
         // Update all queue displays
         this.updateQueueDisplay(data);
+    }
+
+    /**
+     * Update queue customer list for a specific barber
+     */
+    updateQueueCustomerList(barberId, customerList) {
+        // Find the barber's customer list container
+        const barberContainer = document.querySelector(`[data-barber-id="${barberId}"] .qs-customers`);
+        if (!barberContainer) return;
+
+        // Clear existing customers
+        barberContainer.innerHTML = '';
+
+        // Add customers from the list
+        if (Array.isArray(customerList)) {
+            customerList.forEach(customer => {
+                const customerElement = document.createElement('div');
+                customerElement.className = 'qs-customer-item flex items-center justify-between p-2 bg-white border rounded mb-1';
+                const statusDisplay = ['waiting', 'notified', 'confirmed'].includes(customer.status) 
+                    ? `<span class="text-xs text-blue-600 status-badge" data-status="${customer.status}">${customer.status}</span>`
+                    : `<span class="status-badge text-xs px-2 py-1 rounded bg-white border text-gray-700" data-status="${customer.status}">${customer.status}</span>`;
+
+                customerElement.innerHTML = `
+                    <div class="flex items-center space-x-2">
+                        <span class="font-medium text-sm">${customer.customer_name}</span>
+                        ${statusDisplay}
+                        <span class="text-xs text-gray-500">${customer.service_names_string || ''}</span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        ${['waiting', 'notified', 'confirmed'].includes(customer.status) ? 
+                            `<button class="start-service-btn bg-green-500 text-white text-xs px-2 py-1 rounded hover:bg-green-600" 
+                                     data-entry-id="${customer.id}" 
+                                     data-customer-name="${customer.customer_name}" 
+                                     data-service="${customer.service_names_string || ''}">Start</button>` : ''}
+                        ${['waiting', 'notified', 'confirmed'].includes(customer.status) ? 
+                            `<button class="no-show-btn bg-red-500 text-white text-xs px-2 py-1 rounded hover:bg-red-600" 
+                                     data-entry-id="${customer.id}" 
+                                     data-customer-name="${customer.customer_name}">No Show</button>` : ''}
+                    </div>
+                `;
+                barberContainer.appendChild(customerElement);
+            });
+        }
     }
 
     /**
      * Update queue display elements
      */
     updateQueueDisplay(data) {
+        console.log('🔄 ScheduleInteractions.updateQueueDisplay called with:', data);
         // Update global queue length (only if not already set or if explicitly provided)
         if (typeof data.current_queue_length === 'number') {
             const globalQueueElement = document.querySelector(
@@ -579,6 +864,13 @@ class ScheduleInteractions {
             if (barberQueueElement) {
                 barberQueueElement.textContent = data.barber_queue_length;
             }
+        }
+
+        // Update sidebar customer list if provided
+        if (data.queues_for_sidebar && typeof data.queues_for_sidebar === 'object') {
+            Object.entries(data.queues_for_sidebar).forEach(([barberId, customerList]) => {
+                this.updateQueueCustomerList(parseInt(barberId), customerList);
+            });
         }
 
         // Update "any barber" display if shortest queue info is available
@@ -632,6 +924,195 @@ class ScheduleInteractions {
     }
 
     /**
+     * Setup Start Service buttons functionality
+     */
+    setupStartServiceButtons() {
+        // Use event delegation to handle dynamically added buttons
+        document.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('start-service-btn')) {
+                const entryId = e.target.getAttribute('data-entry-id');
+                const customerName = e.target.getAttribute('data-customer-name');
+                const service = e.target.getAttribute('data-service');
+                
+                if (!entryId) return;
+                
+                // Confirm action
+                if (!confirm(`Start service for ${customerName} - ${service}?`)) {
+                    return;
+                }
+                
+                // Disable button and show loading
+                e.target.disabled = true;
+                e.target.textContent = 'Starting...';
+                
+                try {
+                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': this.csrf
+                        },
+                        body: JSON.stringify({
+                            status: 'in_progress'
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            // Update the UI immediately
+                            e.target.textContent = 'Started';
+                            e.target.classList.remove('bg-green-500', 'hover:bg-green-600');
+                            e.target.classList.add('bg-gray-400');
+                            
+                            // Update status badge
+                            const statusBadge = e.target.parentElement.querySelector('.status-badge');
+                            if (statusBadge) {
+                                statusBadge.textContent = 'In Progress';
+                                statusBadge.setAttribute('data-status', 'in_progress');
+                            }
+                            
+                            // Remove the start button after a delay
+                            setTimeout(() => {
+                                e.target.remove();
+                            }, 2000);
+                            
+                            // Move customer to right panel immediately
+                            setTimeout(() => {
+                                this.refreshScheduleGrid();
+                            }, 500);
+                        }
+                    } else {
+                        throw new Error('Failed to start service');
+                    }
+                } catch (error) {
+                    console.error('Error starting service:', error);
+                    e.target.disabled = false;
+                    e.target.textContent = 'Start';
+                    alert('Failed to start service. Please try again.');
+                }
+            } else if (e.target.classList.contains('no-show-btn')) {
+                // Handle No Show button click
+                const entryId = e.target.getAttribute('data-entry-id');
+                const customerName = e.target.getAttribute('data-customer-name');
+                
+                if (!entryId) return;
+                
+                // Confirm action
+                if (!confirm(`Mark ${customerName} as No Show?`)) {
+                    return;
+                }
+                
+                // Disable button and show loading
+                e.target.disabled = true;
+                e.target.textContent = 'Processing...';
+                
+                try {
+                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': this.csrf
+                        },
+                        body: JSON.stringify({
+                            status: 'no_show'
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        if (result.success) {
+                            // Update the UI immediately
+                            e.target.textContent = 'No Show';
+                            e.target.classList.remove('bg-red-500', 'hover:bg-red-600');
+                            e.target.classList.add('bg-gray-400');
+                            
+                            // Update status badge
+                            const statusBadge = e.target.parentElement.querySelector('.status-badge');
+                            if (statusBadge) {
+                                statusBadge.textContent = 'No Show';
+                                statusBadge.setAttribute('data-status', 'no_show');
+                            }
+                            
+                            // Remove the buttons after a delay
+                            setTimeout(() => {
+                                e.target.remove();
+                                const startBtn = e.target.parentElement.querySelector('.start-service-btn');
+                                if (startBtn) startBtn.remove();
+                            }, 2000);
+                            
+                            // Refresh the schedule grid
+                            setTimeout(() => {
+                                this.refreshScheduleGrid();
+                            }, 500);
+                        }
+                    } else {
+                        throw new Error('Failed to mark as no show');
+                    }
+                } catch (error) {
+                    console.error('Error marking as no show:', error);
+                    e.target.disabled = false;
+                    e.target.textContent = 'No Show';
+                    alert('Failed to mark as no show. Please try again.');
+                }
+            }
+        });
+    }
+
+    /**
+     * Setup Cleanup Queue button functionality
+     */
+    setupCleanupButton() {
+        const cleanupBtn = document.getElementById('cleanupQueueBtn');
+        const cleanupMsg = document.getElementById('cleanupMsg');
+        
+        if (!cleanupBtn) return;
+        
+        cleanupBtn.addEventListener('click', async () => {
+            // Confirm action
+            if (!confirm('Are you sure you want to clean up old queue entries? This will mark old waiting customers as no-show.')) {
+                return;
+            }
+            
+            // Disable button and show loading
+            cleanupBtn.disabled = true;
+            cleanupBtn.textContent = '🧹 Cleaning...';
+            cleanupMsg.textContent = 'Cleaning up old queue entries...';
+            
+            try {
+                const response = await fetch(`${this.apiBase}/queue/cleanup-end-of-day`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': this.csrf
+                    }
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    cleanupMsg.textContent = result.message || 'Queue cleaned successfully!';
+                    cleanupMsg.className = 'text-xs text-green-600 mt-1';
+                    
+                    // Refresh the page after a short delay to show updated queue
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    throw new Error('Failed to clean up queue');
+                }
+            } catch (error) {
+                console.error('Error cleaning up queue:', error);
+                cleanupMsg.textContent = 'Error cleaning up queue. Please try again.';
+                cleanupMsg.className = 'text-xs text-red-600 mt-1';
+            } finally {
+                // Re-enable button
+                cleanupBtn.disabled = false;
+                cleanupBtn.textContent = '🧹 Clean Up Queue (Remove Old Entries)';
+            }
+        });
+    }
+
+    /**
      * Setup Join Queue form functionality
      */
     setupJoinQueueForm() {
@@ -662,6 +1143,12 @@ class ScheduleInteractions {
             // Validation
             if (!customerName) {
                 msgElement.textContent = 'Please enter a name';
+                msgElement.className = 'text-xs text-red-600';
+                return;
+            }
+
+            if (!customerPhone) {
+                msgElement.textContent = 'Phone number is required';
                 msgElement.className = 'text-xs text-red-600';
                 return;
             }
@@ -886,6 +1373,29 @@ class ScheduleInteractions {
         const hh = String(h).padStart(2, '0');
         const mi = String(m).padStart(2, '0');
         return `${yyyy}-${mm}-${dd} ${hh}:${mi}:00`;
+    }
+
+    /**
+     * Show a message to the user
+     */
+    showMessage(message, type = 'info') {
+        // Create a temporary message element
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `fixed top-4 right-4 px-4 py-2 rounded shadow-lg z-50 ${
+            type === 'success' ? 'bg-green-500 text-white' : 
+            type === 'error' ? 'bg-red-500 text-white' : 
+            'bg-blue-500 text-white'
+        }`;
+        messageDiv.textContent = message;
+        
+        document.body.appendChild(messageDiv);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            if (messageDiv.parentNode) {
+                messageDiv.parentNode.removeChild(messageDiv);
+            }
+        }, 3000);
     }
 }
 

@@ -33,7 +33,7 @@
         <ul class="space-y-2 px-4">
             @can('view_queues')
             <li>
-                <a href="#" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200">
+                <a href="{{ route('queue-and-schedule') }}" class="flex items-center px-3 py-3 text-gray-300 hover:text-white transition-colors duration-200 {{ request()->routeIs('queue-and-schedule') ? 'bg-blueberry text-white' : '' }}">
                 <i class="fa-solid fa-clock-rotate-left mr-3"></i>
                     {{ __('Queues') }}
                 </a>

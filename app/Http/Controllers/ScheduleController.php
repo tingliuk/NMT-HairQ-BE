@@ -15,7 +15,7 @@ use Illuminate\View\View;
 class ScheduleController extends Controller
 {
     /**
-     * Day schedule view (08:00 - 18:00, 15-min slots)
+     * Day schedule view (08:00 - 18:00, 10-min slots)
      * Query params: ?location_id=1&date=2025-04-09
      */
     public function index(Request $request): View
@@ -49,7 +49,7 @@ class ScheduleController extends Controller
         // working window constants
         $workStart = $day->copy()->setTime(8, 0, 0);  // 08:00
         $workEnd = $day->copy()->setTime(18, 0, 0);   // 18:00
-        $slotMinutes = 15;
+        $slotMinutes = 10;
         $totalMinutes = $workStart->diffInMinutes($workEnd);
         $slotsCount = intdiv($totalMinutes, $slotMinutes);
 
@@ -93,24 +93,6 @@ class ScheduleController extends Controller
                     'ends_at' => $sEnd,
                 ];
             }
-        } else {
-            // fallback: full-day working hours for displayed barbers
-            foreach ($barbers as $b) {
-                $barberShiftWindows[$b->id][] = [
-                    'starts_at' => $workStart->copy(),
-                    'ends_at' => $workEnd->copy(),
-                ];
-            }
-        }
-
-        // Temporary UI requirement: make one barber work extended hours to include queue entries
-        // Choose the first barber in the list if available
-        $firstBarber = $barbers->first();
-        if ($firstBarber) {
-            $barberShiftWindows[$firstBarber->id] = [[
-                'starts_at' => $day->copy()->setTime(8, 0, 0),
-                'ends_at' => $day->copy()->setTime(18, 0, 0),
-            ]];
         }
 
         // bookings disabled for queue-only mode
@@ -134,7 +116,7 @@ class ScheduleController extends Controller
                     ->orWhereDate('scheduled_time', $day->toDateString())
                     ->orWhereDate('created_at', $day->toDateString()); // also include today's walk-ins
             })
-            ->whereIn('status', ['waiting','notified','confirmed','in_progress'])
+            ->whereIn('status', ['in_progress','completed','cancelled','no_show'])
             ->with('barber', 'customer')
             ->orderBy('barber_id', 'asc')  // ✅ Add this: Group by barber first
             ->orderBy('position', 'asc')   // ✅ Add this: Then by position within each barber
@@ -176,8 +158,8 @@ class ScheduleController extends Controller
             foreach ($barberShiftWindows[$barber->id] ?? [] as $w) {
                 $sIdx = $slotIndex($w['starts_at']);
                 $eIdx = $slotIndex($w['ends_at']);
-                // mark from sIdx to eIdx-1 as working
-                for ($i = $sIdx; $i < $eIdx; $i++) {
+                // mark from sIdx to eIdx as working (inclusive of last slot)
+                for ($i = $sIdx; $i <= $eIdx; $i++) {
                     if (isset($mask[$i])) {
                         $mask[$i] = true;
                     }
@@ -193,7 +175,7 @@ class ScheduleController extends Controller
             }
             $sIdx = $slotIndex($start);
             $eIdx = $slotIndex($end);
-            // compute span properly: number of 15-min slots
+            // compute span properly: number of 10-min slots
             $minutes = max(1, round($start->diffInMinutes($end)));
             $span = max(1, (int) ceil($minutes / $slotMinutes));
             // clamp
@@ -222,17 +204,36 @@ class ScheduleController extends Controller
         // if not assigned we can try to estimate and put into a "unassigned" column or into the barber with earliest available spot.
         foreach ($queues as $qEntry) {
             $assignedBarberId = $qEntry->barber_id;
-            // compute estimated start/end times — prefer estimated_start_time, fallback to scheduled_time or created_at
-            $start = $qEntry->estimated_start_time ? Carbon::parse($qEntry->estimated_start_time, $tz) :
-                ($qEntry->scheduled_time ? Carbon::parse($qEntry->scheduled_time, $tz) : Carbon::parse($qEntry->created_at, $tz));
-            $end = $start->copy()->addMinutes($qEntry->total_duration ?? $qEntry->getTotalDurationAttribute());
+            
+            // For right panel: show time from in_progress to completed
+            if ($qEntry->status === 'in_progress') {
+                // Use actual_start_time if available, otherwise current time
+                $start = $qEntry->actual_start_time ? Carbon::parse($qEntry->actual_start_time, $tz) : now($tz);
+                $end = $start->copy()->addMinutes($qEntry->total_duration ?? $qEntry->getTotalDurationAttribute());
+            } elseif (in_array($qEntry->status, ['completed', 'cancelled', 'no_show'])) {
+                // For completed/cancelled/no_show: show from actual_start_time to actual_end_time
+                $start = $qEntry->actual_start_time ? Carbon::parse($qEntry->actual_start_time, $tz) : Carbon::parse($qEntry->created_at, $tz);
+                $end = $qEntry->actual_end_time ? Carbon::parse($qEntry->actual_end_time, $tz) : $start->copy()->addMinutes($qEntry->total_duration ?? $qEntry->getTotalDurationAttribute());
+            } else {
+                // Fallback for any other status
+                $start = Carbon::parse($qEntry->created_at, $tz);
+                $end = $start->copy()->addMinutes($qEntry->total_duration ?? $qEntry->getTotalDurationAttribute());
+            }
+            // Set color based on status
+            $statusColors = [
+                'in_progress' => 'bg-yellow-500',
+                'completed' => 'bg-green-500',
+                'cancelled' => 'bg-gray-400',
+                'no_show' => 'bg-red-500',
+            ];
+            
             $meta = [
                 'type' => 'queue',
                 'title' => $qEntry->customer_name,
                 'service_text' => implode(', ', $qEntry->service_names ?? $qEntry->service_names_string ?? []),
                 'phone' => $qEntry->customer_phone,
                 'status' => $qEntry->status,
-                'color' => 'bg-pink-400', // queue color per UI requirement
+                'color' => $statusColors[$qEntry->status] ?? 'bg-blue-200', // Default color for unknown status
             ];
             if ($assignedBarberId && isset($occupancy[$assignedBarberId])) {
                 // Place in assigned barber's column
@@ -313,9 +314,18 @@ class ScheduleController extends Controller
             }
         }
 
+        // Get active queue entries for sidebar (waiting, notified, confirmed)
+        $activeQueues = QueueEntry::query()
+            ->where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed'])
+            ->with('barber', 'customer')
+            ->orderBy('barber_id', 'asc')
+            ->orderBy('position', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->get();
+
         // queues grouped for sidebar (only active ones) with proper service data
-        // ✅ Alternative approach: Group queues by barber_id using Laravel's groupBy
-        $queuesForSidebar = $queues->groupBy('barber_id')->map(function ($barberQueues) {
+        $queuesForSidebar = $activeQueues->groupBy('barber_id')->map(function ($barberQueues) {
             return $barberQueues->map(function ($entry) {
                 // Ensure services are properly formatted
                 if (is_array($entry->services) && !empty($entry->services)) {
@@ -360,14 +370,14 @@ class ScheduleController extends Controller
 
         $serviceMap = Service::pluck('name', 'id');
 
-        // Calculate per-barber queue statistics
+        // Calculate per-barber queue statistics (using active queues)
         $perBarberStats = [];
         foreach ($barbers as $barber) {
-            $barberQueues = $queues->where('barber_id', $barber->id);
-            $queueLength = $barberQueues->count();
+            $barberActiveQueues = $activeQueues->where('barber_id', $barber->id);
+            $queueLength = $barberActiveQueues->count();
             
             // Calculate total wait time for this barber's queue
-            $waitTime = $barberQueues->sum(function($entry) {
+            $waitTime = $barberActiveQueues->sum(function($entry) {
                 return $entry->total_duration; // Use accessor method
             });
             
@@ -379,11 +389,49 @@ class ScheduleController extends Controller
             ];
         }
 
-        // Calculate global statistics
-        $globalQueueLength = $queues->count();
-        $globalWaitTime = $queues->sum(function($entry) {
-            return $entry->total_duration; // Use accessor method
-        });
+        // Calculate global statistics (using active queues)
+        $globalQueueLength = $activeQueues->count();
+        
+        // Global wait time should be the minimum wait time for a new customer joining any barber's queue
+        $globalWaitTime = 0;
+        if ($activeQueues->isNotEmpty()) {
+            $minWaitTime = PHP_INT_MAX;
+            foreach ($barbers as $barber) {
+                $barberActiveQueues = $activeQueues->where('barber_id', $barber->id);
+                if ($barberActiveQueues->isNotEmpty()) {
+                    // Calculate total service time for this barber's queue
+                    $barberTotalTime = $barberActiveQueues->sum(function($entry) {
+                        return $entry->total_duration;
+                    });
+                    $minWaitTime = min($minWaitTime, $barberTotalTime);
+                } else {
+                    // This barber has no queue, so wait time would be 0
+                    $minWaitTime = 0;
+                    break; // No need to check other barbers if one has no queue
+                }
+            }
+            $globalWaitTime = $minWaitTime === PHP_INT_MAX ? 0 : $minWaitTime;
+        }
+
+        // Handle AJAX requests for schedule grid refresh
+        if ($request->ajax()) {
+            return view('queue-and-schedule', [
+                'date' => $day,
+                'location' => Location::find($locationId),
+                'barbers' => $barbers,
+                'slots' => $slots,
+                'occupancy' => $occupancy,
+                'workingMask' => $workingMask,
+                'slotMinutes' => $slotMinutes,
+                'queuesForSidebar' => $queuesForSidebar,
+                'perBarberStats' => $perBarberStats,
+                'globalQueueLength' => $globalQueueLength,
+                'globalWaitTime' => $globalWaitTime,
+                'bookings' => $bookings,
+                'serviceMap' => $serviceMap,
+                'cancelledBookings' => $cancelledBookings,
+            ]);
+        }
 
         return view('queue-and-schedule', [
             'date' => $day,

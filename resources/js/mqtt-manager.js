@@ -21,7 +21,7 @@ class MqttManager {
             onCustomerAdded: options.onCustomerAdded,
             onCustomerLeft: options.onCustomerLeft,
             onCustomerStatusChanged: options.onCustomerStatusChanged,
-            onQueueStatusUpdate: options.onQueueStatusUpdate,
+            onQueueStatusUpdated: options.onQueueStatusUpdated,
             onConnectionStatus: options.onConnectionStatus,
             onError: options.onError,
             ...options,
@@ -29,6 +29,7 @@ class MqttManager {
 
         this.mqttClient = null;
         this.isInitialized = false;
+        this.messageHandlerRegistered = false; // Track if message handler is registered
 
         // Initialize MQTT connection
         this.init();
@@ -75,6 +76,18 @@ class MqttManager {
      */
     setupMQTT() {
         const mqttClient = window.mqttClient;
+        
+        // Prevent multiple message handlers from being registered globally
+        if (window.mqttMessageHandlerRegistered) {
+            console.log('⚠️ Global message handler already registered, skipping to avoid duplicates');
+            return;
+        }
+        
+        if (this.messageHandlerRegistered) {
+            console.log('⚠️ Message handler already registered, skipping to avoid duplicates');
+            return;
+        }
+        
 
         // Update MQTT status if callback provided
         if (this.options.onConnectionStatus) {
@@ -91,39 +104,29 @@ class MqttManager {
 
         // Listen for MQTT messages directly from MqttClient
         mqttClient.registerHook('message', (client, topic, data) => {
-            // Route messages to appropriate handlers based on event type and topic
-            if (
-                data.event_type === 'customer.added' ||
-                topic.includes('/queue/add') ||
-                (topic.includes('/customer/') && topic.includes('/queue/join'))
-            ) {
+            // Route messages to appropriate handlers based on event type
+            if (data.event_type === 'customer.added') {
                 this.handleCustomerAdded(data);
-            } else if (
-                data.event_type === 'customer.left' ||
-                topic.includes('/queue/leave') ||
-                (topic.includes('/customer/') && topic.includes('/queue/leave'))
-            ) {
+            } else if (data.event_type === 'customer.left') {
                 this.handleCustomerLeft(data);
-            } else if (
-                data.event_type === 'customer.status_changed' ||
-                (topic.includes('/customer/') && topic.includes('/queue/status'))
-            ) {
+            } else if (data.event_type === 'customer.status_changed') {
                 this.handleCustomerStatusChanged(data);
-            } else if (
-                data.event_type === 'queue.updated' ||
-                (topic.includes('/queue/status') && !topic.includes('/customer/'))
-            ) {
-                this.handleQueueStatusUpdate(data);
+            } else if (data.event_type === 'queue.updated') {
+                this.handleQueueStatusUpdated(data);
             }
         });
+        
+        // Mark message handler as registered to prevent duplicates
+        this.messageHandlerRegistered = true;
+        window.mqttMessageHandlerRegistered = true; // Global flag
 
         // Ensure subscriptions reflect current location
         try {
-            if (!mqttClient.isSubscribed(`${mqttClient.currentLocationId}/queue/status`)) {
-                mqttClient.subscribeToTopics && mqttClient.subscribeToTopics();
+            if (mqttClient.subscribeToTopics) {
+                mqttClient.subscribeToTopics();
             }
         } catch (e) {
-            // ignore
+            // ignore subscription errors
         }
     }
 
@@ -163,6 +166,36 @@ class MqttManager {
         // Custom callback if provided
         if (this.options.onCustomerLeft) {
             this.options.onCustomerLeft(data);
+        }
+    }
+
+    /**
+     * Handle queue status updated event with automatic UI updates
+     */
+    handleQueueStatusUpdated(data) {
+        // Automatic UI updates based on detected elements
+        if (this.options.autoUpdateUI) {
+            // Update global queue length and wait time
+            if (typeof data.current_queue_length === 'number') {
+                this.updateQueueLength(data.current_queue_length);
+            }
+            if (typeof data.estimated_wait_time === 'number') {
+                this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
+            }
+            
+            // Update individual barber queue lengths if provided
+            if (data.barber_snapshots) {
+                Object.entries(data.barber_snapshots).forEach(([barberId, snapshot]) => {
+                    if (typeof snapshot.queue_length === 'number') {
+                        this.updateQueueLength(snapshot.queue_length, barberId);
+                    }
+                });
+            }
+        }
+
+        // Custom callback if provided
+        if (this.options.onQueueStatusUpdated) {
+            this.options.onQueueStatusUpdated(data);
         }
     }
 

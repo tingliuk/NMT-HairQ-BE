@@ -55,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('/entries/{queueEntry}/reschedule', [BarberQueueController::class, 'reschedule'])->name('entries.reschedule');
         Route::delete('/entries/{queueEntry}', [BarberQueueController::class, 'destroy'])->name('entries.destroy');
         Route::post('/recalculate', [BarberQueueController::class, 'recalculate'])->name('recalculate');
+        Route::post('/cleanup-end-of-day', [BarberQueueController::class, 'cleanupEndOfDay'])->name('cleanup-end-of-day');
         Route::get('/available-barbers', [BarberQueueController::class, 'availableBarbers'])->name('available-barbers');
+        Route::get('/no-shows', [BarberQueueController::class, 'getNoShows'])->name('no-shows');
     });
 });

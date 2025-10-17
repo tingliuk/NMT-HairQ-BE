@@ -5,12 +5,20 @@ $barberCount = $displayBarbers->count();
 <x-app-layout data-current-date="{{ $date->format('Y-m-d') }}" data-location-id="{{ $location->id ?? '' }}">
     <x-slot name="head">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <style>
+            .dropdown-trigger:hover .dropdown-menu {
+                display: block;
+            }
+            .dropdown-menu {
+                display: none;
+            }
+        </style>
     </x-slot>
     <x-slot name="header">
         <div class="flex items-center justify-between">
             <div>
                 <h1 class="text-3xl font-bold text-charcoal">Daily Schedules</h1>
-                <p class="text-gray-600">Check current bookings and queues</p>
+                <p class="text-gray-600">Check current queues</p>
             </div>
             <div class="flex flex-col items-end space-y-1 text-sm">
                 <div class="text-2xl font-semibold">{{ $date->translatedFormat('l F j, Y') }}</div>
@@ -28,7 +36,7 @@ $barberCount = $displayBarbers->count();
 
 <div class="mt-6 grid grid-cols-12 gap-6 items-end">
         {{-- LEFT: Queues sidebar --}}
-        <aside class="col-span-3">
+        <aside class="col-span-4">
             <div class="bg-white rounded-lg p-4 h-[720px] overflow-auto border" id="qsSidebar" data-location-id="{{ $location->id ?? '' }}">
                 <h3 class="text-lg font-semibold mb-2">Current Queues</h3>
                 <div class="flex items-center gap-4 text-sm text-gray-700 mb-3">
@@ -47,7 +55,7 @@ $barberCount = $displayBarbers->count();
                     <div class="text-sm font-medium mb-2">Join the Queue</div>
                     <div class="space-y-2">
                         <input id="jqName" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Customer name">
-                        <input id="jqPhone" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Phone (optional)">
+                        <input id="jqPhone" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Phone (required)" required>
                         <select id="jqService" class="w-full border rounded px-2 py-1 text-sm">
                             <option value="">Select service</option>
                             @foreach(\DB::table('services')->select('name', 'duration_minutes', \DB::raw('MIN(id) as id'))->groupBy('name', 'duration_minutes')->orderBy('name')->get() as $svc)
@@ -61,10 +69,11 @@ $barberCount = $displayBarbers->count();
                             @endforeach
                         </select>
                         <div class="text-xs text-gray-600" id="jqEta">Estimated wait: <span data-wait-time>--</span></div>
-                        <button id="jqJoinBtn" class="w-full bg-pink-500 text-white rounded px-3 py-1 text-sm hover:bg-pink-600">Join Queue</button>
+                        <button id="jqJoinBtn" class="w-full bg-yellow-500 text-white rounded px-3 py-1 text-sm hover:bg-yellow-600">Join Queue</button>
                         <div id="jqMsg" class="text-xs text-gray-600"></div>
                     </div>
                 </div>
+
 
                 @foreach($barbers as $barber)
                     <div class="mb-3" data-barber-id="{{ $barber->id }}">
@@ -85,8 +94,40 @@ $barberCount = $displayBarbers->count();
                                             <span class="text-gray-500"> - {{ $serviceMap[$entry->service_id ?? null] ?? ($entry->service_names_string ?? implode(', ', $entry->service_names ?? [])) }}</span>
                                             <span class="text-gray-400" data-customer-wait-time="{{ $entry->getEstimatedWaitTimeAttribute() }}"> - {{ $entry->getEstimatedWaitTimeAttribute() }} mins wait</span>
                                         </div>
-                                        <div class="ml-2">
-                                            <span class="text-xs px-2 py-1 rounded bg-white border text-gray-700">Q</span>
+                                        <div class="ml-2 flex items-center gap-1">
+                                            @if(in_array($entry->status, ['waiting', 'notified', 'confirmed']))
+                                                <span class="text-xs text-blue-600 status-badge" data-status="{{ $entry->status }}">
+                                                    {{ ucfirst(str_replace('_', ' ', $entry->status)) }}
+                                                </span>
+                                                <button class="text-xs px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 transition-colors start-service-btn" 
+                                                        data-entry-id="{{ $entry->id }}" 
+                                                        data-customer-name="{{ $entry->customer_name }}"
+                                                        data-service="{{ $serviceMap[$entry->service_id ?? null] ?? ($entry->service_names_string ?? implode(', ', $entry->service_names ?? [])) }}">
+                                                    Start
+                                                </button>
+                                                <div class="relative dropdown-trigger">
+                                                    <button class="text-xs px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors" 
+                                                            data-entry-id="{{ $entry->id }}">
+                                                        ⋮
+                                                    </button>
+                                                    <div class="dropdown-menu absolute right-0 mt-1 w-32 bg-white border rounded shadow-lg z-10 hidden">
+                                                        <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
+                                                                data-entry-id="{{ $entry->id }}" 
+                                                                data-status="cancelled">
+                                                            Mark as Cancelled
+                                                        </button>
+                                                        <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
+                                                                data-entry-id="{{ $entry->id }}" 
+                                                                data-status="no_show">
+                                                            Mark as No Show
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            @else
+                                                <span class="text-xs px-2 py-1 rounded bg-white border text-gray-700 status-badge" data-status="{{ $entry->status }}">
+                                                    {{ ucfirst(str_replace('_', ' ', $entry->status)) }}
+                                                </span>
+                                            @endif
                                         </div>
                                     </li>
                                 @endforeach
@@ -98,8 +139,8 @@ $barberCount = $displayBarbers->count();
         </aside>
 
         {{-- RIGHT: schedule grid --}}
-        <main class="col-span-9">
-            <div class="bg-white rounded-lg p-3 shadow-sm">
+        <main class="col-span-8">
+            <div class="bg-white rounded-lg p-3 shadow-sm h-[720px] flex flex-col">
                 {{-- controls matching design: Today / +1week / +1month / Calendar --}}
                 <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center space-x-2">
@@ -120,7 +161,7 @@ $barberCount = $displayBarbers->count();
                 </div>
 
                 {{-- grid header: barber names --}}
-                <div class="overflow-auto border rounded" style="height: 640px;">
+                <div class="overflow-auto border rounded flex-1">
                 <div class="schedule-grid" style="display: grid; grid-template-columns: 80px repeat({{ $displayBarbers->count() }}, 1fr); min-width: 800px;">
                     
                     {{-- Header row: Time column header --}}
@@ -128,10 +169,18 @@ $barberCount = $displayBarbers->count();
                     
                     {{-- Header row: Barber names --}}
                     @foreach($displayBarbers as $barber)
-                        <div class="h-12 border-b border-r p-2 text-center font-semibold bg-gray-50">
-                                    {{ $barber->user->name ?? 'Barber' }}
-                                </div>
-                            @endforeach
+                        @php
+                            // Check if barber is currently working (has any working hours today)
+                            $hasWorkingHours = false;
+                            if (isset($workingMask[$barber->id])) {
+                                $hasWorkingHours = in_array(true, $workingMask[$barber->id]);
+                            }
+                        @endphp
+                        <div class="h-12 border-b border-r p-2 text-center font-semibold {{ $hasWorkingHours ? 'bg-gray-50' : 'bg-gray-300 text-gray-500' }}" 
+                             title="{{ $hasWorkingHours ? 'Barber is working today' : 'Barber is not working today' }}">
+                            {{ $barber->user->name ?? 'Barber' }}
+                        </div>
+                    @endforeach
 
                     {{-- Body rows: Time slots and bookings --}}
                     @foreach($slots as $slotIndex => $slot)
@@ -172,34 +221,25 @@ $barberCount = $displayBarbers->count();
                                          draggable="true">
                                         
                                         <div class="relative p-1 text-xs leading-tight h-full flex flex-col justify-center"
-                                            title="{{ $ev['title'] }} — {{ $ev['service_text'] ?? '' }}">
+                                            title="{{ $ev['title'] }} — {{ $ev['service_text'] ?? '' }} — {{ $ev['phone'] ?? '' }}">
                                             
                                             <div class="text-center">
                                                 <div class="font-medium truncate whitespace-nowrap text-xs">
                                                     {{ $ev['title'] ?? '' }}
-                                                    @if($ev['service_text'] ?? '')
-                                                        <span class="text-xs opacity-75"> - {{ $ev['service_text'] }}</span>
-                                                    @endif
-                                                    @if($isQueue)
-                                                        <span class="ml-1 text-xs bg-yellow-400 text-white px-1 rounded">Q</span>
-                                                    @endif
                                                 </div>
+                                                @if($ev['service_text'] ?? '')
+                                                    <div class="text-xs opacity-75 truncate whitespace-nowrap">
+                                                        {{ $ev['service_text'] }}
+                                                    </div>
+                                                @endif
                                             </div>
 
-                                            {{-- Status menu trigger --}}
-                                            <button class="absolute top-1 right-6 bg-white text-gray-700 border rounded px-1 text-xs leading-none qs-status-trigger opacity-0 hover:opacity-100" title="Change status">⋮</button>
+                                            {{-- Complete button --}}
+                                            <button class="absolute top-1 right-6 bg-green-500 text-white rounded px-1 text-xs leading-none complete-btn opacity-0 hover:opacity-100" title="Mark as completed" data-status="completed">✓</button>
                                             
                                             {{-- Delete button --}}
                                             <button class="absolute top-1 right-1 bg-red-500 text-white rounded px-1 text-xs leading-none qs-delete opacity-0 hover:opacity-100" title="Cancel">✕</button>
                                 </div>
-                                        
-                                        {{-- Status dropdown --}}
-                                        <div class="hidden absolute z-20 right-0 top-6 bg-white border rounded shadow qs-status-menu min-w-max">
-                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="in_progress">In progress</button>
-                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="completed">Completed</button>
-                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="cancelled">Cancelled</button>
-                                            <button class="block w-full text-left px-3 py-1 text-sm hover:bg-gray-100" data-status="no_show">No show</button>
-                        </div>
                                     </div>
                                 @endif
                             </div>
@@ -211,19 +251,25 @@ $barberCount = $displayBarbers->count();
                 {{-- bottom: pagination / legend --}}
                 <div class="mt-3 flex items-center justify-between text-sm text-gray-600">
                                 <div class="flex flex-wrap gap-3 items-center">
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-200 mr-2"></span> Pending</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-500 mr-2"></span> In progress</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-green-500 mr-2"></span> Completed</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-400 mr-2"></span> Cancelled</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-red-500 mr-2"></span> No show</span>
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-pink-400 mr-2"></span> Queue</span>
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Time block</span>
                         <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Outside shift</span>
                     </div>
 
-                    <div>
-                                    <button id="qsToggleCancelled" type="button" class="px-3 py-1 bg-white border rounded">View cancelled</button>
+                    <div class="flex gap-2 justify-end">
+                        <button id="qsToggleCancelled" type="button" class="px-3 py-1 bg-white border rounded">View cancelled</button>
+                        <button id="qsToggleNoShows" type="button" class="px-3 py-1 bg-white border rounded">View no shows</button>
+                        @auth
+                        <button id="cleanupQueueBtn" class="px-3 py-1 bg-white border rounded hover:bg-gray-50 transition-colors text-sm">
+                             Clean Up Queue
+                        </button>
+                        @endauth
                     </div>
+                    @auth
+                    <div id="cleanupMsg" class="text-xs text-gray-600 mt-2"></div>
+                    @endauth
                 </div>
             </div>
         </main>
@@ -263,6 +309,19 @@ $barberCount = $displayBarbers->count();
                     </tbody>
                 </table>
             @endif
+        </div>
+    </dialog>
+
+    {{-- No shows modal --}}
+    <dialog id="noShowsModal" class="p-0 rounded-lg shadow-xl w-full max-w-2xl">
+        <div class="p-4 border-b flex items-center justify-between">
+            <h3 class="text-lg font-semibold">No shows — {{ $date->format('Y-m-d') }}</h3>
+            <form method="dialog"><button class="px-2 py-1 border rounded">Close</button></form>
+        </div>
+        <div class="p-4 max-h-[60vh] overflow-auto">
+            <div id="noShowsContent">
+                <div class="text-sm text-gray-600">Loading no shows...</div>
+            </div>
         </div>
     </dialog>
 
@@ -329,6 +388,15 @@ $barberCount = $displayBarbers->count();
 .bg-no_show { background-color: #ef4444; color: white; }
 .bg-time_block { background-color: #d1d5db; color: #374151; }
 
+/* Status badge colors */
+.status-badge[data-status="waiting"] { background-color: transparent; color: #2563eb; }
+.status-badge[data-status="notified"] { background-color: transparent; color: #2563eb; }
+.status-badge[data-status="confirmed"] { background-color: transparent; color: #2563eb; }
+.status-badge[data-status="in_progress"] { background-color: #f59e0b; color: #92400e; }
+.status-badge[data-status="completed"] { background-color: #6b7280; color: #ffffff; }
+.status-badge[data-status="cancelled"] { background-color: #ef4444; color: #ffffff; }
+.status-badge[data-status="no_show"] { background-color: #9ca3af; color: #ffffff; }
+
 /* Calendar Modal Styles */
 #calendarModal {
     max-width: 400px;
@@ -378,3 +446,5 @@ $barberCount = $displayBarbers->count();
     background-color: #e5e7eb;
 }
 </style>
+
+@vite(['resources/js/mqtt-config.js', 'resources/js/mqtt-client.js', 'resources/js/mqtt-manager.js', 'resources/js/schedule-interactions.js'])

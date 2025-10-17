@@ -13,3 +13,9 @@ Schedule::command('shifts:auto-complete-shifts')
     ->everyMinute()
     ->timezone('Australia/Perth')
     ->withoutOverlapping();
+
+Schedule::command('barbers:sync-availability')
+    ->everyFiveMinutes()
+    ->timezone('Australia/Perth')
+    ->withoutOverlapping();
+

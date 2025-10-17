@@ -17,6 +17,7 @@ class Customer extends Model
         'preferred_barbers',
         'preferred_services',
         'haircut_notes',
+        'fcm_token',
     ];
 
     protected $casts = [
