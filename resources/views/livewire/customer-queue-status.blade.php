@@ -1,22 +1,39 @@
-<div class="max-w-xl mx-auto p-6 bg-white rounded-2xl shadow-xl mt-12 text-center">
-    <h2 class="text-3xl font-bold mb-4">Your Queue Status</h2>
+<div class="max-w-2xl mx-auto p-6 bg-white rounded-2xl shadow-xl mt-12 text-center">
+    <h2 class="text-3xl font-bold mb-4">Queue Status for {{ $barberName }}</h2>
 
-    <p class="text-gray-700 mb-2">Current position in queue:</p>
-    <div class="text-5xl font-extrabold text-lemon mb-4"
-         id="personal-position">
-        {{ $position }}
+    <div class="mb-6">
+        <p class="text-gray-700 mb-1">Your current position:</p>
+        <div class="text-5xl font-extrabold text-lemon" id="personal-position">
+            {{ $position }}
+        </div>
     </div>
 
-    <p class="text-gray-700 mb-2">Estimated waiting time:</p>
-    <div class="text-3xl font-semibold text-gray-900"
-         id="personal-wait-time">
-        {{ $estimatedWait }} min
+    <div class="mb-6">
+        <p class="text-gray-700 mb-1">Estimated waiting time:</p>
+        <div class="text-3xl font-semibold text-gray-900" id="personal-wait-time">
+            {{ $estimatedWait }} min
+        </div>
     </div>
 
-    <div class="mt-6">
+    @if(count($barberQueue) > 0)
+        <div class="text-left mt-8">
+            <h3 class="text-xl font-semibold mb-2">Upcoming Queue:</h3>
+            <ul class="divide-y divide-gray-200 border rounded-lg">
+                @foreach($barberQueue as $entry)
+                    <li class="px-4 py-2 flex justify-between items-center
+                        {{ $entry['id'] == $queueEntry->id ? 'bg-lemon/30 font-bold' : '' }}">
+                        <span>{{ $entry['customer_name'] ?? 'Customer #' . $entry['id'] }}</span>
+                        <span>Position: {{ $loop->index + 1 }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="mt-8">
         <a href="{{ route('customers-booking.dashboard') }}"
            class="px-6 py-3 rounded-xl bg-lemon text-black font-bold hover:bg-yellow-500 transition">
-            Back to Home
+            Back to Dashboard
         </a>
     </div>
 </div>
@@ -24,36 +41,18 @@
 @push('scripts')
     <script>
         console.log('hi');
-
-        document.addEventListener('livewire:load', function () {
-
-            // Wait for window.mqttClient to be initialized and connected
-            const waitForMqttReady = () => {
-                if (window.mqttClient && window.mqttClient.isConnected) {
-                    console.log('MQTT client is ready:', window.mqttClient);
-
-                    // Initialize MqttManager
-                    new MqttManager({
-                        locationId: {{ $location->id ?? 1 }},
-                        customerId: {{ auth()->id() ?? 'null' }},
-                        onQueueUpdate: () => {
-                            console.log("Queue update detected, emitting Livewire event");
-                            Livewire.emit('queueUpdated');
-                        }
-                    });
-                } else {
-                    // Retry in 100ms
-                    setTimeout(waitForMqttReady, 100);
+        // Minimal js per Blade view
+        document.addEventListener('DOMContentLoaded', function() {
+            new MqttManager({
+                locationId: {{ $location->id }},
+                customerId: {{ auth()->id() ?? 'null' }},
+                onMessage: function(topic, data) {
+                    console.log('MQTT message:', topic, data);
+                    if (topic.endsWith('/queue/leave') && data.event_type === 'customer.left') {
+                        Livewire.emit('queueUpdated');
+                    }
                 }
-            };
-
-            waitForMqttReady();
-        });
-
-        // ✅ Listen for simulated events
-        window.addEventListener('mqtt_message', function(e) {
-            console.log("MQTT simulated event received:", e.detail);
-            Livewire.emit('queueUpdated');
+            });
         });
     </script>
 @endpush

@@ -54,8 +54,9 @@ class CustomerBookingController extends Controller
 
         // 🟢 TEST LOGIC: mark customer #26 as completed after 10s
         dispatch(function () {
-            Log::info("🚪 Simulating customer #35 leaving queue");
-            app(\App\Services\QueueService::class)->markAsCompleted(25);
+            Log::info("🚪 Simulating customer #{queueEntry->id} leaving queue");
+            app(QueueService::class)->markAsCompleted(41);
+            app(\App\Services\MqttService::class)->publish('test/topic', ['msg' => 'hello']);
         })->delay(now()->addSeconds(10));
         return $queueEntry;
     }

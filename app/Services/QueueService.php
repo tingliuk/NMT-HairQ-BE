@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Models\Service;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -94,13 +95,14 @@ class QueueService
                 throw new \Exception('Cannot create queue entry for inactive location.');
             }
 
-            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
-                throw new \Exception('This location is not currently accepting walk-ins.');
-            }
-
-            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
-                throw new \Exception('This location is not currently accepting appointments.');
-            }
+            //TODO Uncomment
+//            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
+//                throw new \Exception('This location is not currently accepting walk-ins.');
+//            }
+//
+//            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
+//                throw new \Exception('This location is not currently accepting appointments.');
+//            }
 
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
@@ -122,7 +124,8 @@ class QueueService
                         $services[] = $service;
                         $totalDuration += $service['duration_minutes'] ?? 0;
                     } else {
-                        $serviceModel = Service::find($service);
+                        //$serviceModel = Service::find($service);
+                        $serviceModel = Service::where('id', $service)->first();
                         if ($serviceModel) {
                             $serviceObject = [
                                 'id' => $serviceModel->id,
@@ -137,7 +140,8 @@ class QueueService
                     }
                 }
             } elseif (isset($data['service_id'])) {
-                $serviceModel = Service::find($data['service_id']);
+                //$serviceModel = Service::find($data['service_id']);
+                $serviceModel = Service::where('id', $data['service_id'])->first();
                 if ($serviceModel) {
                     $serviceObject = [
                         'id' => $serviceModel->id,
@@ -525,9 +529,10 @@ class QueueService
      */
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
+        Log::info("Im in markasCompleted #{$queueEntryId}");
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
         $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
-
+        Log::info("markasCompleted is done #{$queueEntryId}");
         return $queueEntry;
     }
 

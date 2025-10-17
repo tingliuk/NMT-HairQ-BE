@@ -51,7 +51,7 @@ class MqttService
         $this->client = new MqttClient(
             config('mqtt.host'),
             config('mqtt.port'),
-            config('mqtt.client_id')
+            config('mqtt.client_id') ?: 'hairq-backend-php-' . uniqid()
         );
     }
 
@@ -69,7 +69,7 @@ class MqttService
             return true;
         } catch (Exception $e) {
             $this->isConnected = false;
-
+            Log::error('MQTT connection error: ' . $e->getMessage());
             return false;
         }
     }
@@ -96,6 +96,7 @@ class MqttService
     {
         try {
             if (! $this->connect()) {
+                Log::error("MQTT: Publish failed");
                 return false;
             }
 
