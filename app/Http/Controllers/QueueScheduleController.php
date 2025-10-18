@@ -12,7 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class ScheduleController extends Controller
+class QueueScheduleController extends Controller
 {
     /**
      * Day schedule view (08:00 - 18:00, 10-min slots)
@@ -99,6 +99,16 @@ class ScheduleController extends Controller
         $bookings = collect();
         $cancelledBookings = collect();
         $bookingBarberIds = collect();
+        
+        // Get cancelled and no-show entries for the right panel (only for today)
+        $cancelledBookings = QueueEntry::query()
+            ->where('location_id', $locationId)
+            ->whereIn('status', ['cancelled', 'no_show'])
+            ->whereDate('created_at', $day->toDateString())
+            ->with(['barber.user', 'customer'])
+            ->orderBy('cancelled_at', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->get();
 
         // Reorder barbers so those with bookings appear first, then others (noop in queue-only mode)
         if ($bookingBarberIds->isNotEmpty()) {
@@ -314,10 +324,10 @@ class ScheduleController extends Controller
             }
         }
 
-        // Get active queue entries for sidebar (waiting, notified, confirmed)
+        // Get active queue entries for sidebar (waiting, notified, confirmed, in_progress)
         $activeQueues = QueueEntry::query()
             ->where('location_id', $locationId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed'])
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->with('barber', 'customer')
             ->orderBy('barber_id', 'asc')
             ->orderBy('position', 'asc')
@@ -370,10 +380,13 @@ class ScheduleController extends Controller
 
         $serviceMap = Service::pluck('name', 'id');
 
-        // Calculate per-barber queue statistics (using active queues)
+        // Calculate per-barber queue statistics (include in_progress)
         $perBarberStats = [];
         foreach ($barbers as $barber) {
-            $barberActiveQueues = $activeQueues->where('barber_id', $barber->id);
+            $barberActiveQueues = \App\Models\QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barber->id)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->get();
             $queueLength = $barberActiveQueues->count();
             
             // Calculate total wait time for this barber's queue
@@ -389,26 +402,24 @@ class ScheduleController extends Controller
             ];
         }
 
-        // Calculate global statistics (using active queues)
-        $globalQueueLength = $activeQueues->count();
-        
-        // Global wait time should be the minimum wait time for a new customer joining any barber's queue
+        // Calculate global queue length INCLUDING in_progress (represents people currently being served)
+        $globalQueueLength = \App\Models\QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->count();
+
+        // Estimated wait for next person to join: minimum total remaining time across barbers,
+        // including customers currently in progress
         $globalWaitTime = 0;
-        if ($activeQueues->isNotEmpty()) {
+        if ($barbers->isNotEmpty()) {
             $minWaitTime = PHP_INT_MAX;
             foreach ($barbers as $barber) {
-                $barberActiveQueues = $activeQueues->where('barber_id', $barber->id);
-                if ($barberActiveQueues->isNotEmpty()) {
-                    // Calculate total service time for this barber's queue
-                    $barberTotalTime = $barberActiveQueues->sum(function($entry) {
-                        return $entry->total_duration;
-                    });
-                    $minWaitTime = min($minWaitTime, $barberTotalTime);
-                } else {
-                    // This barber has no queue, so wait time would be 0
-                    $minWaitTime = 0;
-                    break; // No need to check other barbers if one has no queue
-                }
+                $barberTotalTime = \App\Models\QueueEntry::where('location_id', $locationId)
+                    ->where('barber_id', $barber->id)
+                    ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                    ->get()
+                    ->sum(function($entry) { return $entry->total_duration; });
+
+                $minWaitTime = min($minWaitTime, $barberTotalTime);
             }
             $globalWaitTime = $minWaitTime === PHP_INT_MAX ? 0 : $minWaitTime;
         }

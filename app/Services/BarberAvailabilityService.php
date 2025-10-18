@@ -11,9 +11,9 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * Service for managing barber availability based on shift schedules
  * 
- * This service bridges the gap between:
- * - The shift system (schedules table with start/end times)
- * - The queue system (barbers.availability enum)
+ * This service determines barber availability dynamically from:
+ * - Active shift schedules (schedules table with start/end times)
+ * - Barber status (sick leave, off day from availability enum)
  */
 class BarberAvailabilityService
 {
@@ -172,79 +172,5 @@ class BarberAvailabilityService
         }
         
         return $fromTime; // Available now
-    }
-    
-    /**
-     * Sync barber availability status based on their current shift status
-     * This method can be called periodically to keep availability in sync
-     */
-    public function syncAvailabilityFromShifts(): int
-    {
-        $syncedCount = 0;
-        $now = now();
-        
-        // Get all barbers
-        $barbers = Barber::with('user.locations')->get();
-        
-        foreach ($barbers as $barber) {
-            foreach ($barber->user->locations as $location) {
-                $hasActiveShift = $this->hasActiveShift($barber->id, $location->id, $now);
-                $isOnBreak = $this->isOnBreak($barber->id, $location->id, $now);
-                
-                // Determine availability based on shift status
-                $newAvailability = match (true) {
-                    $isOnBreak => BarberAvailability::BUSY,
-                    $hasActiveShift => BarberAvailability::AVAILABLE,
-                    default => $barber->availability // Keep current status if no shift logic applies
-                };
-                
-                // Update if changed
-                if ($barber->availability !== $newAvailability) {
-                    $barber->update(['availability' => $newAvailability]);
-                    $syncedCount++;
-                }
-            }
-        }
-        
-        return $syncedCount;
-    }
-    
-    /**
-     * Get barber availability summary for a location and time range
-     */
-    public function getAvailabilitySummary(int $locationId, Carbon $from, Carbon $to): array
-    {
-        $barbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-            $q->where('locations.id', $locationId);
-        })->with('user')->get();
-        
-        $summary = [];
-        
-        foreach ($barbers as $barber) {
-            $shifts = $this->getBarberShiftsForDay($barber->id, $locationId, $from);
-            
-            $summary[] = [
-                'barber_id' => $barber->id,
-                'barber_name' => $barber->user->name,
-                'availability_enum' => $barber->availability,
-                'has_shift' => $shifts->isNotEmpty(),
-                'shifts' => $shifts->map(function ($shift) {
-                    return [
-                        'starts_at' => $shift->starts_at,
-                        'ends_at' => $shift->ends_at,
-                        'breaks' => $shift->breaks->map(function ($break) {
-                            return [
-                                'starts_at' => $break->starts_at,
-                                'ends_at' => $break->ends_at,
-                                'type' => $break->type,
-                            ];
-                        }),
-                    ];
-                }),
-                'is_available_now' => $this->isBarberAvailable($barber->id, $locationId),
-            ];
-        }
-        
-        return $summary;
     }
 }

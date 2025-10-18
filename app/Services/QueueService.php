@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use \Illuminate\Database\Eloquent\Collection;
-use App\Enums\BarberAvailability;
 use App\Models\Barber;
 use App\Models\Location;
 use App\Models\QueueEntry;
@@ -271,15 +270,24 @@ class QueueService
                 });
         }
 
-        // CASE 2: No barber assigned -> use minimum wait across all available barbers
+        // CASE 2: No barber assigned -> use minimum wait across all AVAILABLE barbers
+        // If ANY available barber has zero customers, wait time for next joiner is 0.
+        $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId)->pluck('id')->all();
+        if (empty($availableBarbers)) {
+            return 0; // no available barbers
+        }
+
         $entries = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->whereHas('barber', function ($query) use ($locationId) {
-                $query->whereHas('user.locations', function ($q) use ($locationId) {
-                    $q->where('location_id', $locationId);
-                })->where('availability', BarberAvailability::AVAILABLE);
-            })
-                ->get();
+            ->whereIn('barber_id', $availableBarbers)
+            ->get();
+
+        // Quick check: if some available barber id is not present in grouped entries, wait is 0
+        $barbersWithEntries = $entries->pluck('barber_id')->unique()->all();
+        $hasEmptyBarber = count(array_diff($availableBarbers, $barbersWithEntries)) > 0;
+        if ($hasEmptyBarber) {
+            return 0;
+        }
 
         $minWait = $entries->groupBy('barber_id')
             ->map(function ($entries) {
@@ -311,14 +319,14 @@ class QueueService
      */
     public function getPerBarberQueueStats(int $locationId): array
     {
+        // Get available barbers using shift-based availability
+        $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId);
+        $availableBarberIds = $availableBarbers->pluck('id')->toArray();
+        
         // Single query to get all barber stats at once
         $barberStats = QueueEntry::where('location_id', $locationId)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->whereHas('barber', function ($query) use ($locationId) {
-                $query->whereHas('user.locations', function ($q) use ($locationId) {
-                    $q->where('location_id', $locationId);
-                })->where('availability', BarberAvailability::AVAILABLE);
-            })
+            ->whereIn('barber_id', $availableBarberIds)
             ->with(['barber.user'])
             ->get()
             ->groupBy('barber_id')
@@ -333,13 +341,7 @@ class QueueService
             });
 
         // Get all available barbers to ensure we include barbers with no queue
-        $allBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-            $q->where('location_id', $locationId);
-        })
-        ->where('availability', BarberAvailability::AVAILABLE)
-        ->with('user')
-        ->orderBy('id')
-                ->get();
+        $allBarbers = $availableBarbers;
 
         $stats = [];
         foreach ($allBarbers as $barber) {

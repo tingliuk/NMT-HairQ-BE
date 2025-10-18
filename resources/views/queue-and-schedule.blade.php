@@ -6,11 +6,68 @@ $barberCount = $displayBarbers->count();
     <x-slot name="head">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <style>
-            .dropdown-trigger:hover .dropdown-menu {
-                display: block;
+            .dropdown-trigger {
+                position: relative;
             }
+            
             .dropdown-menu {
                 display: none;
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                z-index: 1000;
+                min-width: 120px;
+                max-width: 200px;
+                background: white;
+                border: 1px solid #e5e7eb;
+                border-radius: 6px;
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+                padding: 4px 0;
+                margin-top: 2px;
+            }
+            
+            /* Ensure dropdown stays within the sidebar */
+            #qsSidebar {
+                position: relative;
+                overflow: visible;
+            }
+            
+            #qsSidebar .dropdown-trigger {
+                position: relative;
+            }
+            
+            .dropdown-menu.show {
+                display: block;
+            }
+            
+            .dropdown-menu button {
+                display: block;
+                width: 100%;
+                padding: 8px 12px;
+                text-align: left;
+                border: none;
+                background: none;
+                color: #374151;
+                font-size: 14px;
+                cursor: pointer;
+                transition: background-color 0.15s;
+            }
+            
+            .dropdown-menu button:hover {
+                background-color: #f3f4f6;
+            }
+            
+            .dropdown-menu button:first-child {
+                border-radius: 6px 6px 0 0;
+            }
+            
+            .dropdown-menu button:last-child {
+                border-radius: 0 0 6px 6px;
+            }
+            
+            .dropdown-menu button:only-child {
+                border-radius: 6px;
             }
         </style>
     </x-slot>
@@ -71,6 +128,10 @@ $barberCount = $displayBarbers->count();
                         <div class="text-xs text-gray-600" id="jqEta">Estimated wait: <span data-wait-time>--</span></div>
                         <button id="jqJoinBtn" class="w-full bg-yellow-500 text-white rounded px-3 py-1 text-sm hover:bg-yellow-600">Join Queue</button>
                         <div id="jqMsg" class="text-xs text-gray-600"></div>
+                        <div id="jqDayFullMsg" class="text-xs text-red-600 bg-red-50 p-2 rounded hidden">
+                            <strong>We are fully booked for today!</strong><br>
+                            Please try again tomorrow or contact us for available time slots.
+                        </div>
                     </div>
                 </div>
 
@@ -255,12 +316,11 @@ $barberCount = $displayBarbers->count();
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-green-500 mr-2"></span> Completed</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-400 mr-2"></span> Cancelled</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-red-500 mr-2"></span> No show</span>
-                        <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Outside shift</span>
+                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Outside shift</span>
                     </div>
 
                     <div class="flex gap-2 justify-end">
-                        <button id="qsToggleCancelled" type="button" class="px-3 py-1 bg-white border rounded">View cancelled</button>
-                        <button id="qsToggleNoShows" type="button" class="px-3 py-1 bg-white border rounded">View no shows</button>
+                        <button id="qsToggleCancelled" type="button" class="px-3 py-1 bg-white border rounded">View cancelled & no shows</button>
                         @auth
                         <button id="cleanupQueueBtn" class="px-3 py-1 bg-white border rounded hover:bg-gray-50 transition-colors text-sm">
                              Clean Up Queue
@@ -278,10 +338,10 @@ $barberCount = $displayBarbers->count();
     {{-- Include JavaScript files --}}
     @vite('resources/js/calendar-modal.js')
     @vite('resources/js/schedule-interactions.js')
-    {{-- Cancelled bookings modal --}}
+    {{-- Cancelled bookings modal (only cancelled) --}}
     <dialog id="cancelledModal" class="p-0 rounded-lg shadow-xl w-full max-w-2xl">
         <div class="p-4 border-b flex items-center justify-between">
-            <h3 class="text-lg font-semibold">Cancelled bookings — {{ $date->format('Y-m-d') }}</h3>
+            <h3 class="text-lg font-semibold">Cancelled & No Show bookings — {{ $date->format('Y-m-d') }}</h3>
             <form method="dialog"><button class="px-2 py-1 border rounded">Close</button></form>
         </div>
         <div class="p-4 max-h-[60vh] overflow-auto">
@@ -295,15 +355,41 @@ $barberCount = $displayBarbers->count();
                             <th class="py-2">Customer</th>
                             <th class="py-2">Service</th>
                             <th class="py-2">Barber</th>
+                            <th class="py-2">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($cancelledBookings as $b)
                             <tr class="border-t">
-                                <td class="py-2">{{ optional($b->scheduled_start_time)->format('H:i') }}–{{ optional($b->scheduled_end_time)->format('H:i') }}</td>
+                                <td class="py-2">
+                                    @if($b->estimated_start_time && $b->estimated_end_time)
+                                        {{ $b->estimated_start_time->format('H:i') }}–{{ $b->estimated_end_time->format('H:i') }}
+                                    @else
+                                        {{ $b->created_at->format('H:i') }}
+                                    @endif
+                                </td>
                                 <td class="py-2">{{ $b->customer_name }}</td>
-                                <td class="py-2">{{ $serviceMap[$b->service_id] ?? '' }}</td>
-                                <td class="py-2">{{ $b->barber?->user?->name }}</td>
+                                <td class="py-2">
+                                    @if(is_array($b->services) && !empty($b->services))
+                                        @foreach($b->services as $service)
+                                            @if(is_array($service) && isset($service['name']))
+                                                {{ $service['name'] }}
+                                                @if(!$loop->last), @endif
+                                            @endif
+                                        @endforeach
+                                    @else
+                                        {{ $b->service_names_string ?? 'N/A' }}
+                                    @endif
+                                </td>
+                                <td class="py-2">{{ $b->barber?->user?->name ?? 'N/A' }}</td>
+                                <td class="py-2">
+                                    <span class="inline-flex items-center px-2 py-1 rounded text-xs font-medium
+                                        @if($b->status === 'cancelled') bg-red-100 text-red-800
+                                        @elseif($b->status === 'no_show') bg-red-100 text-red-800
+                                        @else bg-gray-100 text-gray-800 @endif">
+                                        {{ ucfirst(str_replace('_', ' ', $b->status)) }}
+                                    </span>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -384,7 +470,7 @@ $barberCount = $displayBarbers->count();
 .bg-pending { background-color: #fef3c7; color: #92400e; }
 .bg-in_progress { background-color: #f59e0b; color: white; }
 .bg-completed { background-color: #10b981; color: white; }
-.bg-cancelled { background-color: #6b7280; color: white; }
+.bg-cancelled { background-color: #ef4444; color: white; }
 .bg-no_show { background-color: #ef4444; color: white; }
 .bg-time_block { background-color: #d1d5db; color: #374151; }
 
@@ -395,7 +481,7 @@ $barberCount = $displayBarbers->count();
 .status-badge[data-status="in_progress"] { background-color: #f59e0b; color: #92400e; }
 .status-badge[data-status="completed"] { background-color: #6b7280; color: #ffffff; }
 .status-badge[data-status="cancelled"] { background-color: #ef4444; color: #ffffff; }
-.status-badge[data-status="no_show"] { background-color: #9ca3af; color: #ffffff; }
+.status-badge[data-status="no_show"] { background-color: #ef4444; color: #ffffff; }
 
 /* Calendar Modal Styles */
 #calendarModal {

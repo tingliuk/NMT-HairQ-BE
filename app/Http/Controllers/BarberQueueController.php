@@ -7,16 +7,18 @@ use App\Models\Location;
 use App\Models\Service;
 use App\Services\QueueService;
 use App\Services\QueueMqttService;
+use App\Services\BarberAvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 
 class BarberQueueController extends Controller
 {
-	public function __construct(
-		private QueueService $queueService,
-		private QueueMqttService $queueMqttService,
-	) {}
+    public function __construct(
+        private QueueService $queueService,
+        private QueueMqttService $queueMqttService,
+        private BarberAvailabilityService $availabilityService,
+    ) {}
 
 	// Create a new queue entry (walk-in)
 	public function store(Request $request): JsonResponse
@@ -120,7 +122,7 @@ class BarberQueueController extends Controller
 		} elseif ($validated['status'] === 'completed') {
 			$queueEntry = $this->queueService->markAsCompleted($queueEntry->id);
 		} elseif ($validated['status'] === 'cancelled') {
-			$queueEntry = $this->queueService->markAsCancelled($queueEntry->id, 'staff', 'Status changed via admin panel');
+			$queueEntry = $this->queueService->markAsCancelled($queueEntry->id, 'admin', 'Status changed via admin panel');
 		} elseif ($validated['status'] === 'no_show') {
 			$queueEntry = $this->queueService->markAsNoShow($queueEntry->id);
 		} else {
@@ -136,25 +138,6 @@ class BarberQueueController extends Controller
 		]);
 	}
 
-	// Reschedule (change time and/or barber)
-	public function reschedule(Request $request, QueueEntry $queueEntry): JsonResponse
-	{
-		$validated = $request->validate([
-			'barber_id' => ['nullable','exists:barbers,id'],
-			'estimated_start_time' => ['nullable','date'],
-			'total_duration' => ['nullable','integer','min:5','max:480'],
-		]);
-
-		$queueEntry->update($validated);
-
-		$this->queueMqttService->handleCustomerStatusChanged($queueEntry, $queueEntry->status);
-		$this->queueMqttService->handleQueueStatusUpdated(Location::findOrFail($queueEntry->location_id));
-
-		return response()->json([
-			'success' => true,
-			'entry' => $queueEntry->fresh(['barber','customer']),
-		]);
-	}
 
 	// Remove from queue
 	public function destroy(QueueEntry $queueEntry): JsonResponse
@@ -209,28 +192,30 @@ class BarberQueueController extends Controller
 		$locationId = $validated['location_id'];
 		$serviceId = $validated['service_id'] ?? null;
 
-		// Get current queue statistics
-		$currentQueueLength = $this->queueService->getCurrentQueueLength($locationId);
-		$estimatedWaitTime = $this->queueService->calculateWaitTimeForPosition($locationId, $currentQueueLength + 1);
+        // Get current queue statistics (include in_progress in length and wait calculations)
+        $currentQueueLength = \App\Models\QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->count();
+        $estimatedWaitTime = $this->queueService->calculateWaitTimeForPosition($locationId, $currentQueueLength + 1);
 
 		// Get barber snapshots with per-barber statistics
 		$barberSnapshots = [];
-		$barbers = \App\Models\Barber::whereHas('user.locations', function ($q) use ($locationId) {
-			$q->where('location_id', $locationId);
-		})->with('user')->orderBy('id')->get(); // Use consistent ordering
+        // Only barbers working now (shift-based availability)
+        $barbers = $this->availabilityService->getAvailableBarbers($locationId);
 
 		// Format barbers for dropdown (frontend expects this format)
 		$barbersForDropdown = [];
 
 		foreach ($barbers as $barber) {
-			$barberQueueLength = QueueEntry::where('location_id', $locationId)
-				->where('barber_id', $barber->id)
-				->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            // Sidebar counts under each barber's name should include in_progress as well
+            $barberQueueLength = QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barber->id)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
 				->count();
 
-			$barberWaitTime = QueueEntry::where('location_id', $locationId)
-				->where('barber_id', $barber->id)
-				->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            $barberWaitTime = QueueEntry::where('location_id', $locationId)
+                ->where('barber_id', $barber->id)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
 				->get()
 				->sum(function($entry) {
 					return $entry->total_duration; // Use accessor method

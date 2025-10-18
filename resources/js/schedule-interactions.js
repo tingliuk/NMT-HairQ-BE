@@ -27,38 +27,29 @@ class ScheduleInteractions {
     detectApiBase() {
         const pathname = window.location.pathname;
 
-        // Debug logging
-        console.log('=== API Base Detection ===');
-        console.log('Current URL:', window.location.href);
-        console.log('Pathname:', pathname);
 
         // For queue-and-schedule page, use root base (routes are not prefixed with admin-panel)
         if (pathname.includes('queue-and-schedule')) {
             const apiBase = this.baseUrl; // Use root URL (e.g., http://127.0.0.1:8000)
-            console.log('Detected queue-and-schedule page, using root API base:', apiBase);
             return apiBase;
         }
 
         // Check if we're in admin panel (for other admin pages)
         if (pathname.includes('/admin-panel/')) {
             const apiBase = `${this.baseUrl}/admin-panel`;
-            console.log('Detected admin panel route, API base:', apiBase);
             return apiBase;
         }
 
         // Check if we're in a nested route structure
         const segments = pathname.split('/').filter(Boolean);
-        console.log('URL segments:', segments);
 
         if (segments.length >= 2) {
             // Use the first segment as API base
             const apiBase = `${this.baseUrl}/${segments[0]}`;
-            console.log('Using first segment as API base:', apiBase);
             return apiBase;
         }
 
         // Fallback to root
-        console.log('Using root as API base:', this.baseUrl);
         return this.baseUrl;
     }
 
@@ -99,7 +90,6 @@ class ScheduleInteractions {
         this.setupCancelledModal();
         this.setupNoShowsModal();
         this.setupDropdownHandlers();
-        this.setupPolling();
         this.setupServiceBarberFiltering();
         this.setupJoinQueueForm();
         this.setupStartServiceButtons();
@@ -401,9 +391,17 @@ class ScheduleInteractions {
         const toggleBtn = document.getElementById('qsToggleCancelled');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
+                console.log('View cancelled button clicked');
                 const dlg = document.getElementById('cancelledModal');
-                if (dlg?.showModal) dlg.showModal();
+                if (dlg?.showModal) {
+                    dlg.showModal();
+                    console.log('Cancelled modal opened');
+                } else {
+                    console.error('Cancelled modal not found');
+                }
             });
+        } else {
+            console.error('View cancelled button not found');
         }
     }
 
@@ -412,29 +410,47 @@ class ScheduleInteractions {
         const toggleBtn = document.getElementById('qsToggleNoShows');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
+                console.log('View no shows button clicked');
                 this.loadNoShows();
                 const dlg = document.getElementById('noShowsModal');
-                if (dlg?.showModal) dlg.showModal();
+                if (dlg?.showModal) {
+                    dlg.showModal();
+                    console.log('No shows modal opened');
+                } else {
+                    console.error('No shows modal not found');
+                }
             });
+        } else {
+            console.error('View no shows button not found');
         }
     }
 
     async loadNoShows() {
         try {
-            const response = await fetch(`${this.apiBase}/queue/no-shows?date=${this.currentDate.toISOString().split('T')[0]}&location_id=${this.locationId}`, {
+            // Ensure we hit the admin-panel route where it's defined
+            const base = this.apiBase.includes('/admin-panel') ? this.apiBase : `${this.baseUrl}/admin-panel`;
+            const url = `${base}/queue/no-shows?date=${this.currentDate.toISOString().split('T')[0]}&location_id=${this.locationId}`;
+            console.log('Loading no shows from:', url);
+            
+            const response = await fetch(url, {
                 method: 'GET',
                 headers: this.jsonHeaders()
             });
 
+            console.log('No shows API response status:', response.status);
+
             if (!response.ok) {
-                throw new Error('Failed to load no shows');
+                const errorText = await response.text();
+                console.error('No shows API error:', errorText);
+                throw new Error(`Failed to load no shows: ${response.status}`);
             }
 
             const data = await response.json();
+            console.log('No shows data received:', data);
             this.renderNoShows(data.no_shows);
         } catch (error) {
             console.error('Error loading no shows:', error);
-            document.getElementById('noShowsContent').innerHTML = '<div class="text-sm text-red-600">Error loading no shows</div>';
+            document.getElementById('noShowsContent').innerHTML = `<div class="text-sm text-red-600">Error loading no shows: ${error.message}</div>`;
         }
     }
 
@@ -477,73 +493,181 @@ class ScheduleInteractions {
     }
 
     setupDropdownHandlers() {
-        // Handle dropdown visibility
-        document.addEventListener('click', (e) => {
-            // Close all dropdowns when clicking outside
-            if (!e.target.closest('.dropdown-trigger')) {
-                document.querySelectorAll('.dropdown-menu').forEach(menu => {
-                    menu.classList.add('hidden');
-                });
+        let hoverTimeout;
+        
+        // Handle dropdown visibility with hover delays
+        document.addEventListener('mouseenter', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
+                clearTimeout(hoverTimeout);
+                const trigger = e.target.closest('.dropdown-trigger');
+                const menu = trigger ? trigger.querySelector('.dropdown-menu') : null;
+                if (menu) {
+                    // Close all other dropdowns
+                    document.querySelectorAll('.dropdown-menu').forEach(m => {
+                        m.classList.add('hidden');
+                        m.classList.remove('show');
+                    });
+                    // Show current dropdown
+                    menu.classList.remove('hidden');
+                    menu.classList.add('show');
+                }
             }
-        });
+        }, true);
+        
+        document.addEventListener('mouseleave', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
+                hoverTimeout = setTimeout(() => {
+                    const trigger = e.target.closest('.dropdown-trigger');
+                    const menu = trigger ? trigger.querySelector('.dropdown-menu') : null;
+                    if (menu) {
+                        menu.classList.add('hidden');
+                    }
+                }, 300); // Increased delay to 300ms
+            }
+        }, true);
+        
+        // Keep dropdown open when hovering over the menu itself
+        document.addEventListener('mouseenter', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
+                clearTimeout(hoverTimeout);
+            }
+        }, true);
+        
+        document.addEventListener('mouseleave', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
+                hoverTimeout = setTimeout(() => {
+                    const menu = e.target.closest('.dropdown-menu');
+                    if (menu) {
+                        menu.classList.add('hidden');
+                    }
+                }, 300); // Increased delay to 300ms
+            }
+        }, true);
 
-        // Handle dropdown toggle
-        document.querySelectorAll('.dropdown-trigger button').forEach(button => {
-            button.addEventListener('click', (e) => {
+        // Handle dropdown toggle using event delegation (for click behavior)
+        document.addEventListener('click', (e) => {
+            if (e.target.matches('.dropdown-trigger button')) {
+                console.log('Dropdown toggle button clicked:', e.target);
                 e.stopPropagation();
-                const menu = button.parentElement.querySelector('.dropdown-menu');
+                const menu = e.target.parentElement.querySelector('.dropdown-menu');
+                if (!menu) {
+                    console.log('Dropdown menu not found');
+                    return;
+                }
+                
                 const isHidden = menu.classList.contains('hidden');
                 
                 // Close all other dropdowns
-                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                document.querySelectorAll('.dropdown-menu').forEach(m => {
+                    m.classList.add('hidden');
+                    m.classList.remove('show');
+                });
                 
                 // Toggle current dropdown
                 if (isHidden) {
                     menu.classList.remove('hidden');
+                    menu.classList.add('show');
                 }
-            });
+            } else if (!e.target.closest('.dropdown-trigger') && !e.target.closest('.dropdown-menu')) {
+                // Close all dropdowns when clicking outside
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+            }
         });
 
         // Handle status change buttons
         document.addEventListener('click', async (e) => {
             if (e.target.classList.contains('status-change-btn')) {
+                console.log('Status change button clicked:', e.target);
                 const entryId = e.target.dataset.entryId;
                 const newStatus = e.target.dataset.status;
+                console.log('Entry ID:', entryId, 'New Status:', newStatus);
                 
                 try {
+                    console.log('Making API call to:', `${this.apiBase}/queue/entries/${entryId}/status`);
                     const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
                         method: 'PATCH',
                         headers: this.jsonHeaders(),
                         body: JSON.stringify({ status: newStatus })
                     });
 
+                    console.log('API response status:', response.status);
+                    
                     if (!response.ok) {
-                        throw new Error('Failed to update status');
+                        const errorText = await response.text();
+                        console.error('API error response:', errorText);
+                        throw new Error(`Failed to update status: ${response.status}`);
                     }
 
+                    const result = await response.json();
+                    console.log('API success response:', result);
+
                     // Close dropdown
-                    e.target.closest('.dropdown-menu').classList.add('hidden');
+                    const dropdownMenu = e.target.closest('.dropdown-menu');
+                    if (dropdownMenu) {
+                        dropdownMenu.classList.add('hidden');
+                    }
                     
-                    // Refresh the queue display
-                    this.updateQueueDisplay();
+                    // Handle different status changes differently
+                    const queueEntry = document.querySelector(`[data-queue-entry-id="${entryId}"]`);
+                    if (queueEntry) {
+                        // For cancelled and no_show, move to right panel (don't remove completely)
+                        if (newStatus === 'cancelled' || newStatus === 'no_show') {
+                            // Update the status badge to show the new status
+                            const statusBadge = queueEntry.querySelector('.status-badge');
+                            if (statusBadge) {
+                                statusBadge.textContent = newStatus.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                                statusBadge.setAttribute('data-status', newStatus);
+                                statusBadge.className = `status-badge px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-800`;
+                            }
+                            
+                            // Remove action buttons but keep the entry visible
+                            const actionButtons = queueEntry.querySelectorAll('.dropdown-trigger, .start-service-btn, .no-show-btn');
+                            actionButtons.forEach(btn => btn.remove());
+                            
+                            // Move to right panel by adding a class or moving to a different container
+                            queueEntry.classList.add('moved-to-right-panel');
+                            
+                            console.log(`Customer moved to right panel with status: ${newStatus}`);
+                        } else {
+                            // For other statuses (like completed), remove from active queue
+                            const barberContainer = queueEntry.closest('[data-barber-id]');
+                            queueEntry.remove();
+                            
+                            if (barberContainer) {
+                                const countEl = barberContainer.querySelector('[data-queue-length]');
+                                if (countEl) {
+                                    const current = parseInt(countEl.textContent || '0', 10);
+                                    if (!Number.isNaN(current) && current > 0) {
+                                        countEl.textContent = String(current - 1);
+                                    }
+                                }
+                            }
+
+                            // Decrement global queue length display as well
+                            const globalCountEl = document.querySelector('[data-queue-length]:not([data-barber-id])');
+                            if (globalCountEl) {
+                                const globalCurrent = parseInt(globalCountEl.textContent || '0', 10);
+                                if (!Number.isNaN(globalCurrent) && globalCurrent > 0) {
+                                    globalCountEl.textContent = String(globalCurrent - 1);
+                                }
+                            }
+                            
+                            console.log('Removed customer from queue display and decremented barber count');
+                        }
+                    }
+                    
+                    // Do not pass undefined; UI has been locally adjusted. Realtime will sync later.
                     
                     // Show success message
                     this.showMessage(`Customer marked as ${newStatus.replace('_', ' ')}`, 'success');
                 } catch (error) {
                     console.error('Error updating status:', error);
-                    this.showMessage('Failed to update customer status', 'error');
+                    this.showMessage(`Failed to update customer status: ${error.message}`, 'error');
                 }
             }
         });
     }
 
-    setupPolling() {
-        // Polling to refresh queues (placeholder)
-        setInterval(() => {
-            // implement fetch('/schedules/sidebar?location_id=${this.locationId}&date=${this.currentDate}') and update DOM
-            // left as TODO — QueueController / orchestrator can broadcast events for real-time updates
-        }, 10000);
-    }
 
     // Helpers
     jsonHeaders() {
@@ -644,7 +768,6 @@ class ScheduleInteractions {
         .catch(error => {
             console.error('Error refreshing schedule grid:', error);
             // Fallback: reload the page
-            console.log('Falling back to page reload...');
             window.location.reload();
         });
     }
@@ -816,7 +939,11 @@ class ScheduleInteractions {
      * Update queue display elements
      */
     updateQueueDisplay(data) {
-        console.log('🔄 ScheduleInteractions.updateQueueDisplay called with:', data);
+        // Return early if no data provided
+        if (!data) {
+            return;
+        }
+        
         // Update global queue length (only if not already set or if explicitly provided)
         if (typeof data.current_queue_length === 'number') {
             const globalQueueElement = document.querySelector(
@@ -915,6 +1042,8 @@ class ScheduleInteractions {
             );
             if (response.ok) {
                 const data = await response.json();
+                // Cache snapshots for ETA calculations
+                this._lastBarberSnapshots = data.barber_snapshots || {};
                 // Update display with current statistics
                 this.updateQueueDisplay(data);
             }
@@ -1080,12 +1209,14 @@ class ScheduleInteractions {
             cleanupMsg.textContent = 'Cleaning up old queue entries...';
             
             try {
+                // Use the same base used elsewhere; routes are at /queue/* (no /admin-panel prefix)
                 const response = await fetch(`${this.apiBase}/queue/cleanup-end-of-day`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': this.csrf
-                    }
+                    },
+                    body: JSON.stringify({ location_id: this.locationId })
                 });
                 
                 if (response.ok) {
@@ -1250,20 +1381,32 @@ class ScheduleInteractions {
 
         if (!etaElement) return;
 
-        if (!serviceSelect || !serviceSelect.value) {
-            etaElement.textContent = 'Estimated wait: --';
+        const barberId = barberSelect && barberSelect.value ? parseInt(barberSelect.value, 10) : null;
+
+        // Prefer server-calculated ETA from last snapshots
+        if (this._lastBarberSnapshots) {
+            if (barberId) {
+                const stats = this._lastBarberSnapshots[barberId];
+                if (stats && typeof stats.estimated_wait_time === 'number') {
+                    etaElement.innerHTML = `Estimated wait: <span data-wait-time>${stats.estimated_wait_time}</span> mins`;
             return;
+                }
+            } else {
+                // Any barber: choose minimum ETA across available barbers
+                const values = Object.values(this._lastBarberSnapshots).map(s => s.estimated_wait_time ?? 0);
+                if (values.length) {
+                    const minEta = Math.min(...values);
+                    etaElement.innerHTML = `Estimated wait: <span data-wait-time>${minEta}</span> mins`;
+                    return;
+                }
+            }
         }
 
-        const selectedOption = serviceSelect.options[serviceSelect.selectedIndex];
-        const serviceDuration = parseInt(selectedOption?.dataset?.duration || '30', 10);
-        const barberId = barberSelect && barberSelect.value ? barberSelect.value : null;
-
-        // Get queue length for selected barber or shortest queue
+        // Fallback: compute from DOM counts if snapshots missing
         const queueLen = this.getQueueLengthForEta(barberId);
-        const estimated = Math.max(queueLen, 1) * serviceDuration;
-
-        etaElement.innerHTML = `Estimated wait: <span data-wait-time>${estimated}</span> minutes`;
+        // Assume 30 mins per customer fallback
+        const estimated = Math.max(queueLen, 0) * 30;
+        etaElement.innerHTML = `Estimated wait: <span data-wait-time>${estimated}</span> mins`;
     }
 
     /**
@@ -1335,6 +1478,8 @@ class ScheduleInteractions {
 
                 if (response.ok) {
                     const data = await response.json();
+                    // Cache snapshots for ETA use
+                    this._lastBarberSnapshots = data.barber_snapshots || {};
                     (data.barbers || []).forEach((barber) => {
                         const option = document.createElement('option');
                         option.value = barber.id;
