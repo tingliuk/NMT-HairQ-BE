@@ -79,12 +79,10 @@ class MqttManager {
         
         // Prevent multiple message handlers from being registered globally
         if (window.mqttMessageHandlerRegistered) {
-            console.log('⚠️ Global message handler already registered, skipping to avoid duplicates');
             return;
         }
-        
+
         if (this.messageHandlerRegistered) {
-            console.log('⚠️ Message handler already registered, skipping to avoid duplicates');
             return;
         }
         

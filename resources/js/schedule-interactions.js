@@ -27,7 +27,6 @@ class ScheduleInteractions {
     detectApiBase() {
         const pathname = window.location.pathname;
 
-
         // For queue-and-schedule page, use root base (routes are not prefixed with admin-panel)
         if (pathname.includes('queue-and-schedule')) {
             const apiBase = this.baseUrl; // Use root URL (e.g., http://127.0.0.1:8000)
@@ -85,7 +84,6 @@ class ScheduleInteractions {
         this.setupDateNavigation();
         this.setupDoubleClickHandlers();
         this.setupStatusMenu();
-        this.setupDeleteHandlers();
         this.setupDragAndDrop();
         this.setupCancelledModal();
         this.setupNoShowsModal();
@@ -236,14 +234,14 @@ class ScheduleInteractions {
                         headers: this.jsonHeaders(),
                         body: JSON.stringify({ status }),
                     });
-                    
+
                     if (response.ok) {
                         // Update button appearance
                         e.target.classList.remove('bg-green-500');
                         e.target.classList.add('bg-gray-400');
                         e.target.textContent = '✓';
                         e.target.disabled = true;
-                        
+
                         // Refresh the schedule grid to show updated status
                         setTimeout(() => {
                             this.refreshScheduleGrid();
@@ -256,35 +254,6 @@ class ScheduleInteractions {
                     alert('Failed to update status');
                 }
             }
-        });
-    }
-
-    setupDeleteHandlers() {
-        // Delete/remove queue handlers
-        document.querySelectorAll('.qs-delete').forEach((btn) => {
-            btn.onclick = async (e) => {
-                e.stopPropagation();
-                const card = btn.closest('.qs-booking');
-                const id = this.getQueueEntryId(card);
-                if (!id) return;
-
-                if (!confirm('Remove this queue entry?')) return;
-
-                // Optimistic remove
-                const parent = card.parentElement;
-                card.remove();
-
-                try {
-                    await fetch(`${this.baseUrl}/queue/entries/${id}`, {
-                        method: 'DELETE',
-                        headers: this.jsonHeaders(),
-                    });
-                } catch (err) {
-                    alert('Failed to remove queue entry');
-                    // Best-effort restore
-                    if (parent) parent.appendChild(card);
-                }
-            };
         });
     }
 
@@ -391,11 +360,9 @@ class ScheduleInteractions {
         const toggleBtn = document.getElementById('qsToggleCancelled');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
-                console.log('View cancelled button clicked');
                 const dlg = document.getElementById('cancelledModal');
                 if (dlg?.showModal) {
                     dlg.showModal();
-                    console.log('Cancelled modal opened');
                 } else {
                     console.error('Cancelled modal not found');
                 }
@@ -410,12 +377,10 @@ class ScheduleInteractions {
         const toggleBtn = document.getElementById('qsToggleNoShows');
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
-                console.log('View no shows button clicked');
                 this.loadNoShows();
                 const dlg = document.getElementById('noShowsModal');
                 if (dlg?.showModal) {
                     dlg.showModal();
-                    console.log('No shows modal opened');
                 } else {
                     console.error('No shows modal not found');
                 }
@@ -428,16 +393,15 @@ class ScheduleInteractions {
     async loadNoShows() {
         try {
             // Ensure we hit the admin-panel route where it's defined
-            const base = this.apiBase.includes('/admin-panel') ? this.apiBase : `${this.baseUrl}/admin-panel`;
+            const base = this.apiBase.includes('/admin-panel')
+                ? this.apiBase
+                : `${this.baseUrl}/admin-panel`;
             const url = `${base}/queue/no-shows?date=${this.currentDate.toISOString().split('T')[0]}&location_id=${this.locationId}`;
-            console.log('Loading no shows from:', url);
-            
+
             const response = await fetch(url, {
                 method: 'GET',
-                headers: this.jsonHeaders()
+                headers: this.jsonHeaders(),
             });
-
-            console.log('No shows API response status:', response.status);
 
             if (!response.ok) {
                 const errorText = await response.text();
@@ -446,19 +410,20 @@ class ScheduleInteractions {
             }
 
             const data = await response.json();
-            console.log('No shows data received:', data);
             this.renderNoShows(data.no_shows);
         } catch (error) {
             console.error('Error loading no shows:', error);
-            document.getElementById('noShowsContent').innerHTML = `<div class="text-sm text-red-600">Error loading no shows: ${error.message}</div>`;
+            document.getElementById('noShowsContent').innerHTML =
+                `<div class="text-sm text-red-600">Error loading no shows: ${error.message}</div>`;
         }
     }
 
     renderNoShows(noShows) {
         const content = document.getElementById('noShowsContent');
-        
+
         if (!noShows || noShows.length === 0) {
-            content.innerHTML = '<div class="text-sm text-gray-600">No no-shows for this day.</div>';
+            content.innerHTML =
+                '<div class="text-sm text-gray-600">No no-shows for this day.</div>';
             return;
         }
 
@@ -475,7 +440,9 @@ class ScheduleInteractions {
                     </tr>
                 </thead>
                 <tbody>
-                    ${noShows.map(entry => `
+                    ${noShows
+                        .map(
+                            (entry) => `
                         <tr class="border-t">
                             <td class="py-2">${entry.customer_name}</td>
                             <td class="py-2">${entry.customer_phone || 'N/A'}</td>
@@ -484,114 +451,133 @@ class ScheduleInteractions {
                             <td class="py-2">${entry.scheduled_start_time ? new Date(entry.scheduled_start_time).toLocaleTimeString() : 'N/A'}</td>
                             <td class="py-2">${new Date(entry.created_at).toLocaleString()}</td>
                         </tr>
-                    `).join('')}
+                    `
+                        )
+                        .join('')}
                 </tbody>
             </table>
         `;
-        
+
         content.innerHTML = table;
     }
 
     setupDropdownHandlers() {
         let hoverTimeout;
-        
+
         // Handle dropdown visibility with hover delays
-        document.addEventListener('mouseenter', (e) => {
-            if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
-                clearTimeout(hoverTimeout);
-                const trigger = e.target.closest('.dropdown-trigger');
-                const menu = trigger ? trigger.querySelector('.dropdown-menu') : null;
-                if (menu) {
-                    // Close all other dropdowns
-                    document.querySelectorAll('.dropdown-menu').forEach(m => {
-                        m.classList.add('hidden');
-                        m.classList.remove('show');
-                    });
-                    // Show current dropdown
-                    menu.classList.remove('hidden');
-                    menu.classList.add('show');
-                }
-            }
-        }, true);
-        
-        document.addEventListener('mouseleave', (e) => {
-            if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
-                hoverTimeout = setTimeout(() => {
+        document.addEventListener(
+            'mouseenter',
+            (e) => {
+                if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
+                    clearTimeout(hoverTimeout);
                     const trigger = e.target.closest('.dropdown-trigger');
                     const menu = trigger ? trigger.querySelector('.dropdown-menu') : null;
                     if (menu) {
-                        menu.classList.add('hidden');
+                        // Close all other dropdowns
+                        document.querySelectorAll('.dropdown-menu').forEach((m) => {
+                            m.classList.add('hidden');
+                            m.classList.remove('show');
+                        });
+                        // Show current dropdown
+                        menu.classList.remove('hidden');
+                        menu.classList.add('show');
                     }
-                }, 300); // Increased delay to 300ms
-            }
-        }, true);
-        
+                }
+            },
+            true
+        );
+
+        document.addEventListener(
+            'mouseleave',
+            (e) => {
+                if (e.target && e.target.closest && e.target.closest('.dropdown-trigger')) {
+                    hoverTimeout = setTimeout(() => {
+                        const trigger = e.target.closest('.dropdown-trigger');
+                        const menu = trigger ? trigger.querySelector('.dropdown-menu') : null;
+                        if (menu) {
+                            menu.classList.add('hidden');
+                        }
+                    }, 300); // Increased delay to 300ms
+                }
+            },
+            true
+        );
+
         // Keep dropdown open when hovering over the menu itself
-        document.addEventListener('mouseenter', (e) => {
-            if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
-                clearTimeout(hoverTimeout);
-            }
-        }, true);
-        
-        document.addEventListener('mouseleave', (e) => {
-            if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
-                hoverTimeout = setTimeout(() => {
-                    const menu = e.target.closest('.dropdown-menu');
-                    if (menu) {
-                        menu.classList.add('hidden');
-                    }
-                }, 300); // Increased delay to 300ms
-            }
-        }, true);
+        document.addEventListener(
+            'mouseenter',
+            (e) => {
+                if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
+                    clearTimeout(hoverTimeout);
+                }
+            },
+            true
+        );
+
+        document.addEventListener(
+            'mouseleave',
+            (e) => {
+                if (e.target && e.target.closest && e.target.closest('.dropdown-menu')) {
+                    hoverTimeout = setTimeout(() => {
+                        const menu = e.target.closest('.dropdown-menu');
+                        if (menu) {
+                            menu.classList.add('hidden');
+                        }
+                    }, 300); // Increased delay to 300ms
+                }
+            },
+            true
+        );
 
         // Handle dropdown toggle using event delegation (for click behavior)
         document.addEventListener('click', (e) => {
             if (e.target.matches('.dropdown-trigger button')) {
-                console.log('Dropdown toggle button clicked:', e.target);
                 e.stopPropagation();
                 const menu = e.target.parentElement.querySelector('.dropdown-menu');
                 if (!menu) {
-                    console.log('Dropdown menu not found');
                     return;
                 }
-                
+
                 const isHidden = menu.classList.contains('hidden');
-                
+
                 // Close all other dropdowns
-                document.querySelectorAll('.dropdown-menu').forEach(m => {
+                document.querySelectorAll('.dropdown-menu').forEach((m) => {
                     m.classList.add('hidden');
                     m.classList.remove('show');
                 });
-                
+
                 // Toggle current dropdown
                 if (isHidden) {
                     menu.classList.remove('hidden');
                     menu.classList.add('show');
                 }
-            } else if (!e.target.closest('.dropdown-trigger') && !e.target.closest('.dropdown-menu')) {
+            } else if (
+                !e.target.closest('.dropdown-trigger') &&
+                !e.target.closest('.dropdown-menu')
+            ) {
                 // Close all dropdowns when clicking outside
-                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                document
+                    .querySelectorAll('.dropdown-menu')
+                    .forEach((m) => m.classList.add('hidden'));
             }
         });
 
         // Handle status change buttons
         document.addEventListener('click', async (e) => {
             if (e.target.classList.contains('status-change-btn')) {
-                console.log('Status change button clicked:', e.target);
                 const entryId = e.target.dataset.entryId;
                 const newStatus = e.target.dataset.status;
-                console.log('Entry ID:', entryId, 'New Status:', newStatus);
-                
-                try {
-                    console.log('Making API call to:', `${this.apiBase}/queue/entries/${entryId}/status`);
-                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
-                        method: 'PATCH',
-                        headers: this.jsonHeaders(),
-                        body: JSON.stringify({ status: newStatus })
-                    });
 
-                    console.log('API response status:', response.status);
-                    
+                try {
+                    const response = await fetch(
+                        `${this.apiBase}/queue/entries/${entryId}/status`,
+                        {
+                            method: 'PATCH',
+                            headers: this.jsonHeaders(),
+                            body: JSON.stringify({ status: newStatus }),
+                        }
+                    );
+
                     if (!response.ok) {
                         const errorText = await response.text();
                         console.error('API error response:', errorText);
@@ -599,14 +585,13 @@ class ScheduleInteractions {
                     }
 
                     const result = await response.json();
-                    console.log('API success response:', result);
 
                     // Close dropdown
                     const dropdownMenu = e.target.closest('.dropdown-menu');
                     if (dropdownMenu) {
                         dropdownMenu.classList.add('hidden');
                     }
-                    
+
                     // Handle different status changes differently
                     const queueEntry = document.querySelector(`[data-queue-entry-id="${entryId}"]`);
                     if (queueEntry) {
@@ -615,26 +600,29 @@ class ScheduleInteractions {
                             // Update the status badge to show the new status
                             const statusBadge = queueEntry.querySelector('.status-badge');
                             if (statusBadge) {
-                                statusBadge.textContent = newStatus.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
+                                statusBadge.textContent = newStatus
+                                    .replace('_', ' ')
+                                    .replace(/\b\w/g, (l) => l.toUpperCase());
                                 statusBadge.setAttribute('data-status', newStatus);
                                 statusBadge.className = `status-badge px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-800`;
                             }
-                            
+
                             // Remove action buttons but keep the entry visible
-                            const actionButtons = queueEntry.querySelectorAll('.dropdown-trigger, .start-service-btn, .no-show-btn');
-                            actionButtons.forEach(btn => btn.remove());
-                            
+                            const actionButtons = queueEntry.querySelectorAll(
+                                '.dropdown-trigger, .start-service-btn, .no-show-btn'
+                            );
+                            actionButtons.forEach((btn) => btn.remove());
+
                             // Move to right panel by adding a class or moving to a different container
                             queueEntry.classList.add('moved-to-right-panel');
-                            
-                            console.log(`Customer moved to right panel with status: ${newStatus}`);
                         } else {
                             // For other statuses (like completed), remove from active queue
                             const barberContainer = queueEntry.closest('[data-barber-id]');
                             queueEntry.remove();
-                            
+
                             if (barberContainer) {
-                                const countEl = barberContainer.querySelector('[data-queue-length]');
+                                const countEl =
+                                    barberContainer.querySelector('[data-queue-length]');
                                 if (countEl) {
                                     const current = parseInt(countEl.textContent || '0', 10);
                                     if (!Number.isNaN(current) && current > 0) {
@@ -644,22 +632,28 @@ class ScheduleInteractions {
                             }
 
                             // Decrement global queue length display as well
-                            const globalCountEl = document.querySelector('[data-queue-length]:not([data-barber-id])');
+                            const globalCountEl = document.querySelector(
+                                '[data-queue-length]:not([data-barber-id])'
+                            );
                             if (globalCountEl) {
-                                const globalCurrent = parseInt(globalCountEl.textContent || '0', 10);
+                                const globalCurrent = parseInt(
+                                    globalCountEl.textContent || '0',
+                                    10
+                                );
                                 if (!Number.isNaN(globalCurrent) && globalCurrent > 0) {
                                     globalCountEl.textContent = String(globalCurrent - 1);
                                 }
                             }
-                            
-                            console.log('Removed customer from queue display and decremented barber count');
                         }
                     }
-                    
+
                     // Do not pass undefined; UI has been locally adjusted. Realtime will sync later.
-                    
+
                     // Show success message
-                    this.showMessage(`Customer marked as ${newStatus.replace('_', ' ')}`, 'success');
+                    this.showMessage(
+                        `Customer marked as ${newStatus.replace('_', ' ')}`,
+                        'success'
+                    );
                 } catch (error) {
                     console.error('Error updating status:', error);
                     this.showMessage(`Failed to update customer status: ${error.message}`, 'error');
@@ -667,7 +661,6 @@ class ScheduleInteractions {
             }
         });
     }
-
 
     // Helpers
     jsonHeaders() {
@@ -737,39 +730,45 @@ class ScheduleInteractions {
         const urlParams = new URLSearchParams(window.location.search);
         const locationId = urlParams.get('location_id');
         const date = urlParams.get('date') || new Date().toISOString().split('T')[0];
-        
+
         // Fetch updated schedule data
         fetch(`/queue-and-schedule?location_id=${locationId}&date=${date}&ajax=1`, {
             method: 'GET',
             headers: {
                 'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-            }
+                Accept: 'application/json',
+            },
         })
-        .then(response => response.text())
-        .then(html => {
-            // Find the schedule grid container and replace its content
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = html;
-            
-            // Extract the schedule grid content - try multiple selectors
-            const newScheduleGrid = tempDiv.querySelector('.qs-schedule-grid') || tempDiv.querySelector('#schedule-grid') || tempDiv.querySelector('.schedule-grid');
-            const currentScheduleGrid = document.querySelector('.qs-schedule-grid') || document.querySelector('#schedule-grid') || document.querySelector('.schedule-grid');
-            
-            if (newScheduleGrid && currentScheduleGrid) {
-                currentScheduleGrid.innerHTML = newScheduleGrid.innerHTML;
-                
-                // Re-initialize event handlers for the new content
-                this.setupScheduleInteractions();
-            } else {
-                console.error('Could not find schedule grid elements');
-            }
-        })
-        .catch(error => {
-            console.error('Error refreshing schedule grid:', error);
-            // Fallback: reload the page
-            window.location.reload();
-        });
+            .then((response) => response.text())
+            .then((html) => {
+                // Find the schedule grid container and replace its content
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = html;
+
+                // Extract the schedule grid content - try multiple selectors
+                const newScheduleGrid =
+                    tempDiv.querySelector('.qs-schedule-grid') ||
+                    tempDiv.querySelector('#schedule-grid') ||
+                    tempDiv.querySelector('.schedule-grid');
+                const currentScheduleGrid =
+                    document.querySelector('.qs-schedule-grid') ||
+                    document.querySelector('#schedule-grid') ||
+                    document.querySelector('.schedule-grid');
+
+                if (newScheduleGrid && currentScheduleGrid) {
+                    currentScheduleGrid.innerHTML = newScheduleGrid.innerHTML;
+
+                    // Re-initialize event handlers for the new content
+                    this.setupScheduleInteractions();
+                } else {
+                    console.error('Could not find schedule grid elements');
+                }
+            })
+            .catch((error) => {
+                console.error('Error refreshing schedule grid:', error);
+                // Fallback: reload the page
+                window.location.reload();
+            });
     }
 
     /**
@@ -796,11 +795,16 @@ class ScheduleInteractions {
             }
 
             // Check if MQTT modules are available
-            if (typeof window.MqttClient === 'undefined' || typeof window.MqttManager === 'undefined') {
+            if (
+                typeof window.MqttClient === 'undefined' ||
+                typeof window.MqttManager === 'undefined'
+            ) {
                 if (retryCount < 5) {
                     setTimeout(() => this.initializeMqtt(retryCount + 1), 1000);
                 } else {
-                    console.error('MQTT modules failed to load after 5 attempts. Please refresh the page.');
+                    console.error(
+                        'MQTT modules failed to load after 5 attempts. Please refresh the page.'
+                    );
                 }
                 return;
             }
@@ -812,7 +816,7 @@ class ScheduleInteractions {
                 }
                 window.mqttClient = new window.MqttClient(parseInt(locationId, 10));
             }
-            
+
             this.mqttClient = window.mqttClient;
 
             // Initialize MQTT manager with UI update handlers (only if not already created)
@@ -834,7 +838,7 @@ class ScheduleInteractions {
             if (!this.mqttClient.isConnected) {
                 await this.mqttClient.connect();
             }
-            
+
             // Mark as initialized
             this.mqttInitialized = true;
         } catch (error) {
@@ -848,7 +852,7 @@ class ScheduleInteractions {
     handleCustomerAdded(data) {
         // Update queue length and wait time
         this.updateQueueDisplay(data);
-        
+
         // Also refresh the schedule grid to show updated queue numbers
         setTimeout(() => {
             this.refreshScheduleGrid();
@@ -861,7 +865,7 @@ class ScheduleInteractions {
     handleCustomerLeft(data) {
         // Update queue length and wait time
         this.updateQueueDisplay(data);
-        
+
         // Also refresh the schedule grid to show updated queue numbers
         setTimeout(() => {
             this.refreshScheduleGrid();
@@ -879,7 +883,7 @@ class ScheduleInteractions {
                 this.refreshScheduleGrid();
             }, 500);
         }
-        
+
         // Update all queue displays
         this.updateQueueDisplay(data);
     }
@@ -897,7 +901,9 @@ class ScheduleInteractions {
      */
     updateQueueCustomerList(barberId, customerList) {
         // Find the barber's customer list container
-        const barberContainer = document.querySelector(`[data-barber-id="${barberId}"] .qs-customers`);
+        const barberContainer = document.querySelector(
+            `[data-barber-id="${barberId}"] .qs-customers`
+        );
         if (!barberContainer) return;
 
         // Clear existing customers
@@ -905,10 +911,11 @@ class ScheduleInteractions {
 
         // Add customers from the list
         if (Array.isArray(customerList)) {
-            customerList.forEach(customer => {
+            customerList.forEach((customer) => {
                 const customerElement = document.createElement('div');
-                customerElement.className = 'qs-customer-item flex items-center justify-between p-2 bg-white border rounded mb-1';
-                const statusDisplay = ['waiting', 'notified', 'confirmed'].includes(customer.status) 
+                customerElement.className =
+                    'qs-customer-item flex items-center justify-between p-2 bg-white border rounded mb-1';
+                const statusDisplay = ['waiting', 'notified', 'confirmed'].includes(customer.status)
                     ? `<span class="text-xs text-blue-600 status-badge" data-status="${customer.status}">${customer.status}</span>`
                     : `<span class="status-badge text-xs px-2 py-1 rounded bg-white border text-gray-700" data-status="${customer.status}">${customer.status}</span>`;
 
@@ -919,15 +926,21 @@ class ScheduleInteractions {
                         <span class="text-xs text-gray-500">${customer.service_names_string || ''}</span>
                     </div>
                     <div class="flex items-center space-x-1">
-                        ${['waiting', 'notified', 'confirmed'].includes(customer.status) ? 
-                            `<button class="start-service-btn bg-green-500 text-white text-xs px-2 py-1 rounded hover:bg-green-600" 
+                        ${
+                            ['waiting', 'notified', 'confirmed'].includes(customer.status)
+                                ? `<button class="start-service-btn bg-green-500 text-white text-xs px-2 py-1 rounded hover:bg-green-600" 
                                      data-entry-id="${customer.id}" 
                                      data-customer-name="${customer.customer_name}" 
-                                     data-service="${customer.service_names_string || ''}">Start</button>` : ''}
-                        ${['waiting', 'notified', 'confirmed'].includes(customer.status) ? 
-                            `<button class="no-show-btn bg-red-500 text-white text-xs px-2 py-1 rounded hover:bg-red-600" 
+                                     data-service="${customer.service_names_string || ''}">Start</button>`
+                                : ''
+                        }
+                        ${
+                            ['waiting', 'notified', 'confirmed'].includes(customer.status)
+                                ? `<button class="no-show-btn bg-red-500 text-white text-xs px-2 py-1 rounded hover:bg-red-600" 
                                      data-entry-id="${customer.id}" 
-                                     data-customer-name="${customer.customer_name}">No Show</button>` : ''}
+                                     data-customer-name="${customer.customer_name}">No Show</button>`
+                                : ''
+                        }
                     </div>
                 `;
                 barberContainer.appendChild(customerElement);
@@ -943,7 +956,7 @@ class ScheduleInteractions {
         if (!data) {
             return;
         }
-        
+
         // Update global queue length (only if not already set or if explicitly provided)
         if (typeof data.current_queue_length === 'number') {
             const globalQueueElement = document.querySelector(
@@ -1062,30 +1075,33 @@ class ScheduleInteractions {
                 const entryId = e.target.getAttribute('data-entry-id');
                 const customerName = e.target.getAttribute('data-customer-name');
                 const service = e.target.getAttribute('data-service');
-                
+
                 if (!entryId) return;
-                
+
                 // Confirm action
                 if (!confirm(`Start service for ${customerName} - ${service}?`)) {
                     return;
                 }
-                
+
                 // Disable button and show loading
                 e.target.disabled = true;
                 e.target.textContent = 'Starting...';
-                
+
                 try {
-                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': this.csrf
-                        },
-                        body: JSON.stringify({
-                            status: 'in_progress'
-                        })
-                    });
-                    
+                    const response = await fetch(
+                        `${this.apiBase}/queue/entries/${entryId}/status`,
+                        {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': this.csrf,
+                            },
+                            body: JSON.stringify({
+                                status: 'in_progress',
+                            }),
+                        }
+                    );
+
                     if (response.ok) {
                         const result = await response.json();
                         if (result.success) {
@@ -1093,19 +1109,20 @@ class ScheduleInteractions {
                             e.target.textContent = 'Started';
                             e.target.classList.remove('bg-green-500', 'hover:bg-green-600');
                             e.target.classList.add('bg-gray-400');
-                            
+
                             // Update status badge
-                            const statusBadge = e.target.parentElement.querySelector('.status-badge');
+                            const statusBadge =
+                                e.target.parentElement.querySelector('.status-badge');
                             if (statusBadge) {
                                 statusBadge.textContent = 'In Progress';
                                 statusBadge.setAttribute('data-status', 'in_progress');
                             }
-                            
+
                             // Remove the start button after a delay
                             setTimeout(() => {
                                 e.target.remove();
                             }, 2000);
-                            
+
                             // Move customer to right panel immediately
                             setTimeout(() => {
                                 this.refreshScheduleGrid();
@@ -1124,30 +1141,33 @@ class ScheduleInteractions {
                 // Handle No Show button click
                 const entryId = e.target.getAttribute('data-entry-id');
                 const customerName = e.target.getAttribute('data-customer-name');
-                
+
                 if (!entryId) return;
-                
+
                 // Confirm action
                 if (!confirm(`Mark ${customerName} as No Show?`)) {
                     return;
                 }
-                
+
                 // Disable button and show loading
                 e.target.disabled = true;
                 e.target.textContent = 'Processing...';
-                
+
                 try {
-                    const response = await fetch(`${this.apiBase}/queue/entries/${entryId}/status`, {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': this.csrf
-                        },
-                        body: JSON.stringify({
-                            status: 'no_show'
-                        })
-                    });
-                    
+                    const response = await fetch(
+                        `${this.apiBase}/queue/entries/${entryId}/status`,
+                        {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': this.csrf,
+                            },
+                            body: JSON.stringify({
+                                status: 'no_show',
+                            }),
+                        }
+                    );
+
                     if (response.ok) {
                         const result = await response.json();
                         if (result.success) {
@@ -1155,21 +1175,23 @@ class ScheduleInteractions {
                             e.target.textContent = 'No Show';
                             e.target.classList.remove('bg-red-500', 'hover:bg-red-600');
                             e.target.classList.add('bg-gray-400');
-                            
+
                             // Update status badge
-                            const statusBadge = e.target.parentElement.querySelector('.status-badge');
+                            const statusBadge =
+                                e.target.parentElement.querySelector('.status-badge');
                             if (statusBadge) {
                                 statusBadge.textContent = 'No Show';
                                 statusBadge.setAttribute('data-status', 'no_show');
                             }
-                            
+
                             // Remove the buttons after a delay
                             setTimeout(() => {
                                 e.target.remove();
-                                const startBtn = e.target.parentElement.querySelector('.start-service-btn');
+                                const startBtn =
+                                    e.target.parentElement.querySelector('.start-service-btn');
                                 if (startBtn) startBtn.remove();
                             }, 2000);
-                            
+
                             // Refresh the schedule grid
                             setTimeout(() => {
                                 this.refreshScheduleGrid();
@@ -1194,36 +1216,40 @@ class ScheduleInteractions {
     setupCleanupButton() {
         const cleanupBtn = document.getElementById('cleanupQueueBtn');
         const cleanupMsg = document.getElementById('cleanupMsg');
-        
+
         if (!cleanupBtn) return;
-        
+
         cleanupBtn.addEventListener('click', async () => {
             // Confirm action
-            if (!confirm('Are you sure you want to clean up old queue entries? This will mark old waiting customers as no-show.')) {
+            if (
+                !confirm(
+                    'Are you sure you want to clean up old queue entries? This will mark old waiting customers as no-show.'
+                )
+            ) {
                 return;
             }
-            
+
             // Disable button and show loading
             cleanupBtn.disabled = true;
             cleanupBtn.textContent = '🧹 Cleaning...';
             cleanupMsg.textContent = 'Cleaning up old queue entries...';
-            
+
             try {
                 // Use the same base used elsewhere; routes are at /queue/* (no /admin-panel prefix)
                 const response = await fetch(`${this.apiBase}/queue/cleanup-end-of-day`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': this.csrf
+                        'X-CSRF-TOKEN': this.csrf,
                     },
-                    body: JSON.stringify({ location_id: this.locationId })
+                    body: JSON.stringify({ location_id: this.locationId }),
                 });
-                
+
                 if (response.ok) {
                     const result = await response.json();
                     cleanupMsg.textContent = result.message || 'Queue cleaned successfully!';
                     cleanupMsg.className = 'text-xs text-green-600 mt-1';
-                    
+
                     // Refresh the page after a short delay to show updated queue
                     setTimeout(() => {
                         window.location.reload();
@@ -1339,7 +1365,6 @@ class ScheduleInteractions {
                     // Let MQTT handle real-time updates
                     setTimeout(() => window.location.reload(), 5000);
                 } else {
-                    // ✅ FIX: Better error handling with specific messages
                     let errorMsg = result.error || result.message || 'Failed to join queue';
 
                     // Check for specific error types and provide user-friendly messages
@@ -1381,7 +1406,8 @@ class ScheduleInteractions {
 
         if (!etaElement) return;
 
-        const barberId = barberSelect && barberSelect.value ? parseInt(barberSelect.value, 10) : null;
+        const barberId =
+            barberSelect && barberSelect.value ? parseInt(barberSelect.value, 10) : null;
 
         // Prefer server-calculated ETA from last snapshots
         if (this._lastBarberSnapshots) {
@@ -1389,11 +1415,13 @@ class ScheduleInteractions {
                 const stats = this._lastBarberSnapshots[barberId];
                 if (stats && typeof stats.estimated_wait_time === 'number') {
                     etaElement.innerHTML = `Estimated wait: <span data-wait-time>${stats.estimated_wait_time}</span> mins`;
-            return;
+                    return;
                 }
             } else {
                 // Any barber: choose minimum ETA across available barbers
-                const values = Object.values(this._lastBarberSnapshots).map(s => s.estimated_wait_time ?? 0);
+                const values = Object.values(this._lastBarberSnapshots).map(
+                    (s) => s.estimated_wait_time ?? 0
+                );
                 if (values.length) {
                     const minEta = Math.min(...values);
                     etaElement.innerHTML = `Estimated wait: <span data-wait-time>${minEta}</span> mins`;
@@ -1527,14 +1555,16 @@ class ScheduleInteractions {
         // Create a temporary message element
         const messageDiv = document.createElement('div');
         messageDiv.className = `fixed top-4 right-4 px-4 py-2 rounded shadow-lg z-50 ${
-            type === 'success' ? 'bg-green-500 text-white' : 
-            type === 'error' ? 'bg-red-500 text-white' : 
-            'bg-blue-500 text-white'
+            type === 'success'
+                ? 'bg-green-500 text-white'
+                : type === 'error'
+                  ? 'bg-red-500 text-white'
+                  : 'bg-blue-500 text-white'
         }`;
         messageDiv.textContent = message;
-        
+
         document.body.appendChild(messageDiv);
-        
+
         // Remove after 3 seconds
         setTimeout(() => {
             if (messageDiv.parentNode) {

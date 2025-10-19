@@ -298,8 +298,6 @@ $barberCount = $displayBarbers->count();
                                             {{-- Complete button --}}
                                             <button class="absolute top-1 right-6 bg-green-500 text-white rounded px-1 text-xs leading-none complete-btn opacity-0 hover:opacity-100" title="Mark as completed" data-status="completed">✓</button>
                                             
-                                            {{-- Delete button --}}
-                                            <button class="absolute top-1 right-1 bg-red-500 text-white rounded px-1 text-xs leading-none qs-delete opacity-0 hover:opacity-100" title="Cancel">✕</button>
                                 </div>
                                     </div>
                                 @endif
@@ -446,8 +444,7 @@ $barberCount = $displayBarbers->count();
     border-color: #e5e7eb;
 }
 
- .qs-booking:hover .qs-status-trigger,
- .qs-booking:hover .qs-delete {
+ .qs-booking:hover .qs-status-trigger {
      opacity: 1 !important;
  }
  

@@ -52,9 +52,7 @@ class CalendarModal {
     }
 
     openModal() {
-        console.log('Calendar button clicked');
         if (this.modal) {
-            console.log('Opening calendar modal');
             this.modal.showModal();
             this.renderCalendar();
         } else {
