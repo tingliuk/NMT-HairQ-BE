@@ -4,5 +4,14 @@
         <p class="text-gray-600 text-center mt-2">Join the Queue quickly and easily</p>
     </x-slot>
 
-    <livewire:customer-booking-flow />
+    @include('customers-booking.customer-booking-flow')
+
+    @push('scripts')
+    <script>
+        window.bookingData = {
+            locations: @json($locations),
+            categories: @json($categories)
+        };
+    </script>
+    @endpush
 </x-customer-layout>

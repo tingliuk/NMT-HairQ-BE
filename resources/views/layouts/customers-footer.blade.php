@@ -2,7 +2,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0">
 
         <!-- Logo -->
-        <a href="{{ route('customers-booking.dashboard') }}" class="flex items-center space-x-3 group">
+        <a href="{{ route('customer-booking.index') }}" class="flex items-center space-x-3 group">
             <div class="w-10 h-10 bg-lemon rounded-full flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
                 <span class="text-black font-extrabold text-sm">HQ</span>
             </div>

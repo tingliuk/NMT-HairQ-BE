@@ -90,22 +90,28 @@ class MqttService
     }
 
     /**
-     * Publish a message to a topic
+     * Publish a message to a topic.
+     * 
+     * Note: The PhpMqtt library queues messages but doesn't transmit them automatically.
+     * We call loop() with a very short timeout to send messages without blocking.
      */
-    public function publish(string $topic, array $payload, int $qos = 1): bool
+    public function publish(string $topic, array $payload, int $qos = 0): bool
     {
         try {
             if (! $this->connect()) {
-                Log::error("MQTT: Publish failed");
                 return false;
             }
 
             $message = json_encode($payload);
+            
             $this->client->publish($topic, $message, $qos);
+            
+            // Send immediately with 100ms timeout (non-blocking)
+            $this->client->loop(false, true, 0.1);
             
             return true;
         } catch (Exception $e) {
-            Log::error("MQTT: Publish failed", [
+            Log::error("MQTT publish exception", [
                 'topic' => $topic,
                 'error' => $e->getMessage(),
                 'connected' => $this->isConnected,

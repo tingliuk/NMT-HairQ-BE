@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="user-authenticated" content="{{ auth()->check() ? 'true' : 'false' }}">
 
     <title>{{ config('app.name', 'Laravel') }}</title>
 
@@ -14,7 +15,6 @@
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @livewireStyles
 </head>
 <body class="font-sans bg-gradient-to-br from-gray-50 via-white to-yellow-50 text-gray-900 antialiased min-h-screen flex flex-col">
 
@@ -24,7 +24,7 @@
         <div class="flex justify-between items-center h-20">
 
             <!-- Logo -->
-            <a href="{{ route('customers-booking.dashboard') }}" class="flex items-center space-x-3 group">
+            <a href="{{ route('customer-booking.index') }}" class="flex items-center space-x-3 group">
                 <div class="w-12 h-12 bg-lemon rounded-full flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
                     <span class="text-black font-extrabold text-lg">HQ</span>
                 </div>
@@ -33,17 +33,17 @@
 
             <!-- Navigation -->
             <nav class="hidden md:flex items-center space-x-10">
-                <a href="{{ route('customers-booking.dashboard') }}"
+                <a href="{{ route('customer-booking.index') }}"
                    class="relative text-white font-medium tracking-wide hover:text-lemon transition-colors">
                     Dashboard
                     <span class="absolute left-0 -bottom-1 h-0.5 w-0 bg-lemon transition-all duration-300 group-hover:w-full"></span>
                 </a>
-                <a href="{{ route('customers-booking.dashboard') }}"
+                <a href="{{ route('customer-booking.index') }}"
                    class="relative text-white font-medium tracking-wide hover:text-lemon transition-colors">
                     Bookings
                     <span class="absolute left-0 -bottom-1 h-0.5 w-0 bg-lemon transition-all duration-300 group-hover:w-full"></span>
                 </a>
-                <a href="{{ route('customers-booking.dashboard') }}"
+                <a href="{{ route('customer-booking.index') }}"
                    class="px-4 py-2 bg-lemon text-black font-semibold rounded-full shadow-md hover:shadow-lg hover:scale-105 transition">
                     Book Now
                 </a>
@@ -97,7 +97,6 @@
 
 <!-- Footer -->
 @include('layouts.customers-footer')
-@livewireScripts
 @stack('scripts')
 </body>
 </html>

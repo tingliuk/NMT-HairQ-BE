@@ -1,6 +1,7 @@
 import './bootstrap';
 import './mqtt-client';
 import './mqtt-manager';
+import './booking-flow';
 
 import Alpine from 'alpinejs';
 

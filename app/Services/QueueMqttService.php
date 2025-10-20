@@ -51,11 +51,7 @@ class QueueMqttService
      */
     public function handleCustomerLeft(QueueEntry $queueEntry, string $reason = 'left'): void
     {
-
-        Log::info("Im in handleCustomerLeft #{$queueEntry->id}");
         $eventData = $this->getCustomerLeftData($queueEntry, $reason);
-
-        
         
         // Publish to general location topic
         $this->publishToGeneralQueueMqtt('customer.left', $eventData, $queueEntry->location_id);
