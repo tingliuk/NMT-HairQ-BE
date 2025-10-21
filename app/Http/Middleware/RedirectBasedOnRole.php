@@ -17,7 +17,7 @@ class RedirectBasedOnRole
         $user = auth()->user();
 
         if ($user->hasRole('customer')) {
-            return redirect()->route('customers-booking.dashboard');
+            return redirect()->route('customer-booking.index');
         }
 
         return $next($request);
