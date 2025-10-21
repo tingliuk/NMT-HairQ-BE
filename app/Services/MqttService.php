@@ -70,6 +70,7 @@ class MqttService
         } catch (Exception $e) {
             $this->isConnected = false;
             Log::error('MQTT connection error: ' . $e->getMessage());
+
             return false;
         }
     }
@@ -91,7 +92,7 @@ class MqttService
 
     /**
      * Publish a message to a topic.
-     * 
+     *
      * Note: The PhpMqtt library queues messages but doesn't transmit them automatically.
      * We call loop() with a very short timeout to send messages without blocking.
      */

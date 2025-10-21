@@ -327,31 +327,31 @@ class QueueEntry extends Model
         return $this->updateAsCompleted();
     }
 
-// Cancel queue entry
+    // Cancel queue entry
     public function cancel(string $cancelledBy, ?string $reason = null): bool
     {
         return $this->updateAsCancelled($cancelledBy, $reason);
     }
 
-// Mark as no-show
+    // Mark as no-show
     public function markAsNoShow(): bool
     {
         return $this->updateAsNoShow();
     }
 
-// Mark as confirmed
+    // Mark as confirmed
     public function markAsConfirmed(): bool
     {
         return $this->updateAsConfirmed();
     }
 
-// Mark as in progress
+    // Mark as in progress
     public function markAsInProgress(): bool
     {
         return $this->updateAsInProgress();
     }
 
-// Mark as notified
+    // Mark as notified
     public function markAsNotified(): bool
     {
         return $this->updateAsNotified();

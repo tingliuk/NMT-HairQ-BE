@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 /**
  * Customer Booking Routes
- * 
+ *
  * Public access routes for customers and guests to join queues
  * and check queue status in real-time.
  */

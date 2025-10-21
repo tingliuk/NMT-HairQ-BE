@@ -9,8 +9,8 @@ use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Models\Service;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
 *--------------------------------------------------------------------------
@@ -96,13 +96,13 @@ class QueueService
             }
 
             //TODO Uncomment
-//            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
-//                throw new \Exception('This location is not currently accepting walk-ins.');
-//            }
-//
-//            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
-//                throw new \Exception('This location is not currently accepting appointments.');
-//            }
+            //            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
+            //                throw new \Exception('This location is not currently accepting walk-ins.');
+            //            }
+            //
+            //            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
+            //                throw new \Exception('This location is not currently accepting appointments.');
+            //            }
 
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
@@ -533,6 +533,7 @@ class QueueService
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
         $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
         Log::info("markasCompleted is done #{$queueEntryId}");
+
         return $queueEntry;
     }
 

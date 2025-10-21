@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Traits\PublishesToMqtt;
-use Illuminate\Support\Facades\Log;
 
 /**
  * QueueMqttService - Handles MQTT publishing for queue events

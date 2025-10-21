@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Service;
-use App\Models\User;
 use App\Services\QueueService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -26,7 +25,7 @@ class CustomerBookingController extends Controller
     public function index()
     {
         $locations = Location::select('id', 'name', 'address', 'phone', 'email')
-            ->with(['users' => function($q) {
+            ->with(['users' => function ($q) {
                 $q->role('barber')
                   ->select('users.id', 'users.name')
                   ->orderBy('users.name');
@@ -34,16 +33,17 @@ class CustomerBookingController extends Controller
             ->withCount('barbers')
             ->orderBy('name')
             ->get()
-            ->map(function($location) {
-                $location->barbers = $location->users->map(function($user) use ($location) {
+            ->map(function ($location) {
+                $location->barbers = $location->users->map(function ($user) use ($location) {
                     return [
                         'id' => $user->id,
                         'name' => $user->name,
                         'location_id' => $location->id,
-                        'locations' => [['id' => $location->id, 'name' => $location->name]]
+                        'locations' => [['id' => $location->id, 'name' => $location->name]],
                     ];
                 });
                 unset($location->users);
+
                 return $location;
             });
 
@@ -87,13 +87,13 @@ class CustomerBookingController extends Controller
                 
                 if ($existingEntry) {
                     $this->queueService->markAsCancelled(
-                        $existingEntry->id, 
-                        'customer', 
+                        $existingEntry->id,
+                        'customer',
                         'Rejoined queue'
                     );
                     Log::info("Removed existing queue entry for customer", [
                         'customer_id' => $customerId,
-                        'old_entry_id' => $existingEntry->id
+                        'old_entry_id' => $existingEntry->id,
                     ]);
                 }
             }
@@ -117,7 +117,7 @@ class CustomerBookingController extends Controller
         } catch (\Exception $e) {
             Log::error('Join queue error', [
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
@@ -149,9 +149,9 @@ class CustomerBookingController extends Controller
         $position = $queueEntry->position;
         
         return view('customers-booking.queue-position', compact(
-            'queueEntryId', 
-            'locationId', 
-            'position', 
+            'queueEntryId',
+            'locationId',
+            'position',
             'estimatedWaitTime',
             'totalInBarberQueue'
         ));
@@ -181,7 +181,7 @@ class CustomerBookingController extends Controller
                     ->orderBy('position')
                     ->get();
                     
-                $barberQueue = $entries->map(function($entry) use ($queueEntryId) {
+                $barberQueue = $entries->map(function ($entry) use ($queueEntryId) {
                     return [
                         'id' => $entry->id,
                         'position' => $entry->position,
@@ -193,7 +193,7 @@ class CustomerBookingController extends Controller
             }
 
             $barberQueuePosition = collect($barberQueue)
-                ->search(fn($item) => $item['is_current_user']);
+                ->search(fn ($item) => $item['is_current_user']);
             
             $barberQueuePosition = $barberQueuePosition !== false ? $barberQueuePosition + 1 : $queueEntry->position;
 
@@ -209,7 +209,7 @@ class CustomerBookingController extends Controller
         } catch (\Exception $e) {
             Log::error('Get queue status error', [
                 'message' => $e->getMessage(),
-                'queueEntryId' => $queueEntryId
+                'queueEntryId' => $queueEntryId,
             ]);
 
             return response()->json([
@@ -258,7 +258,7 @@ class CustomerBookingController extends Controller
             Log::error('Leave queue error', [
                 'message' => $e->getMessage(),
                 'queueEntryId' => $queueEntryId,
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
