@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Barber;
 // use App\Models\Booking; // removed for queue-only mode
 use App\Models\Location;
-use App\Models\Service;
 use App\Models\QueueEntry;
+use App\Models\Service;
 use App\Models\Shift;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -32,12 +32,13 @@ class QueueScheduleController extends Controller
             if ($first) {
                 // Check if this location accepts walk-ins
                 $queueService = app(\App\Services\QueueService::class);
-                if (!$queueService->acceptsWalkIns($first->id)) {
+                if (! $queueService->acceptsWalkIns($first->id)) {
                     // If first location doesn't accept walk-ins, find one that does
                     $locations = Location::where('status', 'active')->orderBy('name')->get();
                     foreach ($locations as $location) {
                         if ($queueService->acceptsWalkIns($location->id)) {
                             $first = $location;
+
                             break;
                         }
                     }
@@ -264,7 +265,7 @@ class QueueScheduleController extends Controller
                 
                 // If start time falls outside working hours, adjust to first available slot
                 $startSlotIndex = $slotIndex($start);
-                if (!empty($barberWorkingSlots) && !in_array($startSlotIndex, $barberWorkingSlots)) {
+                if (! empty($barberWorkingSlots) && ! in_array($startSlotIndex, $barberWorkingSlots)) {
                     // Find the first working slot for this barber (not the last)
                     $firstWorkingSlot = min($barberWorkingSlots);
                     $adjustedStart = $workStart->copy()->addMinutes($firstWorkingSlot * $slotMinutes);
@@ -294,6 +295,7 @@ class QueueScheduleController extends Controller
                     for ($i = $idx; $i < count($slots); $i++) {
                         if ($workingMask[$b->id][$i] ?? false) {
                             $availableSlot = $i;
+
                             break;
                         }
                     }
@@ -338,7 +340,7 @@ class QueueScheduleController extends Controller
         $queuesForSidebar = $activeQueues->groupBy('barber_id')->map(function ($barberQueues) {
             return $barberQueues->map(function ($entry) {
                 // Ensure services are properly formatted
-                if (is_array($entry->services) && !empty($entry->services)) {
+                if (is_array($entry->services) && ! empty($entry->services)) {
                     $services = [];
                     foreach ($entry->services as $service) {
                         if (is_array($service) && isset($service['name'])) {
@@ -352,27 +354,29 @@ class QueueScheduleController extends Controller
                                     'id' => $serviceModel->id,
                                     'name' => $serviceModel->name,
                                     'duration_minutes' => $serviceModel->duration_minutes,
-                                    'price' => $serviceModel->price ?? 0
+                                    'price' => $serviceModel->price ?? 0,
                                 ];
                             }
                         }
                     }
                     $entry->services = $services;
                 }
+
                 return $entry;
-            })->sortBy(function($entry) {
+            })->sortBy(function ($entry) {
                 // ✅ FIX: Use same ordering logic as scheduler grid
                 // Prefer estimated_start_time, fallback to created_at (same as scheduler grid)
                 if ($entry->estimated_start_time) {
                     return $entry->estimated_start_time->timestamp;
                 }
+
                 return $entry->created_at->timestamp;
             });
         });
 
         // ✅ Ensure all barbers have entries (even if empty)
         foreach ($barbers as $barber) {
-            if (!$queuesForSidebar->has($barber->id)) {
+            if (! $queuesForSidebar->has($barber->id)) {
                 $queuesForSidebar->put($barber->id, collect());
             }
         }
@@ -390,7 +394,7 @@ class QueueScheduleController extends Controller
             $queueLength = $barberActiveQueues->count();
             
             // Calculate total wait time for this barber's queue
-            $waitTime = $barberActiveQueues->sum(function($entry) {
+            $waitTime = $barberActiveQueues->sum(function ($entry) {
                 return $entry->total_duration; // Use accessor method
             });
             
@@ -417,7 +421,7 @@ class QueueScheduleController extends Controller
                     ->where('barber_id', $barber->id)
                     ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
                     ->get()
-                    ->sum(function($entry) { return $entry->total_duration; });
+                    ->sum(function ($entry) { return $entry->total_duration; });
 
                 $minWaitTime = min($minWaitTime, $barberTotalTime);
             }

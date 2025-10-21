@@ -108,7 +108,7 @@ class QueueService
             }
 
             // Validate barber availability (considering shift schedules)
-            if ($assignedBarberId && !$this->availabilityService->isBarberAvailable($assignedBarberId, $data['location_id'])) {
+            if ($assignedBarberId && ! $this->availabilityService->isBarberAvailable($assignedBarberId, $data['location_id'])) {
                 throw new \Exception('Selected barber is not available for queue assignment at this time.');
             }
 
@@ -453,8 +453,8 @@ class QueueService
         // 1. Location is active
         // 2. Queue is not at capacity
         // 3. Either location is open OR there are active barber shifts
-        return $location->status === 'active' && 
-               ! $this->isQueueAtCapacity($locationId) && 
+        return $location->status === 'active' &&
+               ! $this->isQueueAtCapacity($locationId) &&
                ($location->isCurrentlyOpen() || $hasAvailableBarbers) &&
                $hasAvailableBarbers;
     }
@@ -488,7 +488,7 @@ class QueueService
             'no_show' => 0,
             'rescheduled' => 0,
             'completed' => 0,
-            'total' => $activeEntries->count()
+            'total' => $activeEntries->count(),
         ];
 
         foreach ($activeEntries as $entry) {
@@ -499,18 +499,21 @@ class QueueService
                     $entry->updateAsNoShow();
                     $this->mqttService->handleCustomerLeft($entry, 'no_show');
                     $results['no_show']++;
+
                     break;
                     
                 case 'reschedule':
                     $entry->updateAsCancelled('system', 'End of day - customer will be contacted for rescheduling');
                     $this->mqttService->handleCustomerLeft($entry, 'reschedule');
                     $results['rescheduled']++;
+
                     break;
                     
                 case 'completed':
                     $entry->updateAsCompleted();
                     $this->mqttService->handleCustomerStatusChanged($entry, 'completed');
                     $results['completed']++;
+
                     break;
             }
         }
@@ -927,7 +930,7 @@ class QueueService
         $availableBarbers = $this->availabilityService->getAvailableBarbers($locationId);
         
         // If service filtering is needed, filter by services
-        if (!empty($serviceIds)) {
+        if (! empty($serviceIds)) {
             $availableBarbers = $availableBarbers->filter(function ($barber) use ($serviceIds) {
                 // Add service filtering logic here if needed
                 // For now, return all available barbers

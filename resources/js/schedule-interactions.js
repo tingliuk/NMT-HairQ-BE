@@ -584,7 +584,7 @@ class ScheduleInteractions {
                         throw new Error(`Failed to update status: ${response.status}`);
                     }
 
-                    const result = await response.json();
+                    await response.json();
 
                     // Close dropdown
                     const dropdownMenu = e.target.closest('.dropdown-menu');
@@ -1253,7 +1253,6 @@ class ScheduleInteractions {
         const serviceSelect = document.getElementById('jqService');
         const barberSelect = document.getElementById('jqBarber');
         const msgElement = document.getElementById('jqMsg');
-        const etaElement = document.getElementById('jqEta');
 
         if (!joinBtn) return;
 
@@ -1374,7 +1373,6 @@ class ScheduleInteractions {
      * Update estimated wait time based on selected service and barber
      */
     updateEstimatedWaitTime() {
-        const serviceSelect = document.getElementById('jqService');
         const barberSelect = document.getElementById('jqBarber');
         const etaElement = document.getElementById('jqEta');
 
@@ -1549,4 +1547,4 @@ class ScheduleInteractions {
 }
 
 // Initialize schedule interactions when script loads
-const scheduleInteractions = new ScheduleInteractions();
+new ScheduleInteractions();

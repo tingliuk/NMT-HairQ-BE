@@ -76,7 +76,7 @@ class MqttManager {
      */
     setupMQTT() {
         const mqttClient = window.mqttClient;
-        
+
         // Prevent multiple message handlers from being registered globally
         if (window.mqttMessageHandlerRegistered) {
             return;
@@ -85,7 +85,6 @@ class MqttManager {
         if (this.messageHandlerRegistered) {
             return;
         }
-        
 
         // Update MQTT status if callback provided
         if (this.options.onConnectionStatus) {
@@ -113,7 +112,7 @@ class MqttManager {
                 this.handleQueueStatusUpdated(data);
             }
         });
-        
+
         // Mark message handler as registered to prevent duplicates
         this.messageHandlerRegistered = true;
         window.mqttMessageHandlerRegistered = true; // Global flag
@@ -180,7 +179,7 @@ class MqttManager {
             if (typeof data.estimated_wait_time === 'number') {
                 this.updateWaitTime(data.estimated_wait_time, false); // Global wait time
             }
-            
+
             // Update individual barber queue lengths if provided
             if (data.barber_snapshots) {
                 Object.entries(data.barber_snapshots).forEach(([barberId, snapshot]) => {

@@ -12,7 +12,7 @@ class CalendarModal {
         this.currentMonthEl = null;
         this.prevMonthBtn = null;
         this.nextMonthBtn = null;
-        
+
         this.init();
     }
 
@@ -78,55 +78,75 @@ class CalendarModal {
 
         const year = this.currentCalendarDate.getFullYear();
         const month = this.currentCalendarDate.getMonth();
-        
+
         // Update month display
         const monthNames = [
-            'January', 'February', 'March', 'April', 'May', 'June',
-            'July', 'August', 'September', 'October', 'November', 'December'
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
         ];
         this.currentMonthEl.textContent = `${monthNames[month]} ${year}`;
-        
+
         // Get first day of month and number of days
         const firstDay = new Date(year, month, 1);
         const lastDay = new Date(year, month + 1, 0);
         const daysInMonth = lastDay.getDate();
         const startingDayOfWeek = firstDay.getDay();
-        
+
         // Clear previous calendar
         this.calendarDays.innerHTML = '';
-        
+
         // Add empty cells for days before the first day of the month
         for (let i = 0; i < startingDayOfWeek; i++) {
             const emptyDay = document.createElement('div');
             emptyDay.className = 'h-8 flex items-center justify-center text-gray-300';
             this.calendarDays.appendChild(emptyDay);
         }
-        
+
         // Add days of the month
         for (let day = 1; day <= daysInMonth; day++) {
             const dayElement = document.createElement('div');
-            dayElement.className = 'h-8 flex items-center justify-center text-sm cursor-pointer hover:bg-blue-100 rounded';
+            dayElement.className =
+                'h-8 flex items-center justify-center text-sm cursor-pointer hover:bg-blue-100 rounded';
             dayElement.textContent = day;
             dayElement.dataset.day = day;
             dayElement.dataset.date = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            
+
             // Highlight current date
             const today = new Date();
-            if (year === today.getFullYear() && month === today.getMonth() && day === today.getDate()) {
+            if (
+                year === today.getFullYear() &&
+                month === today.getMonth() &&
+                day === today.getDate()
+            ) {
                 dayElement.classList.add('bg-blue-500', 'text-white');
             }
-            
+
             // Highlight selected date (get from current page date)
             const selectedDate = this.getCurrentPageDate();
-            if (selectedDate && year === selectedDate.getFullYear() && month === selectedDate.getMonth() && day === selectedDate.getDate()) {
+            if (
+                selectedDate &&
+                year === selectedDate.getFullYear() &&
+                month === selectedDate.getMonth() &&
+                day === selectedDate.getDate()
+            ) {
                 dayElement.classList.add('bg-green-500', 'text-white');
             }
-            
+
             dayElement.addEventListener('click', () => {
                 const selectedDate = dayElement.dataset.date;
                 this.navigateToDate(new Date(selectedDate + 'T00:00:00'));
             });
-            
+
             this.calendarDays.appendChild(dayElement);
         }
     }
@@ -155,11 +175,11 @@ class CalendarModal {
         const year = date.getFullYear();
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const day = String(date.getDate()).padStart(2, '0');
-        
+
         // Get current location ID from URL
         const urlParams = new URLSearchParams(window.location.search);
         const locationId = urlParams.get('location_id') || '';
-        
+
         // Navigate to the new date
         const newUrl = `${window.location.pathname}?date=${year}-${month}-${day}&location_id=${locationId}`;
         window.location.href = newUrl;
@@ -167,4 +187,4 @@ class CalendarModal {
 }
 
 // Initialize calendar modal when script loads
-const calendarModal = new CalendarModal();
+new CalendarModal();

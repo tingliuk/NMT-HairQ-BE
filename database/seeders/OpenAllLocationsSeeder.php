@@ -7,7 +7,6 @@ use App\Models\Barber;
 use App\Models\Location;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class OpenAllLocationsSeeder extends Seeder
 {
@@ -97,5 +96,3 @@ class OpenAllLocationsSeeder extends Seeder
         (new \Database\Seeders\BarberServiceSeeder())->run();
     }
 }
-
-

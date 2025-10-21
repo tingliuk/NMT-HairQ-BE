@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Service for managing barber availability based on shift schedules
- * 
+ *
  * This service determines barber availability dynamically from:
  * - Active shift schedules (schedules table with start/end times)
  * - Barber status (sick leave, off day from availability enum)
@@ -26,17 +26,17 @@ class BarberAvailabilityService
         
         // Check if barber exists
         $barber = Barber::find($barberId);
-        if (!$barber) {
+        if (! $barber) {
             return false;
         }
         
         // Check if they have an active shift at this location and time
-        if (!$this->hasActiveShift($barberId, $locationId, $time)) {
+        if (! $this->hasActiveShift($barberId, $locationId, $time)) {
             return false;
         }
         
         // Check availability enum - barber should not be on sick leave or off day
-        if ($barber->availability === BarberAvailability::SICK_LEAVE || 
+        if ($barber->availability === BarberAvailability::SICK_LEAVE ||
             $barber->availability === BarberAvailability::OFF_DAY) {
             return false;
         }
@@ -53,8 +53,8 @@ class BarberAvailabilityService
         
         // Get barbers linked to location (excluding sick leave and off day)
         $barbers = Barber::whereNotIn('availability', [
-                BarberAvailability::SICK_LEAVE->value, 
-                BarberAvailability::OFF_DAY->value
+                BarberAvailability::SICK_LEAVE->value,
+                BarberAvailability::OFF_DAY->value,
             ])
             ->whereHas('user.locations', function ($q) use ($locationId) {
                 $q->where('locations.id', $locationId);
@@ -128,7 +128,7 @@ class BarberAvailabilityService
         $time = $time ?? now();
         
         $currentShift = $this->getCurrentShift($barberId, $locationId, $time);
-        if (!$currentShift) {
+        if (! $currentShift) {
             return false;
         }
         
@@ -145,7 +145,7 @@ class BarberAvailabilityService
         $fromTime = $fromTime ?? now();
         
         // If barber is not available right now, check when they will be
-        if (!$this->isBarberAvailable($barberId, $locationId, $fromTime)) {
+        if (! $this->isBarberAvailable($barberId, $locationId, $fromTime)) {
             // Check if they have a shift starting later today
             $nextShift = Shift::query()
                 ->where('barber_id', $barberId)

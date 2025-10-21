@@ -14,7 +14,9 @@ class MqttClient {
         this.config = {
             ...MQTT_CONFIG.connection,
             ...config,
-            clientId: config.clientId || `mqttjs_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).substr(2, 5)}`, // Unique client ID
+            clientId:
+                config.clientId ||
+                `mqttjs_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).substr(2, 5)}`, // Unique client ID
         };
 
         // Connection state
@@ -87,10 +89,10 @@ class MqttClient {
                     reject(new Error('Connection timeout'));
                 }, this.config.connectTimeout);
 
-        this.client.on('connect', () => {
-            clearTimeout(timeout);
-            this.isConnected = true;
-            this.reconnectAttempts = 0;
+                this.client.on('connect', () => {
+                    clearTimeout(timeout);
+                    this.isConnected = true;
+                    this.reconnectAttempts = 0;
                     this.isReconnecting = false;
                     this.triggerHooks('connect', [this, false]);
                     this.processMessageQueue();

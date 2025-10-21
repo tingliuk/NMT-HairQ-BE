@@ -18,4 +18,3 @@ Schedule::command('barbers:sync-availability')
     ->everyFiveMinutes()
     ->timezone('Australia/Perth')
     ->withoutOverlapping();
-

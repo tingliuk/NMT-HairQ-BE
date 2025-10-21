@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\QueueEntry;
-use App\Services\QueueService;
 use App\Services\QueueMqttService;
+use App\Services\QueueService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -14,7 +14,8 @@ class NotificationController extends Controller
     public function __construct(
         private QueueService $queueService,
         private QueueMqttService $queueMqttService
-    ) {}
+    ) {
+    }
 
     /**
      * Handle push notification response from mobile app
@@ -33,7 +34,7 @@ class NotificationController extends Controller
         if ($queueEntry->customer && $queueEntry->customer->fcm_token !== $validated['fcm_token']) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid FCM token'
+                'message' => 'Invalid FCM token',
             ], 400);
         }
 
@@ -43,16 +44,18 @@ class NotificationController extends Controller
                     // Status: notified → confirmed
                     $queueEntry = $this->queueService->markAsConfirmed($queueEntry->id);
                     $message = 'Confirmed successfully!';
+
                     break;
                     
                 case 'cancel':
                     // Status: notified → cancelled
                     $queueEntry = $this->queueService->markAsCancelled(
-                        $queueEntry->id, 
-                        'customer', 
+                        $queueEntry->id,
+                        'customer',
                         'Cancelled via mobile notification'
                     );
                     $message = 'Cancelled successfully';
+
                     break;
             }
 
@@ -81,9 +84,8 @@ class NotificationController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Error processing request'
+                'message' => 'Error processing request',
             ], 500);
         }
     }
-
 }

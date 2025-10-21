@@ -183,10 +183,11 @@ class FcmService
     {
         $queueEntry = \App\Models\QueueEntry::with('customer')->find($queueEntryId);
         
-        if (!$queueEntry || !$queueEntry->customer) {
+        if (! $queueEntry || ! $queueEntry->customer) {
             Log::warning('Cannot send FCM notification: missing queue entry or customer', [
                 'queue_entry_id' => $queueEntryId,
             ]);
+
             return false;
         }
 
@@ -201,6 +202,7 @@ class FcmService
                 'queue_entry_id' => $queueEntryId,
                 'customer_id' => $queueEntry->customer->id,
             ]);
+
             return false;
         }
 
