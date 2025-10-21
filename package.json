@@ -39,6 +39,7 @@
         "vite": "^6.2.4"
     },
     "dependencies": {
+        "chart.js": "^4.5.0",
         "@fullcalendar/resource": "^6.1.19",
         "@fullcalendar/resource-common": "^5.11.5",
         "firebase": "^12.2.1",
