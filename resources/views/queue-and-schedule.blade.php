@@ -312,8 +312,6 @@ $barberCount = $displayBarbers->count();
                                 <div class="flex flex-wrap gap-3 items-center">
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-yellow-500 mr-2"></span> In progress</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-green-500 mr-2"></span> Completed</span>
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-400 mr-2"></span> Cancelled</span>
-                                    <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-red-500 mr-2"></span> No show</span>
                                     <span class="inline-flex items-center"><span class="w-3 h-3 inline-block bg-gray-300 mr-2"></span> Outside shift</span>
                     </div>
 

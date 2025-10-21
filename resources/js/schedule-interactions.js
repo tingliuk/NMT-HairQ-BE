@@ -27,7 +27,7 @@ class ScheduleInteractions {
     detectApiBase() {
         const pathname = window.location.pathname;
 
-        // For queue-and-schedule page, use root base (routes are not prefixed with admin-panel)
+        // For queue-and-schedule page, use root base (routes are directly under /queue/)
         if (pathname.includes('queue-and-schedule')) {
             const apiBase = this.baseUrl; // Use root URL (e.g., http://127.0.0.1:8000)
             return apiBase;
@@ -595,54 +595,28 @@ class ScheduleInteractions {
                     // Handle different status changes differently
                     const queueEntry = document.querySelector(`[data-queue-entry-id="${entryId}"]`);
                     if (queueEntry) {
-                        // For cancelled and no_show, move to right panel (don't remove completely)
-                        if (newStatus === 'cancelled' || newStatus === 'no_show') {
-                            // Update the status badge to show the new status
-                            const statusBadge = queueEntry.querySelector('.status-badge');
-                            if (statusBadge) {
-                                statusBadge.textContent = newStatus
-                                    .replace('_', ' ')
-                                    .replace(/\b\w/g, (l) => l.toUpperCase());
-                                statusBadge.setAttribute('data-status', newStatus);
-                                statusBadge.className = `status-badge px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-800`;
-                            }
+                        // For all status changes (cancelled, no_show, completed), remove from active queue
+                        const barberContainer = queueEntry.closest('[data-barber-id]');
+                        queueEntry.remove();
 
-                            // Remove action buttons but keep the entry visible
-                            const actionButtons = queueEntry.querySelectorAll(
-                                '.dropdown-trigger, .start-service-btn, .no-show-btn'
-                            );
-                            actionButtons.forEach((btn) => btn.remove());
-
-                            // Move to right panel by adding a class or moving to a different container
-                            queueEntry.classList.add('moved-to-right-panel');
-                        } else {
-                            // For other statuses (like completed), remove from active queue
-                            const barberContainer = queueEntry.closest('[data-barber-id]');
-                            queueEntry.remove();
-
-                            if (barberContainer) {
-                                const countEl =
-                                    barberContainer.querySelector('[data-queue-length]');
-                                if (countEl) {
-                                    const current = parseInt(countEl.textContent || '0', 10);
-                                    if (!Number.isNaN(current) && current > 0) {
-                                        countEl.textContent = String(current - 1);
-                                    }
+                        if (barberContainer) {
+                            const countEl = barberContainer.querySelector('[data-queue-length]');
+                            if (countEl) {
+                                const current = parseInt(countEl.textContent || '0', 10);
+                                if (!Number.isNaN(current) && current > 0) {
+                                    countEl.textContent = String(current - 1);
                                 }
                             }
+                        }
 
-                            // Decrement global queue length display as well
-                            const globalCountEl = document.querySelector(
-                                '[data-queue-length]:not([data-barber-id])'
-                            );
-                            if (globalCountEl) {
-                                const globalCurrent = parseInt(
-                                    globalCountEl.textContent || '0',
-                                    10
-                                );
-                                if (!Number.isNaN(globalCurrent) && globalCurrent > 0) {
-                                    globalCountEl.textContent = String(globalCurrent - 1);
-                                }
+                        // Decrement global queue length display as well
+                        const globalCountEl = document.querySelector(
+                            '[data-queue-length]:not([data-barber-id])'
+                        );
+                        if (globalCountEl) {
+                            const globalCurrent = parseInt(globalCountEl.textContent || '0', 10);
+                            if (!Number.isNaN(globalCurrent) && globalCurrent > 0) {
+                                globalCountEl.textContent = String(globalCurrent - 1);
                             }
                         }
                     }
@@ -1123,7 +1097,7 @@ class ScheduleInteractions {
                                 e.target.remove();
                             }, 2000);
 
-                            // Move customer to right panel immediately
+                            // Refresh schedule grid
                             setTimeout(() => {
                                 this.refreshScheduleGrid();
                             }, 500);

@@ -126,7 +126,7 @@ class QueueScheduleController extends Controller
                     ->orWhereDate('scheduled_time', $day->toDateString())
                     ->orWhereDate('created_at', $day->toDateString()); // also include today's walk-ins
             })
-            ->whereIn('status', ['in_progress','completed','cancelled','no_show'])
+            ->whereIn('status', ['in_progress','completed'])
             ->with('barber', 'customer')
             ->orderBy('barber_id', 'asc')  // ✅ Add this: Group by barber first
             ->orderBy('position', 'asc')   // ✅ Add this: Then by position within each barber
