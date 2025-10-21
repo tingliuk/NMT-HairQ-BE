@@ -25,7 +25,7 @@ class AdminController extends Controller
         $admins = User::whereHas('roles', function ($query) {
             $query->whereIn('name', ['admin', 'super admin']);
         })->orderBy('created_at', 'desc')->get();
-            
+
         return view('admins.index', compact('admins'));
     }
 
@@ -182,18 +182,18 @@ class AdminController extends Controller
 
         // Use database transaction for data integrity
         \DB::beginTransaction();
-        
+
         try {
             $adminLocations = $admin->locations;
-            
+
             // Process reassignments
             foreach ($adminLocations as $location) {
                 $locationId = $location->id;
                 $newAdminId = $validated['reassignments'][$locationId] ?? null;
-                
+
                 if ($newAdminId) {
                     $admin->locations()->detach($locationId);
-                    
+
                     $newAdmin = User::find($newAdminId);
                     $newAdmin->locations()->attach($locationId);
                 }
@@ -210,7 +210,7 @@ class AdminController extends Controller
 
         } catch (\Exception $e) {
             \DB::rollback();
-            
+
             return back()->withErrors(['error' => 'Failed to delete admin. Please try again.']);
         }
     }
