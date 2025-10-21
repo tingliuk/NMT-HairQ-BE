@@ -93,9 +93,15 @@ class Location extends Model
      */
     public function getCurrentEstimatedWaitTime(?int $position = null): int
     {
+        // TODO: Uncomment in production
+        //        $query = QueueEntry::where('location_id', $this->id)
+        //            ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
+        //            ->whereDate('created_at', '=', now()->toDateString());
+
+        // Used in development with current seeded DB.
         $query = QueueEntry::where('location_id', $this->id)
             ->whereNotIn('status', ['completed', 'cancelled', 'no_show'])
-            ->whereDate('created_at', '=', now()->toDateString());
+            ->whereDate('created_at', '=', '2025-09-22');
 
         // If position is given, get entries ahead of that position
         if ($position !== null) {
@@ -233,7 +239,7 @@ class Location extends Model
             'Thursday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
             'Friday' => ['open' => '09:00', 'close' => '18:00', 'closed' => false],
             'Saturday' => ['open' => '10:00', 'close' => '16:00', 'closed' => false],
-            'Sunday' => ['open' => null, 'close' => null, 'closed' => false],
+            'Sunday' => ['open' => null, 'close' => null, 'closed' => true],
         ];
     }
 
