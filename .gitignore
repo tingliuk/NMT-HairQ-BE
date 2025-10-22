@@ -30,3 +30,4 @@ yarn-error.log
 # Ignore certs
 /mqtt/certs/*.pem
 /mqtt/certs/*.srl
+/mqtt/data/mosquitto.db
