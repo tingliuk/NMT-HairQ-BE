@@ -1,10 +1,10 @@
 /**
  * Customer Booking Flow Component
- * 
+ *
  * Multi-step booking interface using Alpine.js for reactive state management.
  * Handles location, service, and barber selection with support for both
  * authenticated users and guests.
- * 
+ *
  * Steps:
  * 1. Welcome screen
  * 2. Select location
@@ -17,12 +17,12 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('bookingFlow', () => ({
         // Current step in the booking flow (1-5)
         step: 1,
-        
+
         // Data loaded from backend
         locations: [],
         categories: [],
         barbers: [],
-        
+
         // Selected values
         locationId: null,
         serviceId: null,
@@ -31,12 +31,12 @@ document.addEventListener('alpine:init', () => {
         serviceName: null,
         servicePrice: null,
         barberName: null,
-        
+
         // Guest modal state
         showGuestModal: false,
         guestName: '',
         guestPhone: '',
-        
+
         // Loading state for async operations
         loading: false,
 
@@ -65,12 +65,12 @@ document.addEventListener('alpine:init', () => {
             this.locationId = location.id;
             this.locationName = location.name;
             this.barbers = location.barbers || [];
-            
+
             // Clear downstream selections
             this.serviceId = this.barberId = null;
             this.serviceName = this.barberName = null;
             this.servicePrice = null;
-            
+
             this.step = 3;
         },
 
@@ -81,11 +81,11 @@ document.addEventListener('alpine:init', () => {
             this.serviceId = service.id;
             this.serviceName = service.name;
             this.servicePrice = service.price;
-            
+
             // Clear barber selection (service change may affect barber availability)
             this.barberId = null;
             this.barberName = null;
-            
+
             this.step = 4;
         },
 
@@ -94,8 +94,8 @@ document.addEventListener('alpine:init', () => {
          */
         getBarbersForLocation() {
             if (!this.locationId) return [];
-            
-            const location = this.locations.find(loc => loc.id === this.locationId);
+
+            const location = this.locations.find((loc) => loc.id === this.locationId);
             return location ? location.barbers : [];
         },
 
@@ -147,13 +147,13 @@ document.addEventListener('alpine:init', () => {
         async handleAuthenticatedQueue() {
             try {
                 this.loading = true;
-                
+
                 const response = await fetch('/customer-booking/join-queue', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
+                        Accept: 'application/json',
                     },
                     body: JSON.stringify({
                         location_id: this.locationId,
@@ -170,9 +170,9 @@ document.addEventListener('alpine:init', () => {
                         window.location.href = `/queue-status/${data.queue_entry_id}`;
                     }, 1500);
                 } else {
-                    const errorMsg = data.errors 
+                    const errorMsg = data.errors
                         ? Object.values(data.errors).flat().join(', ')
-                        : (data.message || 'Failed to join queue. Please try again.');
+                        : data.message || 'Failed to join queue. Please try again.';
                     this.showError(errorMsg);
                 }
             } catch (error) {
@@ -199,13 +199,13 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 this.loading = true;
-                
+
                 const response = await fetch('/customer-booking/join-queue', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json'
+                        Accept: 'application/json',
                     },
                     body: JSON.stringify({
                         guest_name: this.guestName,
@@ -225,9 +225,9 @@ document.addEventListener('alpine:init', () => {
                         window.location.href = `/queue-status/${data.queue_entry_id}`;
                     }, 1500);
                 } else {
-                    const errorMsg = data.errors 
+                    const errorMsg = data.errors
                         ? Object.values(data.errors).flat().join(', ')
-                        : (data.message || 'Failed to join queue. Please try again.');
+                        : data.message || 'Failed to join queue. Please try again.';
                     this.showError(errorMsg);
                 }
             } catch (error) {
@@ -277,7 +277,7 @@ document.addEventListener('alpine:init', () => {
          */
         createFlashMessage(message, type) {
             const existing = document.querySelectorAll('.flash-message');
-            existing.forEach(el => el.remove());
+            existing.forEach((el) => el.remove());
 
             const flashDiv = document.createElement('div');
             flashDiv.className = `flash-message fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-all duration-300 ${

@@ -24,7 +24,7 @@ services:
     container_name: hairq-mqtt
     ports:
       - "1883:1883"
-      - "18884:8883"
+      - "8883:8883"
       - "9002:9001"
       - "9003:9002"
     volumes:

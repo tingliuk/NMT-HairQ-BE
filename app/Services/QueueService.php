@@ -530,7 +530,7 @@ class QueueService
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
         Log::info("Im in markasCompleted #{$queueEntryId}");
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCompleted');
         $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
         Log::info("markasCompleted is done #{$queueEntryId}");
 
@@ -542,7 +542,7 @@ class QueueService
      */
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCancelled', true, [$cancelledBy, $reason]);
         $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
 
         return $queueEntry;
@@ -553,7 +553,7 @@ class QueueService
      */
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsNoShow');
         $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
 
         return $queueEntry;
@@ -564,7 +564,7 @@ class QueueService
      */
     public function markAsConfirmed(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsConfirmed', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'confirmed');
 
         return $queueEntry;
@@ -575,7 +575,7 @@ class QueueService
      */
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsInProgress', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'in_progress');
 
         return $queueEntry;
@@ -586,7 +586,7 @@ class QueueService
      */
     public function markAsNotified(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNotified', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsNotified', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'notified');
 
         return $queueEntry;

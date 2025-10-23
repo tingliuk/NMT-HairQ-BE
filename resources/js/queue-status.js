@@ -1,9 +1,9 @@
 /**
  * Queue Status Real-time Updates
- * 
+ *
  * Displays customer's current position, estimated wait time, and barber queue.
  * Updates automatically via MQTT when queue changes occur at the location.
- * 
+ *
  * Features:
  * - Real-time position updates via MQTT WebSocket
  * - Leave queue button with confirmation modal
@@ -12,14 +12,14 @@
 const QueueStatus = {
     // Queue entry ID for this customer
     queueEntryId: null,
-    
+
     // Location and customer IDs for MQTT subscriptions
     locationId: null,
     customerId: null,
-    
+
     // Periodic update interval (fallback if MQTT fails)
     updateInterval: null,
-    
+
     // MQTT manager instance for real-time updates
     mqttManager: null,
 
@@ -55,7 +55,7 @@ const QueueStatus = {
         const confirmBtn = document.getElementById('confirm-leave-btn');
         const cancelBtn = document.getElementById('cancel-leave-btn');
         const successModal = document.getElementById('success-modal');
-        
+
         if (!leaveBtn || !modal || !confirmBtn || !cancelBtn) return;
 
         // Show confirmation modal
@@ -83,25 +83,26 @@ const QueueStatus = {
                 confirmBtn.disabled = true;
                 confirmBtn.textContent = 'Leaving...';
                 confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                
+
                 const response = await fetch(`/customer-booking/leave-queue/${this.queueEntryId}`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-                    }
+                        'X-CSRF-TOKEN':
+                            document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
                 });
 
                 const data = await response.json();
 
                 if (data.success) {
                     modal.classList.add('hidden');
-                    
+
                     // Show success modal
                     if (successModal) {
                         successModal.classList.remove('hidden');
                     }
-                    
+
                     // Redirect to home after 2 seconds
                     setTimeout(() => {
                         window.location.href = '/';
@@ -109,7 +110,7 @@ const QueueStatus = {
                 } else {
                     modal.classList.add('hidden');
                     alert(data.message || 'Failed to leave the queue. Please try again.');
-                    
+
                     // Re-enable button
                     confirmBtn.disabled = false;
                     confirmBtn.textContent = 'Yes, Leave';
@@ -119,7 +120,7 @@ const QueueStatus = {
                 console.error('Error leaving queue:', error);
                 modal.classList.add('hidden');
                 alert('An error occurred. Please try again.');
-                
+
                 // Re-enable button
                 confirmBtn.disabled = false;
                 confirmBtn.textContent = 'Yes, Leave';
@@ -156,7 +157,7 @@ const QueueStatus = {
         if (barberNameEl) {
             barberNameEl.textContent = data.barber_name || 'Unknown Barber';
         }
-        
+
         // Update barber name in queue list header
         const barberNameQueueEl = document.getElementById('barber-name-queue');
         if (barberNameQueueEl) {
@@ -168,7 +169,7 @@ const QueueStatus = {
         if (positionEl) {
             positionEl.textContent = data.position || '-';
         }
-        
+
         // Update total in queue
         const totalQueueEl = document.getElementById('total-queue');
         if (totalQueueEl) {
@@ -209,15 +210,18 @@ const QueueStatus = {
         }
 
         container.classList.remove('hidden');
-        
-        list.innerHTML = queue.map((entry, index) => {
-            const isCurrentUser = entry.is_current_user || entry.id === this.queueEntryId;
-            const bgClass = isCurrentUser ? 'bg-lemon/50 font-bold border-l-4 border-lemon' : 'hover:bg-gray-100';
-            const icon = isCurrentUser ? '👤 ' : '';
-            const duration = entry.service_duration ? ` • ${entry.service_duration} min` : '';
-            const position = index + 1;
-            
-            return `
+
+        list.innerHTML = queue
+            .map((entry, index) => {
+                const isCurrentUser = entry.is_current_user || entry.id === this.queueEntryId;
+                const bgClass = isCurrentUser
+                    ? 'bg-lemon/50 font-bold border-l-4 border-lemon'
+                    : 'hover:bg-gray-100';
+                const icon = isCurrentUser ? '👤 ' : '';
+                const duration = entry.service_duration ? ` • ${entry.service_duration} min` : '';
+                const position = index + 1;
+
+                return `
                 <li class="px-4 py-3 flex justify-between items-center ${bgClass} transition">
                     <div>
                         <span class="text-gray-900">${icon}${entry.customer_name || 'Customer #' + entry.id}</span>
@@ -226,7 +230,8 @@ const QueueStatus = {
                     <span class="text-gray-600 font-semibold">#${position}</span>
                 </li>
             `;
-        }).join('');
+            })
+            .join('');
     },
 
     /**
@@ -235,12 +240,10 @@ const QueueStatus = {
      */
     initMqtt() {
         if (typeof MqttManager === 'undefined') {
-            console.log('MqttManager not available, using polling only');
             return;
         }
 
         if (!this.locationId) {
-            console.log('Location ID not available yet for MQTT');
             return;
         }
 
@@ -249,25 +252,19 @@ const QueueStatus = {
                 locationId: this.locationId,
                 customerId: this.customerId,
                 // Reload queue status when any queue event occurs
-                onCustomerAdded: (data) => {
-                    console.log('Customer added to queue:', data);
+                onCustomerAdded: () => {
                     this.loadQueueStatus();
                 },
-                onCustomerLeft: (data) => {
-                    console.log('Customer left queue:', data);
+                onCustomerLeft: () => {
                     this.loadQueueStatus();
                 },
-                onCustomerStatusChanged: (data) => {
-                    console.log('Customer status changed:', data);
+                onCustomerStatusChanged: () => {
                     this.loadQueueStatus();
                 },
-                onQueueStatusUpdate: (data) => {
-                    console.log('Queue status updated:', data);
+                onQueueStatusUpdate: () => {
                     this.loadQueueStatus();
-                }
+                },
             });
-
-            console.log('MQTT initialized for location:', this.locationId);
         } catch (error) {
             console.error('Failed to initialize MQTT:', error);
         }
@@ -284,7 +281,7 @@ const QueueStatus = {
         if (this.mqttManager && typeof this.mqttManager.disconnect === 'function') {
             this.mqttManager.disconnect();
         }
-    }
+    },
 };
 
 // Initialize when DOM is ready

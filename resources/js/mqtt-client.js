@@ -544,7 +544,6 @@ class MqttClient {
 // Initialize when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
     window.mqttClient = new MqttClient();
-    console.log('MQTT client is initialized:', window.mqttClient);
 });
 
 export default MqttClient;
