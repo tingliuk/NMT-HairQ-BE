@@ -107,33 +107,6 @@ $barberCount = $displayBarbers->count();
                     </div>
                 </div>
 
-                {{-- Join Queue Form --}}
-                <div class="mb-4 p-3 border rounded bg-gray-50">
-                    <div class="text-sm font-medium mb-2">Join the Queue</div>
-                    <div class="space-y-2">
-                        <input id="jqName" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Customer name">
-                        <input id="jqPhone" type="text" class="w-full border rounded px-2 py-1 text-sm" placeholder="Phone (required)" required>
-                        <select id="jqService" class="w-full border rounded px-2 py-1 text-sm">
-                            <option value="">Select service</option>
-                            @foreach(\DB::table('services')->select('name', 'duration_minutes', \DB::raw('MIN(id) as id'))->groupBy('name', 'duration_minutes')->orderBy('name')->get() as $svc)
-                                <option value="{{ $svc->id }}" data-duration="{{ $svc->duration_minutes }}">{{ $svc->name }} ({{ $svc->duration_minutes }}m)</option>
-                            @endforeach
-                        </select>
-                        <select id="jqBarber" class="w-full border rounded px-2 py-1 text-sm">
-                            <option value="">Any barber</option>
-                            @foreach($barbers as $b)
-                                <option value="{{ $b->id }}">{{ $b->user->name ?? 'Barber' }}</option>
-                            @endforeach
-                        </select>
-                        <div class="text-xs text-gray-600" id="jqEta">Estimated wait: <span data-wait-time>--</span></div>
-                        <button id="jqJoinBtn" class="w-full bg-yellow-500 text-white rounded px-3 py-1 text-sm hover:bg-yellow-600">Join Queue</button>
-                        <div id="jqMsg" class="text-xs text-gray-600"></div>
-                        <div id="jqDayFullMsg" class="text-xs text-red-600 bg-red-50 p-2 rounded hidden">
-                            <strong>We are fully booked for today!</strong><br>
-                            Please try again tomorrow or contact us for available time slots.
-                        </div>
-                    </div>
-                </div>
 
 
                 @foreach($barbers as $barber)
@@ -332,8 +305,7 @@ $barberCount = $displayBarbers->count();
     </div>
 
     {{-- Include JavaScript files --}}
-    @vite('resources/js/calendar-modal.js')
-    @vite('resources/js/schedule-interactions.js')
+    @vite(['resources/js/calendar-modal.js', 'resources/js/schedule-interactions.js'])
     {{-- Cancelled bookings modal (only cancelled) --}}
     <dialog id="cancelledModal" class="p-0 rounded-lg shadow-xl w-full max-w-2xl">
         <div class="p-4 border-b flex items-center justify-between">
@@ -528,4 +500,4 @@ $barberCount = $displayBarbers->count();
 }
 </style>
 
-@vite(['resources/js/mqtt-config.js', 'resources/js/mqtt-client.js', 'resources/js/mqtt-manager.js', 'resources/js/schedule-interactions.js'])
+@vite(['resources/js/mqtt-config.js', 'resources/js/mqtt-client.js', 'resources/js/mqtt-manager.js'])

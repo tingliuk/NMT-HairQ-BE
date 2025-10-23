@@ -1,6 +1,6 @@
 /**
  * Schedule Interactions for queue-and-schedule page
- * Handles date navigation, booking interactions, drag-and-drop, and status changes
+ * Handles barber queue processing, status changes, and real-time updates
  */
 
 class ScheduleInteractions {
@@ -10,8 +10,6 @@ class ScheduleInteractions {
         this.apiBase = this.detectApiBase();
         this.currentDate = null;
         this.locationId = null;
-        this.dragCard = null;
-        this.dragOverSlot = null;
         this.csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
         // Initialize MQTT
@@ -27,9 +25,9 @@ class ScheduleInteractions {
     detectApiBase() {
         const pathname = window.location.pathname;
 
-        // For queue-and-schedule page, use root base (routes are directly under /queue/)
+        // For queue-and-schedule page, use admin-panel base (routes are under /admin-panel/queue/)
         if (pathname.includes('queue-and-schedule')) {
-            const apiBase = this.baseUrl; // Use root URL (e.g., http://127.0.0.1:8000)
+            const apiBase = `${this.baseUrl}/admin-panel`; // Use admin-panel URL (e.g., http://127.0.0.1:8000/admin-panel)
             return apiBase;
         }
 
@@ -84,12 +82,9 @@ class ScheduleInteractions {
         this.setupDateNavigation();
         this.setupDoubleClickHandlers();
         this.setupStatusMenu();
-        this.setupDragAndDrop();
         this.setupCancelledModal();
         this.setupNoShowsModal();
         this.setupDropdownHandlers();
-        this.setupServiceBarberFiltering();
-        this.setupJoinQueueForm();
         this.setupStartServiceButtons();
         this.setupCleanupButton();
     }
@@ -151,52 +146,6 @@ class ScheduleInteractions {
                 }
             };
         });
-
-        // Double click on empty slots - quick add queue entry (prompt-based)
-        document.querySelectorAll('.qs-slot').forEach((el) => {
-            el.ondblclick = async () => {
-                const time = el.getAttribute('data-time');
-                const barberId = el.getAttribute('data-barber-id');
-                const customerName = prompt('Customer name?');
-                if (!customerName) return;
-                const customerPhone = prompt('Phone (optional)') || '';
-
-                // Optimistic UI: create a temporary card
-                const tempCard = this.createQueueCard({
-                    queue_entry_id: `temp_${Date.now()}`,
-                    customer_name: customerName,
-                    customer_phone: customerPhone,
-                    status: 'waiting',
-                    start: time,
-                    barber_id: barberId,
-                });
-                el.appendChild(tempCard);
-
-                try {
-                    const payload = {
-                        location_id: this.locationId,
-                        customer_name: customerName,
-                        customer_phone: customerPhone,
-                        barber_id: barberId ? parseInt(barberId, 10) : null,
-                        estimated_start_time: this.combineDateTime(this.currentDate, time),
-                        status: 'waiting',
-                    };
-                    const res = await fetch(`${this.baseUrl}/queue/entries`, {
-                        method: 'POST',
-                        headers: this.jsonHeaders(),
-                        body: JSON.stringify(payload),
-                    });
-                    if (!res.ok) throw new Error('Failed to create');
-                    const data = await res.json();
-                    // Reconcile temp card with real ID
-                    tempCard.setAttribute('data-queue-entry-id', data.entry.id);
-                    tempCard.removeAttribute('data-temp');
-                } catch (err) {
-                    alert('Failed to add to queue');
-                    tempCard.remove();
-                }
-            };
-        });
     }
 
     setupStatusMenu() {
@@ -229,7 +178,7 @@ class ScheduleInteractions {
                 this.applyStatusColor(card, status);
 
                 try {
-                    const response = await fetch(`${this.baseUrl}/queue/entries/${id}/status`, {
+                    const response = await fetch(`${this.apiBase}/queue/entries/${id}/status`, {
                         method: 'PATCH',
                         headers: this.jsonHeaders(),
                         body: JSON.stringify({ status }),
@@ -254,104 +203,6 @@ class ScheduleInteractions {
                     alert('Failed to update status');
                 }
             }
-        });
-    }
-
-    setupDragAndDrop() {
-        // Drag and drop functionality
-        document.querySelectorAll('.qs-booking').forEach((card) => {
-            card.draggable = true;
-
-            card.addEventListener('dragstart', (e) => {
-                this.dragCard = card;
-
-                // Make original semi-transparent during drag
-                card.style.opacity = '0.5';
-
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/html', '');
-            });
-
-            card.addEventListener('dragend', () => {
-                // Restore original appearance
-                if (this.dragCard) {
-                    this.dragCard.style.opacity = '1';
-                }
-                this.dragCard = null;
-                this.dragOverSlot = null;
-
-                // Remove any drag-over visual effects
-                document.querySelectorAll('.qs-slot').forEach((slot) => {
-                    slot.classList.remove('drag-over');
-                });
-            });
-        });
-
-        // Drop zones
-        document.querySelectorAll('.qs-slot').forEach((slot) => {
-            slot.addEventListener('dragover', (e) => {
-                if (this.dragCard) {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-
-                    // Remove highlight from previous slot
-                    if (this.dragOverSlot && this.dragOverSlot !== slot) {
-                        this.dragOverSlot.classList.remove('drag-over');
-                    }
-
-                    // Add highlight to current slot
-                    slot.classList.add('drag-over');
-                    this.dragOverSlot = slot;
-                }
-            });
-
-            slot.addEventListener('dragleave', (e) => {
-                // Only remove visual feedback if we're actually leaving the slot
-                if (!slot.contains(e.relatedTarget)) {
-                    slot.classList.remove('drag-over');
-                    if (this.dragOverSlot === slot) {
-                        this.dragOverSlot = null;
-                    }
-                }
-            });
-
-            slot.addEventListener('drop', async (e) => {
-                e.preventDefault();
-                if (!this.dragCard) return;
-
-                const time = slot.getAttribute('data-time');
-                const barberId = slot.getAttribute('data-barber-id');
-                const id = this.getQueueEntryId(this.dragCard);
-
-                // Remove visual feedback
-                slot.classList.remove('drag-over');
-
-                // Optimistic move in DOM
-                this.dragCard.style.position = 'absolute';
-                this.dragCard.style.top = '2px';
-                this.dragCard.style.left = '2px';
-                this.dragCard.style.right = '2px';
-                this.dragCard.style.bottom = '2px';
-                this.dragCard.style.zIndex = '10';
-                slot.appendChild(this.dragCard);
-                this.dragCard.setAttribute('data-start', time);
-                this.dragCard.setAttribute('data-barber-id', barberId);
-                this.dragCard.style.opacity = '1';
-
-                // Persist via API
-                try {
-                    await fetch(`${this.baseUrl}/queue/entries/${id}/reschedule`, {
-                        method: 'PATCH',
-                        headers: this.jsonHeaders(),
-                        body: JSON.stringify({
-                            barber_id: barberId ? parseInt(barberId, 10) : null,
-                            estimated_start_time: this.combineDateTime(this.currentDate, time),
-                        }),
-                    });
-                } catch (err) {
-                    alert('Failed to reschedule');
-                }
-            });
         });
     }
 
@@ -671,31 +522,6 @@ class ScheduleInteractions {
         }
     }
 
-    createQueueCard(data) {
-        const card = document.createElement('div');
-        card.className = 'qs-booking bg-pink-400 rounded px-2 py-1 text-xs overflow-hidden';
-        card.setAttribute('data-queue-entry-id', data.queue_entry_id);
-        if (String(data.queue_entry_id).startsWith('temp_')) card.setAttribute('data-temp', '1');
-        if (data.customer_id) card.setAttribute('data-customer-id', data.customer_id);
-        if (data.barber_id) card.setAttribute('data-barber-id', data.barber_id);
-        if (data.start) card.setAttribute('data-start', data.start);
-        card.draggable = true;
-        card.innerHTML = `
-			<div class="flex justify-between items-center">
-				<span class="truncate">${data.customer_name || 'Customer'}${data.service_names_string ? ' — ' + data.service_names_string : ''}</span>
-				<button class="qs-status-trigger text-gray-700">⋮</button>
-			</div>
-			<div class="qs-status-menu hidden mt-1 bg-white border rounded shadow text-gray-700">
-				<button data-status="waiting" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Waiting</button>
-				<button data-status="notified" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Notified</button>
-				<button data-status="in_progress" class="block w-full text-left px-2 py-1 hover:bg-gray-100">In Progress</button>
-				<button data-status="completed" class="block w-full text-left px-2 py-1 hover:bg-gray-100">Completed</button>
-			</div>
-			<button class="qs-delete absolute top-1 right-1 text-red-600">×</button>
-		`;
-        return card;
-    }
-
     /**
      * Refresh the schedule grid without page reload
      */
@@ -733,7 +559,7 @@ class ScheduleInteractions {
                     currentScheduleGrid.innerHTML = newScheduleGrid.innerHTML;
 
                     // Re-initialize event handlers for the new content
-                    this.setupScheduleInteractions();
+                    this.setupEventListeners();
                 } else {
                     console.error('Could not find schedule grid elements');
                 }
@@ -1241,283 +1067,6 @@ class ScheduleInteractions {
                 cleanupBtn.textContent = '🧹 Clean Up Queue (Remove Old Entries)';
             }
         });
-    }
-
-    /**
-     * Setup Join Queue form functionality
-     */
-    setupJoinQueueForm() {
-        const joinBtn = document.getElementById('jqJoinBtn');
-        const nameInput = document.getElementById('jqName');
-        const phoneInput = document.getElementById('jqPhone');
-        const serviceSelect = document.getElementById('jqService');
-        const barberSelect = document.getElementById('jqBarber');
-        const msgElement = document.getElementById('jqMsg');
-
-        if (!joinBtn) return;
-
-        // Setup service/barber filtering and ETA updates
-        if (serviceSelect)
-            serviceSelect.addEventListener('change', () => this.updateEstimatedWaitTime());
-        if (barberSelect)
-            barberSelect.addEventListener('change', () => this.updateEstimatedWaitTime());
-        this.updateEstimatedWaitTime();
-
-        // Join Queue button click handler
-        joinBtn.addEventListener('click', async () => {
-            const customerName = nameInput?.value?.trim();
-            const customerPhone = phoneInput?.value?.trim();
-            const serviceId = serviceSelect?.value;
-            const barberId = barberSelect?.value;
-
-            // Validation
-            if (!customerName) {
-                msgElement.textContent = 'Please enter a name';
-                msgElement.className = 'text-xs text-red-600';
-                return;
-            }
-
-            if (!customerPhone) {
-                msgElement.textContent = 'Phone number is required';
-                msgElement.className = 'text-xs text-red-600';
-                return;
-            }
-
-            if (!this.locationId) {
-                msgElement.textContent = 'No location selected';
-                msgElement.className = 'text-xs text-red-600';
-                return;
-            }
-
-            // Disable button and show loading state
-            joinBtn.disabled = true;
-            const originalText = joinBtn.textContent;
-            joinBtn.textContent = 'Joining...';
-            msgElement.textContent = '';
-
-            try {
-                // Prepare payload
-                const payload = {
-                    location_id: parseInt(this.locationId, 10),
-                    customer_name: customerName,
-                    customer_phone: customerPhone || null,
-                    services: serviceId ? [parseInt(serviceId, 10)] : [],
-                    barber_id: barberId ? parseInt(barberId, 10) : null,
-                    type: 'walk_in',
-                    status: 'waiting',
-                };
-
-                // Make API call
-                const response = await fetch(`${this.apiBase}/queue/entries`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': this.csrf,
-                    },
-                    body: JSON.stringify(payload),
-                });
-
-                const result = await response.json();
-
-                if (response.ok && result.success) {
-                    // Success - show message with assignment info
-                    const assignedBarber = result.entry?.barber_name || 'Available Barber';
-                    const position = result.entry?.position || 'Unknown';
-
-                    msgElement.textContent = `Joined! Position: ${position} (${assignedBarber})`;
-                    msgElement.className = 'text-xs text-green-600';
-
-                    // Clear form
-                    nameInput.value = '';
-                    phoneInput.value = '';
-                    serviceSelect.value = '';
-                    barberSelect.innerHTML = '<option value="">Any barber</option>';
-
-                    // Let MQTT handle real-time updates
-                    setTimeout(() => window.location.reload(), 5000);
-                } else {
-                    let errorMsg = result.error || result.message || 'Failed to join queue';
-
-                    // Check for specific error types and provide user-friendly messages
-                    if (errorMsg.includes('not currently accepting walk-ins')) {
-                        errorMsg =
-                            'Queue is currently full. Please try again in a few minutes or contact the location for assistance.';
-                    } else if (errorMsg.includes('inactive location')) {
-                        errorMsg =
-                            'This location is currently closed. Please select a different location.';
-                    } else if (errorMsg.includes('validation')) {
-                        errorMsg = 'Please check your information and try again.';
-                    } else if (errorMsg.includes('network') || errorMsg.includes('timeout')) {
-                        errorMsg =
-                            'Connection error. Please check your internet connection and try again.';
-                    }
-
-                    msgElement.textContent = errorMsg;
-                    msgElement.className = 'text-xs text-red-600';
-                }
-            } catch (error) {
-                // Network error
-                msgElement.textContent = `Network error: ${error.message}`;
-                msgElement.className = 'text-xs text-red-600';
-            } finally {
-                // Restore button state
-                joinBtn.disabled = false;
-                joinBtn.textContent = originalText;
-            }
-        });
-    }
-
-    /**
-     * Update estimated wait time based on selected service and barber
-     */
-    updateEstimatedWaitTime() {
-        const barberSelect = document.getElementById('jqBarber');
-        const etaElement = document.getElementById('jqEta');
-
-        if (!etaElement) return;
-
-        const barberId =
-            barberSelect && barberSelect.value ? parseInt(barberSelect.value, 10) : null;
-
-        // Prefer server-calculated ETA from last snapshots
-        if (this._lastBarberSnapshots) {
-            if (barberId) {
-                const stats = this._lastBarberSnapshots[barberId];
-                if (stats && typeof stats.estimated_wait_time === 'number') {
-                    etaElement.innerHTML = `Estimated wait: <span data-wait-time>${stats.estimated_wait_time}</span> mins`;
-                    return;
-                }
-            } else {
-                // Any barber: choose minimum ETA across available barbers
-                const values = Object.values(this._lastBarberSnapshots).map(
-                    (s) => s.estimated_wait_time ?? 0
-                );
-                if (values.length) {
-                    const minEta = Math.min(...values);
-                    etaElement.innerHTML = `Estimated wait: <span data-wait-time>${minEta}</span> mins`;
-                    return;
-                }
-            }
-        }
-
-        // Fallback: compute from DOM counts if snapshots missing
-        const queueLen = this.getQueueLengthForEta(barberId);
-        // Assume 30 mins per customer fallback
-        const estimated = Math.max(queueLen, 0) * 30;
-        etaElement.innerHTML = `Estimated wait: <span data-wait-time>${estimated}</span> mins`;
-    }
-
-    /**
-     * Get queue length for ETA calculation
-     */
-    getQueueLengthForEta(barberId) {
-        try {
-            if (barberId) {
-                // Get queue length for specific barber
-                const barberBlock = document.querySelector(
-                    `[data-barber-id="${barberId}"] [data-queue-list="1"]`
-                );
-                if (barberBlock) {
-                    return barberBlock.querySelectorAll('li[data-queue-entry-id]').length;
-                }
-                return 0;
-            } else {
-                // Get shortest queue across all barbers
-                let minLen = Infinity;
-                document
-                    .querySelectorAll('[data-barber-id] [data-queue-list="1"]')
-                    .forEach((ul) => {
-                        const len = ul.querySelectorAll('li[data-queue-entry-id]').length;
-                        if (len < minLen) minLen = len;
-                    });
-                return Number.isFinite(minLen) ? minLen : 0;
-            }
-        } catch (error) {
-            return 0;
-        }
-    }
-
-    /**
-     * Setup service/barber filtering
-     */
-    setupServiceBarberFiltering() {
-        const serviceSelect = document.getElementById('jqService');
-        const barberSelect = document.getElementById('jqBarber');
-        if (!serviceSelect || !barberSelect) return;
-
-        // Store original barber options
-        const originalBarberOptions = Array.from(barberSelect.options).slice(1);
-
-        serviceSelect.addEventListener('change', async (e) => {
-            const serviceId = e.target.value;
-            barberSelect.innerHTML = '<option value="">Any barber</option>';
-
-            if (!serviceId) {
-                // Restore all barbers
-                originalBarberOptions.forEach((opt) =>
-                    barberSelect.appendChild(opt.cloneNode(true))
-                );
-                this.updateEstimatedWaitTime();
-                return;
-            }
-
-            try {
-                // Fetch available barbers for this service
-                const response = await fetch(
-                    `${this.apiBase}/queue/available-barbers?location_id=${this.locationId}&service_id=${serviceId}`,
-                    {
-                        headers: {
-                            Accept: 'application/json',
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': this.csrf,
-                        },
-                    }
-                );
-
-                if (response.ok) {
-                    const data = await response.json();
-                    // Cache snapshots for ETA use
-                    this._lastBarberSnapshots = data.barber_snapshots || {};
-                    (data.barbers || []).forEach((barber) => {
-                        const option = document.createElement('option');
-                        option.value = barber.id;
-                        option.textContent = barber.name;
-                        barberSelect.appendChild(option);
-                    });
-                } else {
-                    // Fallback to all barbers
-                    originalBarberOptions.forEach((opt) =>
-                        barberSelect.appendChild(opt.cloneNode(true))
-                    );
-                }
-            } catch (error) {
-                // Fallback to all barbers on error
-                originalBarberOptions.forEach((opt) =>
-                    barberSelect.appendChild(opt.cloneNode(true))
-                );
-            }
-
-            this.updateEstimatedWaitTime();
-        });
-
-        barberSelect.addEventListener('change', () => this.updateEstimatedWaitTime());
-    }
-
-    combineDateTime(dateObj, timeHHmm) {
-        const d = new Date(dateObj);
-        const [h, m] = String(timeHHmm)
-            .split(':')
-            .map((x) => parseInt(x, 10));
-        d.setHours(h, m, 0, 0);
-        // Format as ISO string without timezone shift for backend expectations
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        const hh = String(h).padStart(2, '0');
-        const mi = String(m).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd} ${hh}:${mi}:00`;
     }
 
     /**

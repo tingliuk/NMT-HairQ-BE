@@ -637,6 +637,9 @@ class QueueService
             'actual_end_time' => now(),
         ]);
         
+        // Update queue positions after completion
+        $this->updateQueuePositions($queueEntry->location_id);
+        
         // Update schedule grid (time card color change)
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'completed');
         
@@ -661,6 +664,9 @@ class QueueService
         $this->updateQueuePositions($queueEntry->location_id);
         $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
         
+        // Notify next customer in queue
+        $this->notifyNextCustomerInQueue($queueEntry);
+        
         // Update sidebar (remove from active queue list)
         $this->mqttService->handleQueueStatusUpdated($queueEntry->location);
 
@@ -678,6 +684,9 @@ class QueueService
             'actual_end_time' => now(),
         ]);
         $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
+        
+        // Notify next customer in queue
+        $this->notifyNextCustomerInQueue($queueEntry);
         
         // Update sidebar (remove from active queue list)
         $this->mqttService->handleQueueStatusUpdated($queueEntry->location);

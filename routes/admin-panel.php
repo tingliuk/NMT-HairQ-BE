@@ -50,10 +50,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Barber Queue API (AJAX endpoints for real-time UI)
     Route::prefix('queue')->name('queue.')->group(function () {
-        Route::post('/entries', [BarberQueueController::class, 'store'])->name('entries.store');
         Route::patch('/entries/{queueEntry}/status', [BarberQueueController::class, 'updateStatus'])->name('entries.update-status');
         Route::delete('/entries/{queueEntry}', [BarberQueueController::class, 'destroy'])->name('entries.destroy');
-        Route::post('/recalculate', [BarberQueueController::class, 'recalculate'])->name('recalculate');
         Route::post('/cleanup-end-of-day', [BarberQueueController::class, 'cleanupEndOfDay'])->name('cleanup-end-of-day');
         Route::get('/available-barbers', [BarberQueueController::class, 'availableBarbers'])->name('available-barbers');
         Route::get('/no-shows', [BarberQueueController::class, 'getNoShows'])->name('no-shows');

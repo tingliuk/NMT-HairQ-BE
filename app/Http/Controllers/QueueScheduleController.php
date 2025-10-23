@@ -27,24 +27,9 @@ class QueueScheduleController extends Controller
 
         $locationId = $request->integer('location_id') ?: null;
         if (! $locationId) {
-            // fallback: pick first active location that accepts walk-ins
+            // fallback: pick first active location
             $first = Location::where('status', 'active')->orderBy('name')->first();
-            if ($first) {
-                // Check if this location accepts walk-ins
-                $queueService = app(\App\Services\QueueService::class);
-                if (! $queueService->acceptsWalkIns($first->id)) {
-                    // If first location doesn't accept walk-ins, find one that does
-                    $locations = Location::where('status', 'active')->orderBy('name')->get();
-                    foreach ($locations as $location) {
-                        if ($queueService->acceptsWalkIns($location->id)) {
-                            $first = $location;
-
-                            break;
-                        }
-                    }
-                }
-                $locationId = $first ? $first->id : null;
-            }
+            $locationId = $first ? $first->id : null;
         }
 
         // working window constants
