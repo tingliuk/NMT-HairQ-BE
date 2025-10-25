@@ -28,16 +28,10 @@ class AppServiceProvider extends ServiceProvider
             return new \App\Services\QueueMqttService();
         });
 
-        // Register Barber Availability Service as singleton for performance
-        $this->app->singleton(\App\Services\BarberAvailabilityService::class, function ($app) {
-            return new \App\Services\BarberAvailabilityService();
-        });
-
         // Register Queue Service as singleton for performance
         $this->app->singleton(\App\Services\QueueService::class, function ($app) {
             return new \App\Services\QueueService(
-                $app->make(\App\Services\QueueMqttService::class),
-                $app->make(\App\Services\BarberAvailabilityService::class)
+                $app->make(\App\Services\QueueMqttService::class)
             );
         });
     }

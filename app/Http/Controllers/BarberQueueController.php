@@ -6,7 +6,6 @@ use App\Models\QueueEntry;
 use App\Models\Location;
 use App\Services\QueueService;
 use App\Services\QueueMqttService;
-use App\Services\BarberAvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
@@ -16,7 +15,6 @@ class BarberQueueController extends Controller
     public function __construct(
         private QueueService $queueService,
         private QueueMqttService $queueMqttService,
-        private BarberAvailabilityService $availabilityService,
     ) {}
 
 
@@ -51,21 +49,6 @@ class BarberQueueController extends Controller
 		]);
 	}
 
-
-	/**
-	 * Remove a queue entry from the queue
-	 */
-	public function destroy(QueueEntry $queueEntry): JsonResponse
-	{
-		$location = Location::findOrFail($queueEntry->location_id);
-		$this->queueMqttService->handleCustomerLeft($queueEntry, 'removed');
-		$queueEntry->delete();
-		$this->queueMqttService->handleQueueStatusUpdated($location);
-
-		return response()->json(['success' => true]);
-	}
-
-
 	/**
 	 * Clean up queue entries at the end of the day
 	 */
@@ -86,17 +69,15 @@ class BarberQueueController extends Controller
 	}
 
 	/**
-	 * Get available barbers and queue statistics for the queue-and-schedule page
+	 * Get queue statistics for the queue-and-schedule page
 	 */
 	public function availableBarbers(Request $request): JsonResponse
 	{
 		$validated = $request->validate([
 			'location_id' => ['required', 'exists:locations,id'],
-			'service_id' => ['nullable', 'exists:services,id'],
 		]);
 
 		$locationId = $validated['location_id'];
-		$serviceId = $validated['service_id'] ?? null;
 
 		// Get current queue statistics
 		$currentQueueLength = $this->queueService->getCurrentQueueLength($locationId);
@@ -105,30 +86,10 @@ class BarberQueueController extends Controller
 		// Get barber statistics using QueueService
 		$barberSnapshots = $this->queueService->getPerBarberQueueStats($locationId);
 
-		// Format barbers for dropdown
-		$barbersForDropdown = [];
-		$shortestQueueBarber = null;
-		$shortestQueueLength = PHP_INT_MAX;
-
-		foreach ($barberSnapshots as $barberId => $stats) {
-			$barbersForDropdown[] = [
-				'id' => $barberId,
-				'name' => $stats['barber_name'],
-			];
-
-			// Find shortest queue barber
-			if ($stats['queue_length'] < $shortestQueueLength) {
-				$shortestQueueLength = $stats['queue_length'];
-				$shortestQueueBarber = $stats;
-			}
-		}
-
 		return response()->json([
 			'current_queue_length' => $currentQueueLength,
 			'estimated_wait_time' => $estimatedWaitTime,
 			'barber_snapshots' => $barberSnapshots,
-			'shortest_queue_barber' => $shortestQueueBarber,
-			'barbers' => $barbersForDropdown,
 		]);
 	}
 

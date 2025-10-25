@@ -310,7 +310,6 @@ class QueueEntry extends Model
         return $this->update([
             'status' => 'completed',
             'actual_end_time' => now(),
-            'barber_id' => null,
         ]);
     }
 

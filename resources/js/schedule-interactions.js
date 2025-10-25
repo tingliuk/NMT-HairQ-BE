@@ -813,23 +813,8 @@ class ScheduleInteractions {
             });
         }
 
-        // Update "any barber" display if shortest queue info is available
-        if (data.shortest_queue_barber) {
-            this.updateAnyBarberDisplay(data.shortest_queue_barber);
-        }
     }
 
-    /**
-     * Update display for "any barber" selection.
-     */
-    updateAnyBarberDisplay(shortestQueueBarber) {
-        const anyBarberElement = document.querySelector(
-            '[data-queue-length][data-barber-id="any"]'
-        );
-        if (anyBarberElement) {
-            anyBarberElement.textContent = shortestQueueBarber.queue_length || 0;
-        }
-    }
 
     /**
      * Initialize queue statistics on page load

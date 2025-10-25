@@ -30,7 +30,7 @@ $barberCount = $displayBarbers->count();
             /* Ensure dropdown stays within the sidebar */
             #qsSidebar {
                 position: relative;
-                overflow: visible;
+                overflow-y: auto;
             }
             
             #qsSidebar .dropdown-trigger {
@@ -94,8 +94,8 @@ $barberCount = $displayBarbers->count();
 <div class="mt-6 grid grid-cols-12 gap-6 items-end">
         {{-- LEFT: Queues sidebar --}}
         <aside class="col-span-4">
-            <div class="bg-white rounded-lg p-4 h-[720px] overflow-auto border" id="qsSidebar" data-location-id="{{ $location->id ?? '' }}">
-                <h3 class="text-lg font-semibold mb-2">Current Queues</h3>
+            <div class="bg-white rounded-lg p-4 h-[720px] overflow-y-auto border" id="qsSidebar" data-location-id="{{ $location->id ?? '' }}">
+                <h3 class="text-2xl font-bold mb-2" style="color: #f59e0b">Current Queues</h3>
                 <div class="flex items-center gap-4 text-sm text-gray-700 mb-3">
                     <div>
                         <span class="font-medium">Queue length:</span>
