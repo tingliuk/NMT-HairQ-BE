@@ -45,7 +45,7 @@ class CustomerBookingController extends Controller
                         'location_id' => $location->id,
                         'locations' => [['id' => $location->id, 'name' => $location->name]],
                     ];
-                })->filter(fn($barber) => $barber['id'] !== null); // Remove any users without barber records
+                })->filter(fn ($barber) => $barber['id'] !== null); // Remove any users without barber records
                 
                 unset($location->users);
 
@@ -86,7 +86,7 @@ class CustomerBookingController extends Controller
 
             // Verify location is active
             $location = Location::find($validated['location_id']);
-            if (!$location || $location->status !== 'active') {
+            if (! $location || $location->status !== 'active') {
                 return response()->json([
                     'success' => false,
                     'message' => 'This location is currently not accepting bookings.',
