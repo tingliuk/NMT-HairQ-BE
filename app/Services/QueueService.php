@@ -95,14 +95,14 @@ class QueueService
                 throw new \Exception('Cannot create queue entry for inactive location.');
             }
 
-            //TODO Uncomment
-            //            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
-            //                throw new \Exception('This location is not currently accepting walk-ins.');
-            //            }
-            //
-            //            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
-            //                throw new \Exception('This location is not currently accepting appointments.');
-            //            }
+            // Validate walk-in and appointment acceptance
+            if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
+                throw new \Exception('This location is not currently accepting walk-ins.');
+            }
+
+            if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
+                throw new \Exception('This location is not currently accepting appointments.');
+            }
 
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
@@ -124,7 +124,6 @@ class QueueService
                         $services[] = $service;
                         $totalDuration += $service['duration_minutes'] ?? 0;
                     } else {
-                        //$serviceModel = Service::find($service);
                         $serviceModel = Service::where('id', $service)->first();
                         if ($serviceModel) {
                             $serviceObject = [
@@ -140,7 +139,6 @@ class QueueService
                     }
                 }
             } elseif (isset($data['service_id'])) {
-                //$serviceModel = Service::find($data['service_id']);
                 $serviceModel = Service::where('id', $data['service_id'])->first();
                 if ($serviceModel) {
                     $serviceObject = [

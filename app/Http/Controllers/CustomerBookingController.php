@@ -25,23 +25,28 @@ class CustomerBookingController extends Controller
     public function index()
     {
         $locations = Location::select('id', 'name', 'address', 'phone', 'email')
+            ->where('status', 'active') // Only show active locations to customers
             ->with(['users' => function ($q) {
                 $q->role('barber')
                   ->select('users.id', 'users.name')
                   ->orderBy('users.name');
             }])
-            ->withCount('barbers')
             ->orderBy('name')
             ->get()
             ->map(function ($location) {
+                // Map users to barbers with their barber_id from the barbers table
                 $location->barbers = $location->users->map(function ($user) use ($location) {
+                    // Get the barber record for this user
+                    $barber = \App\Models\Barber::where('user_id', $user->id)->first();
+                    
                     return [
-                        'id' => $user->id,
+                        'id' => $barber ? $barber->id : null, // Barber ID from barbers table
                         'name' => $user->name,
                         'location_id' => $location->id,
                         'locations' => [['id' => $location->id, 'name' => $location->name]],
                     ];
-                });
+                })->filter(fn($barber) => $barber['id'] !== null); // Remove any users without barber records
+                
                 unset($location->users);
 
                 return $location;
@@ -71,13 +76,22 @@ class CustomerBookingController extends Controller
             'service_id' => 'required|exists:services,id',
             'barber_id' => 'nullable|exists:users,id',
             'guest_name' => $isAuthenticated ? 'nullable' : 'required|string|max:255',
-            'guest_phone' => $isAuthenticated ? 'nullable' : 'required|string|max:50',
+            'guest_phone' => $isAuthenticated ? 'nullable' : ['required', 'string', 'regex:/^(?:\+?61|0)[2-478](?:[ -]?[0-9]){8}$/'],
         ]);
 
         try {
             $customerId = auth()->id();
             $customerName = $customerId ? auth()->user()->name : $validated['guest_name'];
             $customerPhone = $customerId ? auth()->user()->phone : $validated['guest_phone'];
+
+            // Verify location is active
+            $location = Location::find($validated['location_id']);
+            if (!$location || $location->status !== 'active') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This location is currently not accepting bookings.',
+                ], 400);
+            }
 
             // Prevent duplicate queue entries: cancel existing entry before creating new one
             if ($customerId) {

@@ -40,7 +40,7 @@
             
             <a href="{{ route('customer-booking.index') }}"
                class="px-6 py-3 rounded-xl bg-lemon text-black font-bold hover:bg-yellow-500 transition">
-                Back to Dashboard
+                Back to Homepage
             </a>
         </div>
     </div>
@@ -81,7 +81,7 @@
                     </svg>
                 </div>
                 <h3 class="text-2xl font-bold text-gray-900 mb-2">You've Left the Queue</h3>
-                <p class="text-gray-600 mb-6">You have successfully left the queue. Redirecting to dashboard...</p>
+                <p class="text-gray-600 mb-6">You have successfully left the queue. Redirecting to homepage...</p>
             </div>
         </div>
     </div>
