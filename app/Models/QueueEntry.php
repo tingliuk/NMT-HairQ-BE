@@ -73,6 +73,14 @@ class QueueEntry extends Model
     }
 
     /**
+     * Get the service.
+     */
+    public function service()
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    /**
      * Calculate total duration from services.
      */
     public function getTotalDurationAttribute(): int
@@ -80,7 +88,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return 0;
         }
-        
+
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['duration_minutes'] ?? 0;
@@ -97,7 +105,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return 0;
         }
-        
+
         $total = 0;
         foreach ($this->services as $service) {
             $total += $service['price'] ?? 0;
@@ -114,7 +122,7 @@ class QueueEntry extends Model
         if (! $this->services) {
             return [];
         }
-        
+
         return array_map(function ($service) {
             return $service['name'] ?? 'Unknown Service';
         }, $this->services);

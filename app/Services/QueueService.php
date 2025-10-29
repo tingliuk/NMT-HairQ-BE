@@ -10,6 +10,7 @@ use App\Models\QueueEntry;
 use App\Models\Service;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
 *--------------------------------------------------------------------------
@@ -89,22 +90,23 @@ class QueueService
         return DB::transaction(function () use ($data) {
             // Validate location is active and accepting entries
             $location = Location::findOrFail($data['location_id']);
-            
+
             if ($location->status !== 'active') {
                 throw new \Exception('Cannot create queue entry for inactive location.');
             }
-            
+
+            // Validate walk-in and appointment acceptance
             if (! $this->acceptsWalkIns($data['location_id']) && ($data['type'] ?? 'walk_in') === 'walk_in') {
                 throw new \Exception('This location is not currently accepting walk-ins.');
             }
-            
+
             if (! $this->acceptsAppointments($data['location_id']) && ($data['type'] ?? 'walk_in') === 'appointment') {
                 throw new \Exception('This location is not currently accepting appointments.');
             }
 
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
-        
+
             if (! $assignedBarberId) {
                 // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
                 $assignedBarberId = $this->autoAssignBarber($data['location_id']);
@@ -115,14 +117,14 @@ class QueueService
             // Build services array and calculate total duration
             $services = [];
             $totalDuration = 0;
-            
+
             if (isset($data['services']) && is_array($data['services'])) {
                 foreach ($data['services'] as $service) {
                     if (is_array($service) && isset($service['id'])) {
                         $services[] = $service;
                         $totalDuration += $service['duration_minutes'] ?? 0;
                     } else {
-                        $serviceModel = Service::find($service);
+                        $serviceModel = Service::where('id', $service)->first();
                         if ($serviceModel) {
                             $serviceObject = [
                                 'id' => $serviceModel->id,
@@ -137,7 +139,7 @@ class QueueService
                     }
                 }
             } elseif (isset($data['service_id'])) {
-                $serviceModel = Service::find($data['service_id']);
+                $serviceModel = Service::where('id', $data['service_id'])->first();
                 if ($serviceModel) {
                     $serviceObject = [
                         'id' => $serviceModel->id,
@@ -350,7 +352,7 @@ class QueueService
     public function calculateMaxCapacity(int $locationId): int
     {
         $location = Location::findOrFail($locationId);
-        
+
         // Get available barbers at this location
         $availableBarbers = Barber::whereHas('user', function ($query) use ($location) {
             $query->whereHas('locations', function ($locationQuery) use ($location) {
@@ -370,22 +372,22 @@ class QueueService
         // Get current time and closing time
         $now = now();
         $closingTime = $location->getClosingTimeForToday();
-        
+
         if (! $closingTime || $now >= $closingTime) {
             return 0;
         }
 
         $remainingMinutes = $now->diffInMinutes($closingTime);
-        
+
         $avgServiceTime = $this->getAverageServiceTime($locationId);
-        
+
         // Safety check to prevent division by zero
         if ($avgServiceTime <= 0) {
             return $baseCapacity; //  Return base capacity if no service time data
         }
-        
+
         $calculatedCapacity = (int) floor(($remainingMinutes / $avgServiceTime) * $availableBarbers);
-        
+
         // Return the higher of base capacity or calculated capacity, but cap at reasonable limit
         return min(100, max($baseCapacity, $calculatedCapacity));
     }
@@ -398,7 +400,7 @@ class QueueService
         $location = Location::find($locationId);
 
         $avgTime = $location ? $location->getRecentAverageServiceTime(7) : 0;
-        
+
         // Fallback to 30 minutes if no recent data available
         return $avgTime > 0 ? $avgTime : 30;
     }
@@ -409,7 +411,7 @@ class QueueService
     public function isQueueAtCapacity(int $locationId): bool
     {
         $location = Location::findOrFail($locationId);
-        
+
         if (! $location->isCurrentlyOpen() || $this->calculateMaxCapacity($locationId) === 0) {
             return false;
         }
@@ -525,8 +527,10 @@ class QueueService
      */
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsCompleted');
+        Log::info("Im in markasCompleted #{$queueEntryId}");
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCompleted');
         $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
+        Log::info("markasCompleted is done #{$queueEntryId}");
 
         return $queueEntry;
     }
@@ -536,7 +540,7 @@ class QueueService
      */
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'cancel', true, [$cancelledBy, $reason]);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCancelled', true, [$cancelledBy, $reason]);
         $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
 
         return $queueEntry;
@@ -547,7 +551,7 @@ class QueueService
      */
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNoShow');
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsNoShow');
         $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
 
         return $queueEntry;
@@ -558,7 +562,7 @@ class QueueService
      */
     public function markAsConfirmed(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsConfirmed', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsConfirmed', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'confirmed');
 
         return $queueEntry;
@@ -569,7 +573,7 @@ class QueueService
      */
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsInProgress', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsInProgress', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'in_progress');
 
         return $queueEntry;
@@ -580,7 +584,7 @@ class QueueService
      */
     public function markAsNotified(int $queueEntryId): QueueEntry
     {
-        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'markAsNotified', false);
+        $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsNotified', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'notified');
 
         return $queueEntry;
@@ -592,17 +596,17 @@ class QueueService
     private function updateQueueEntryStatus(int $queueEntryId, string $method, bool $updatePositions = true, array $parameters = []): QueueEntry
     {
         $queueEntry = QueueEntry::findOrFail($queueEntryId);
-        
+
         if (empty($parameters)) {
             $queueEntry->$method();
         } else {
             $queueEntry->$method(...$parameters);
         }
-        
+
         if ($updatePositions) {
             $this->updateQueuePositions($queueEntry->location_id);
         }
-        
+
         return $queueEntry;
     }
 
@@ -613,7 +617,7 @@ class QueueService
     {
         $queueEntry = QueueEntry::findOrFail($queueEntryId);
         $queueEntry->update(['barber_id' => $barberId]);
-        
+
         // Emit a queue status update for this location so UIs refresh
         try {
             $location = Location::find($queueEntry->location_id);
@@ -634,9 +638,9 @@ class QueueService
     {
         $barber = Barber::findOrFail($barberId);
         $oldAvailability = $barber->availability;
-        
+
         $barber->update(['availability' => $newAvailability]);
-        
+
         return $barber;
     }
 
@@ -646,7 +650,7 @@ class QueueService
     public function getQueueStatusByLocation(int $locationId): array
     {
         $location = Location::findOrFail($locationId);
-        
+
         $estimatedWaitTime = $location->getCurrentEstimatedWaitTime();
 
         return [
