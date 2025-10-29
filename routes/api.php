@@ -1,20 +1,20 @@
 <?php
 
-use App\Http\Controllers\Api\QueueController;
+use App\Http\Controllers\Api\BarberController;
+use App\Http\Controllers\Api\ServiceController;
 use Illuminate\Support\Facades\Route;
 
 // Unprotected routes
-Route::post('/login', function() {
-   // TODO: Implement login
+Route::post('/login', function () {
+    // TODO: Implement login
 });
 
-Route::post('/registration', function() {
+Route::post('/registration', function () {
     // TODO: Implement registration
 });
 
-Route::prefix('/join-queue')->group(function() {
-    Route::get('/', [QueueController::class, 'index'])->name('join-queue.index');
-});
+Route::get('/locations/{locationId}/barbers', [BarberController::class, 'index'])->name('barbers.index');
+Route::get('/locations/{locationId}/services', [ServiceController::class, 'index'])->name('services.index');
 
 // Protected routes
 Route::middleware(['auth:sanctum', 'verified'])->group(function () {
