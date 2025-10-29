@@ -23,10 +23,10 @@ services:
     image: eclipse-mosquitto:latest
     container_name: hairq-mqtt
     ports:
-      - "1883:1883"      
-      - "8883:8883"      
-      - "9002:9001"      
-      - "9003:9002"      
+      - "1883:1883"
+      - "8883:8883"
+      - "9002:9001"
+      - "9003:9002"
     volumes:
       - ./mqtt/config:/mosquitto/config:ro
       - ./mqtt/data:/mosquitto/data
@@ -35,7 +35,7 @@ services:
     environment:
       - TZ=Australia/Perth
     restart: unless-stopped
-    user: "1883:1883"  
+    user: "1883:1883"
 
 volumes:
   hairq-data:
