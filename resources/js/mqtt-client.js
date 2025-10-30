@@ -102,7 +102,6 @@ class MqttClient {
 
                 this.client.on('error', (error) => {
                     clearTimeout(timeout);
-                    console.error('❌ MQTT connection error:', error);
                     this.triggerHooks('error', [this, error]);
                     reject(error);
                 });
@@ -237,6 +236,7 @@ class MqttClient {
      */
     subscribeMultiple(topics) {
         if (!this.client || !this.isConnected) {
+            console.warn('MQTT client not connected, queuing subscriptions');
             this.messageQueue.push({ type: 'subscribeMultiple', topics });
             return false;
         }
@@ -266,6 +266,7 @@ class MqttClient {
      */
     subscribe(topic, options = {}) {
         if (!this.client || !this.isConnected) {
+            console.warn('MQTT client not connected, queuing subscription:', topic);
             this.messageQueue.push({ type: 'subscribe', topic, options });
             return false;
         }

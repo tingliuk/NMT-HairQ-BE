@@ -8,29 +8,29 @@ $barberCount = $displayBarbers->count();
         <style>
             .dropdown-trigger {
                 position: relative;
+                overflow: visible;
             }
             
             .dropdown-menu {
                 display: none;
                 position: absolute;
-                top: 100%;
-                left: 0;
-                right: 0;
-                z-index: 1000;
-                min-width: 120px;
-                max-width: 200px;
+                z-index: 9999; /* ensure above schedule grid */
+                min-width: 160px;
                 background: white;
                 border: 1px solid #e5e7eb;
                 border-radius: 6px;
-                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
                 padding: 4px 0;
-                margin-top: 2px;
+                /* let utility classes control placement; avoid clipping by parents */
+                top: auto; left: auto; right: auto; bottom: auto; margin: 0;
+                overflow: visible;
             }
             
             /* Ensure dropdown stays within the sidebar */
             #qsSidebar {
                 position: relative;
                 overflow-y: auto;
+                z-index: 30; /* sit above the right panel */
             }
             
             #qsSidebar .dropdown-trigger {
@@ -144,7 +144,7 @@ $barberCount = $displayBarbers->count();
                                                             data-entry-id="{{ $entry->id }}">
                                                         ⋮
                                                     </button>
-                                                    <div class="dropdown-menu absolute right-0 mt-1 w-32 bg-white border rounded shadow-lg z-10 hidden">
+                                                    <div class="dropdown-menu absolute right-full mr-2 bottom-full mb-1 w-44 bg-white border rounded shadow-lg z-50 whitespace-nowrap hidden">
                                                         <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
                                                                 data-entry-id="{{ $entry->id }}" 
                                                                 data-status="cancelled">

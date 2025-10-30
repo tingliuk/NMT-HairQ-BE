@@ -35,9 +35,7 @@ class DatabaseSeeder extends Seeder
             'password' => Hash::make('superadmin123'),
             'status' => true,
         ]);
-        if (! $superAdmin->hasRole('super admin')) {
-            $superAdmin->assignRole('super admin');
-        }
+        $superAdmin->assignRole('super admin');
 
         // Create 5 admin users and assign each to a different location
         foreach ($locations as $index => $location) {

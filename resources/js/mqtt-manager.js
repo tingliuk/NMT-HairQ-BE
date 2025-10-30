@@ -101,14 +101,30 @@ class MqttManager {
 
         // Listen for MQTT messages directly from MqttClient
         mqttClient.registerHook('message', (client, topic, data) => {
-            // Route messages to appropriate handlers based on event type
-            if (data.event_type === 'customer.added') {
+            // Route messages to appropriate handlers based on event type and topic
+            if (
+                data.event_type === 'customer.added' ||
+                topic.includes('/queue/add') ||
+                (topic.includes('/customer/') && topic.includes('/queue/join'))
+            ) {
                 this.handleCustomerAdded(data);
-            } else if (data.event_type === 'customer.left') {
+            } else if (
+                data.event_type === 'customer.left' ||
+                topic.includes('/queue/leave') ||
+                (topic.includes('/customer/') && topic.includes('/queue/leave'))
+            ) {
                 this.handleCustomerLeft(data);
-            } else if (data.event_type === 'customer.status_changed') {
+            } else if (
+                data.event_type === 'customer.status_changed' ||
+                topic.includes('/queue/status') ||
+                (topic.includes('/customer/') && topic.includes('/queue/status'))
+            ) {
                 this.handleCustomerStatusChanged(data);
-            } else if (data.event_type === 'queue.updated') {
+            } else if (
+                data.event_type === 'queue.updated' ||
+                topic.includes('/queue/updated') ||
+                topic.includes('/queue/status')
+            ) {
                 this.handleQueueStatusUpdated(data);
             }
         });
@@ -123,7 +139,7 @@ class MqttManager {
                 mqttClient.subscribeToTopics();
             }
         } catch (e) {
-            // ignore subscription errors
+            // ignore
         }
     }
 

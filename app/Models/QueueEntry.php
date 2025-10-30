@@ -323,7 +323,7 @@ class QueueEntry extends Model
             'cancelled_at' => now(),
             'cancelled_by' => $cancelledBy,
             'cancellation_reason' => $reason,
-            // Keep barber_id to preserve original assignment
+            'barber_id' => null,
         ]);
     }
 
@@ -337,7 +337,7 @@ class QueueEntry extends Model
             'cancelled_at' => now(),
             'cancelled_by' => 'system',
             'cancellation_reason' => 'No show',
-            // Keep barber_id to preserve original assignment
+            'barber_id' => null,
         ]);
     }
 

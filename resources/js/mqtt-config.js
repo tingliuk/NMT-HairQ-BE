@@ -12,7 +12,7 @@ export const MQTT_CONFIG = {
         port: 9002, // WebSocket port for frontend (non-TLS) - maps to internal 9001
         protocol: 'ws', // WebSocket for frontend (non-TLS)
         clean: true,
-        reconnectPeriod: 0, // Disable automatic reconnection
+        reconnectPeriod: 5000,
         connectTimeout: 30000,
         keepalive: 60,
         maxReconnectAttempts: 5,

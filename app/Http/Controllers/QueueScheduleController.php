@@ -314,7 +314,7 @@ class QueueScheduleController extends Controller
         // Get active queue entries for sidebar (waiting, notified, confirmed, in_progress)
         $activeQueues = QueueEntry::query()
             ->where('location_id', $locationId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress', 'completed'])
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->with('barber', 'customer')
             ->orderBy('barber_id', 'asc')
             ->orderBy('position', 'asc')
