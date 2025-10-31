@@ -28,7 +28,26 @@ class ServiceController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Services at $locationName retrieved successfully.",
-            'data' => $locationWithServices,
+            'data' => $locationWithServices->services,
+        ]);
+    }
+
+    public function show(string $locationId, string $serviceId): JsonResponse
+    {
+        $service = Location::find((int) $locationId)->services()->find((int) $serviceId);
+
+        if (! $service) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Service not found at this location.',
+                'data' => [],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Service retrieved successfully.',
+            'data' => $service,
         ]);
     }
 }

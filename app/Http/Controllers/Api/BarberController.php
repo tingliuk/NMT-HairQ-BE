@@ -9,7 +9,10 @@ use Illuminate\Http\JsonResponse;
 class BarberController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display all barbers at specific location.
+     *
+     * @param string $locationId
+     * @return JsonResponse
      */
     public function index(string $locationId): JsonResponse
     {
@@ -28,7 +31,33 @@ class BarberController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Barbers for $locationName retrieved successfully.",
-            'data' => $locationWithBarbers,
+            'data' => $locationWithBarbers->barbers,
+        ]);
+    }
+
+    /**
+     * Show single barber at specific location.
+     *
+     * @param string $locationId
+     * @param string $barberId
+     * @return JsonResponse
+     */
+    public function show(string $locationId, string $barberId): JsonResponse
+    {
+        $barber = Location::find((int) $locationId)->barbers()->find((int) $barberId);
+
+        if (! $barber) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Barber not found at this location.',
+                'data' => [],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Barber retrieved successfully.',
+            'data' => $barber,
         ]);
     }
 }
