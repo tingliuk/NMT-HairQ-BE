@@ -8,6 +8,7 @@ use App\Models\Barber;
 use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Models\Service;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -153,14 +154,30 @@ class QueueService
                 }
             }
 
+            // For authenticated users, get customer info from user profile if not provided
+            $customerId = $data['customer_id'] ?? null;
+            $customerName = $data['customer_name'] ?? null;
+            $customerPhone = $data['customer_phone'] ?? null;
+            $customerEmail = $data['customer_email'] ?? null;
+            
+            // If user is authenticated but customer details not provided, use user profile
+            if ($customerId && (! $customerName || ! $customerPhone)) {
+                $user = User::find($customerId);
+                if ($user) {
+                    $customerName = $customerName ?? $user->name;
+                    $customerPhone = $customerPhone ?? $user->phone;
+                    $customerEmail = $customerEmail ?? $user->email;
+                }
+            }
+            
             $queueEntry = QueueEntry::create([
                 'location_id' => $data['location_id'],
-                'customer_id' => $data['customer_id'] ?? null,
+                'customer_id' => $customerId,
                 'barber_id' => $assignedBarberId,
                 'services' => $services,
-                'customer_name' => $data['customer_name'],
-                'customer_phone' => $data['customer_phone'],
-                'customer_email' => $data['customer_email'] ?? null,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'customer_email' => $customerEmail,
                 'position' => $position,
                 'type' => $data['type'] ?? 'walk_in',
                 'status' => 'waiting',
@@ -669,7 +686,7 @@ class QueueService
      */
     public function getQueueEntryStatus(int $queueEntryId): array
     {
-        $queueEntry = QueueEntry::with(['location', 'service', 'barber.user', 'customer'])
+        $queueEntry = QueueEntry::with(['location', 'barber.user', 'customer'])
             ->findOrFail($queueEntryId);
 
         $location = $queueEntry->location;
@@ -704,7 +721,7 @@ class QueueService
     public function getQueueEntriesByLocation(int $locationId, array $filters = []): Collection
     {
         $query = QueueEntry::where('location_id', $locationId)
-            ->with(['service', 'barber.user', 'customer']);
+            ->with(['barber.user', 'customer']);
 
         if (isset($filters['status'])) {
             $query->whereIn('status', (array) $filters['status']);
@@ -728,7 +745,7 @@ class QueueService
     {
         return QueueEntry::where('barber_id', $barberId)
             ->whereIn('status', ['notified', 'confirmed', 'in_progress'])
-            ->with(['service', 'customer', 'location'])
+            ->with(['customer', 'location'])
             ->orderBy('position')
             ->get();
     }
