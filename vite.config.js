@@ -15,6 +15,8 @@ export default defineConfig({
                 'resources/js/mqtt-manager.js',
                 'resources/js/schedule-interactions.js',
                 'resources/js/pages/schedules/schedules-calendar.js',
+                'resources/js/booking-flow.js',
+                'resources/js/queue-status.js',
             ],
             refresh: true,
         }),

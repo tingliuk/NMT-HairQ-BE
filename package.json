@@ -36,12 +36,13 @@
         "prettier-plugin-organize-imports": "^4.2.0",
         "prettier-plugin-tailwindcss": "^0.6.14",
         "tailwindcss": "^3.4.17",
+        "typescript": "^5.9.3",
         "vite": "^6.2.4"
     },
     "dependencies": {
-        "chart.js": "^4.5.0",
         "@fullcalendar/resource": "^6.1.19",
         "@fullcalendar/resource-common": "^5.11.5",
+        "chart.js": "^4.5.0",
         "firebase": "^12.2.1",
         "mqtt": "^5.14.1"
     }
