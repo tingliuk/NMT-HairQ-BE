@@ -23,30 +23,6 @@ class ScheduleInteractions {
      * Detect API base URL with environment-based configuration and fallbacks
      */
     detectApiBase() {
-        const pathname = window.location.pathname;
-
-        // For queue-and-schedule page, use admin-panel base (routes are under /admin-panel/queue/)
-        if (pathname.includes('queue-and-schedule')) {
-            const apiBase = `${this.baseUrl}/admin-panel`; // Use admin-panel URL (e.g., http://127.0.0.1:8000/admin-panel)
-            return apiBase;
-        }
-
-        // Check if we're in admin panel (for other admin pages)
-        if (pathname.includes('/admin-panel/')) {
-            const apiBase = `${this.baseUrl}/admin-panel`;
-            return apiBase;
-        }
-
-        // Check if we're in a nested route structure
-        const segments = pathname.split('/').filter(Boolean);
-
-        if (segments.length >= 2) {
-            // Use the first segment as API base
-            const apiBase = `${this.baseUrl}/${segments[0]}`;
-            return apiBase;
-        }
-
-        // Fallback to root
         return this.baseUrl;
     }
 
@@ -812,9 +788,7 @@ class ScheduleInteractions {
                 this.updateQueueCustomerList(parseInt(barberId), customerList);
             });
         }
-
     }
-
 
     /**
      * Initialize queue statistics on page load

@@ -505,7 +505,7 @@ class QueueService
     /**
      * Call next queue entry in queue and assign barber if provided.
      */
-    public function callNextQueueEntry(int $locationId, ?int $barberId = null): QueueEntry
+    public function callNextQueueEntry(int $locationId, ?int $barberId = null): ?QueueEntry
     {
         $queueEntry = QueueEntry::where('location_id', $locationId)
             ->where('status', 'waiting')
@@ -516,7 +516,7 @@ class QueueService
             return null;
         }
 
-        $queueEntry->markAsCalled();
+        $queueEntry->updateAsNotified();
 
         // Assign barber if provided.
         if ($barberId) {
