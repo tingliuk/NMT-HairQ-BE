@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use Illuminate\Http\JsonResponse;
 
-class ServiceController extends Controller
+class ServiceApiController extends Controller
 {
     /**
      * Display a listing of the resource.

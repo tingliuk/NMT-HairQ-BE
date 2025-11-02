@@ -1,9 +1,9 @@
 <?php
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\BarberApiController;
 use App\Http\Controllers\Api\LocationApiController;
 use App\Http\Controllers\Api\QueueApiController;
-use App\Http\Controllers\Api\BarberController;
-use App\Http\Controllers\Api\ServiceController;
+use App\Http\Controllers\Api\ServiceApiController;
 use Illuminate\Support\Facades\Route;
 
 // Auth endpoints
@@ -30,10 +30,10 @@ Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']
 Route::post('/queue/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
 Route::get('/queues/{queueEntry}', [QueueApiController::class, 'show']);
 
-// Barbes
-Route::get('/locations/{locationId}/barbers', [BarberController::class, 'index'])->name('barbers.index');
-Route::get('/locations/{locationId}/barbers/{barberId}', [BarberController::class, 'show'])->name('barbers.show');
+// Barbers
+Route::get('/locations/{locationId}/barbers', [BarberApiController::class, 'index'])->name('barbers.index');
+Route::get('/locations/{locationId}/barbers/{barberId}', [BarberApiController::class, 'show'])->name('barbers.show');
 
 // Services
-Route::get('/locations/{locationId}/services', [ServiceController::class, 'index'])->name('services.index');
-Route::get('/locations/{locationId}/services/{serviceId}', [ServiceController::class, 'show'])->name('services.show');
+Route::get('/locations/{locationId}/services', [ServiceApiController::class, 'index'])->name('services.index');
+Route::get('/locations/{locationId}/services/{serviceId}', [ServiceApiController::class, 'show'])->name('services.show');

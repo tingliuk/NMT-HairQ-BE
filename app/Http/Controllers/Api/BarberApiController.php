@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use Illuminate\Http\JsonResponse;
 
-class BarberController extends Controller
+class BarberApiController extends Controller
 {
     /**
      * Display all barbers at specific location.
