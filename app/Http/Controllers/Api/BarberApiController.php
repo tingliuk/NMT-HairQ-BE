@@ -3,56 +3,51 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Barber;
 use App\Models\Location;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
 
 class BarberApiController extends Controller
 {
     /**
      * Display all barbers at specific location.
      *
-     * @param string $locationId
+     * @param Location $location
      * @return JsonResponse
      */
-    public function index(string $locationId): JsonResponse
+    public function index(Location $location): JsonResponse
     {
-        $locationWithBarbers = Location::with('barbers')->find((int) $locationId);
-
-        if (! $locationWithBarbers) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Location not found',
-                'data' => [],
-            ], 404);
-        }
-
-        $locationName = $locationWithBarbers->name;
+        $locationName = $location->name;
 
         return response()->json([
             'success' => true,
             'message' => "Barbers for $locationName retrieved successfully.",
-            'data' => $locationWithBarbers->barbers,
+            'data' => $location->barbers,
         ]);
     }
 
     /**
      * Show single barber at specific location.
      *
-     * @param string $locationId
-     * @param string $barberId
+     * @param Location $location
+     * @param User $barber
      * @return JsonResponse
      */
-    public function show(string $locationId, string $barberId): JsonResponse
+    public function show(Location $location, User $barber): JsonResponse
     {
-        $barber = Location::find((int) $locationId)->barbers()->find((int) $barberId);
+        $barbers = $location->barbers;
 
-        if (! $barber) {
+        if (! $barbers->contains('id', $barber->id)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Barber not found at this location.',
                 'data' => [],
             ]);
         }
+
+        $barber['services'] = $barber->barber->services;
 
         return response()->json([
             'success' => true,

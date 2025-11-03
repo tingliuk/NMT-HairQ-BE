@@ -31,9 +31,9 @@ Route::post('/queue/{queueEntry}/cancel', [QueueApiController::class, 'cancel'])
 Route::get('/queues/{queueEntry}', [QueueApiController::class, 'show']);
 
 // Barbers
-Route::get('/locations/{locationId}/barbers', [BarberApiController::class, 'index'])->name('barbers.index');
-Route::get('/locations/{locationId}/barbers/{barberId}', [BarberApiController::class, 'show'])->name('barbers.show');
+Route::get('/locations/{location}/barbers', [BarberApiController::class, 'index'])->name('barbers.index');
+Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class, 'show'])->name('barbers.show');
 
 // Services
-Route::get('/locations/{locationId}/services', [ServiceApiController::class, 'index'])->name('services.index');
-Route::get('/locations/{locationId}/services/{serviceId}', [ServiceApiController::class, 'show'])->name('services.show');
+Route::get('/locations/{location}/services', [ServiceApiController::class, 'index'])->name('services.index');
+Route::get('/locations/{location}/services/{service}', [ServiceApiController::class, 'show'])->name('services.show');

@@ -4,39 +4,40 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Location;
+use App\Models\Service;
 use Illuminate\Http\JsonResponse;
 
 class ServiceApiController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Displays all services for a specific location.
+     *
+     * @param Location $location
+     * @return JsonResponse
      */
-    public function index(string $locationId): JsonResponse
+    public function index(Location $location): JsonResponse
     {
-        $locationWithServices = Location::with('services')->find((int) $locationId);
-
-        if (! $locationWithServices) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Location not found.',
-                'data' => [],
-            ], 404);
-        }
-
-        $locationName = $locationWithServices->name;
+        $locationName = $location->name;
 
         return response()->json([
             'success' => true,
             'message' => "Services at $locationName retrieved successfully.",
-            'data' => $locationWithServices->services,
+            'data' => $location->services,
         ]);
     }
 
-    public function show(string $locationId, string $serviceId): JsonResponse
+    /**
+     * Show a single service at a specific location.
+     *
+     * @param Location $locationId
+     * @param Service $serviceId
+     * @return JsonResponse
+     */
+    public function show(Location $location, Service $service): JsonResponse
     {
-        $service = Location::find((int) $locationId)->services()->find((int) $serviceId);
+        $services = $location->services;
 
-        if (! $service) {
+        if (! $services->contains($service)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Service not found at this location.',
