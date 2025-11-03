@@ -24,7 +24,5 @@ Route::get('/locations/{location}', [LocationApiController::class, 'show']);
 // Queue endpoints by location
 Route::get('/locations/{location}/queues', [QueueApiController::class, 'index']);
 Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']);
-
-// Queue endpoints by queue entry ID
-Route::post('/queue/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
-Route::get('/queues/{queueEntry}', [QueueApiController::class, 'show']);
+Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
+Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
