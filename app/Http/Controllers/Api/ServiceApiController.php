@@ -19,10 +19,22 @@ class ServiceApiController extends Controller
     {
         $locationName = $location->name;
 
+        $services = [];
+        foreach ($location->services as $service) {
+            $services[] = [
+                'id' => $service->id,
+                'name' => $service->name,
+                'category' => $service->category->name,
+                'description' => $service->description,
+                'duration_minutes' => $service->duration_minutes,
+                'price' => $service->price,
+            ];
+        }
+
         return response()->json([
             'success' => true,
             'message' => "Services at $locationName retrieved successfully.",
-            'data' => $location->services,
+            'data' => $services,
         ]);
     }
 
@@ -48,7 +60,14 @@ class ServiceApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Service retrieved successfully.',
-            'data' => $service,
+            'data' => [
+                'id' => $service->id,
+                'name' => $service->name,
+                'category' => $service->category->name,
+                'description' => $service->description,
+                'duration_minutes' => $service->duration_minutes,
+                'price' => $service->price,
+            ],
         ]);
     }
 }

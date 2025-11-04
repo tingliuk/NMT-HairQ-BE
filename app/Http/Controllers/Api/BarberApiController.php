@@ -20,10 +20,20 @@ class BarberApiController extends Controller
     {
         $locationName = $location->name;
 
+        $barbers = [];
+        foreach ($location->barbers as $barber) {
+            $barbers[] = [
+                'id' => $barber->id,
+                'name' => $barber->name,
+                'status' => $barber->status,
+            ];
+        }
+
+
         return response()->json([
             'success' => true,
             'message' => "Barbers for $locationName retrieved successfully.",
-            'data' => $location->barbers,
+            'data' => $barbers,
         ]);
     }
 
@@ -46,12 +56,26 @@ class BarberApiController extends Controller
             ]);
         }
 
-        $barber['services'] = $barber->barber->services;
+        $services = [];
+        foreach ($barber->barber->services as $service) {
+            $services[] = [
+                'id' => $service->id,
+                'name' => $service->name,
+                'category' => $service->category->name,
+                'description' => $service->description,
+                'duration_minutes' => $service->duration_minutes,
+                'price' => $service->price,
+            ];
+        }
 
         return response()->json([
             'success' => true,
             'message' => 'Barber retrieved successfully.',
-            'data' => $barber,
+            'data' => [
+                'id' => $barber->barber->id,
+                'barber_name' => $barber->name,
+                'services' => $services,
+            ],
         ]);
     }
 }
