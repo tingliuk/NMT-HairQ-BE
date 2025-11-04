@@ -41,8 +41,8 @@ class ServiceApiController extends Controller
     /**
      * Show a single service at a specific location.
      *
-     * @param Location $locationId
-     * @param Service $serviceId
+     * @param Location $location
+     * @param Service $service
      * @return JsonResponse
      */
     public function show(Location $location, Service $service): JsonResponse
