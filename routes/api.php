@@ -35,4 +35,3 @@ Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class
 // Services
 Route::get('/locations/{location}/services', [ServiceApiController::class, 'index'])->name('services.index');
 Route::get('/locations/{location}/services/{service}', [ServiceApiController::class, 'show'])->name('services.show');
-
