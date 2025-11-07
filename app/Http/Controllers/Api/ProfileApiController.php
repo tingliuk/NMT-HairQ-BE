@@ -14,8 +14,27 @@ class ProfileApiController extends Controller
     /**
      * Get user profile by ID
      */
-    public function show($user_id) : JsonResponse
+    public function show(Request $request, $user_id) : JsonResponse
     {
+        $authenticatedUser = $request->user();
+
+        if (! $authenticatedUser) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+                'data' => null,
+            ], 401);
+        }
+
+        // Check if the authenticated user is trying to access their own profile
+        if ($authenticatedUser->id != $user_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Forbidden. You can only access your own profile.',
+                'data' => null,
+            ], 403);
+        }
+
         $user = User::find($user_id);
 
         if (! $user) {
