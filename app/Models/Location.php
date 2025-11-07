@@ -213,7 +213,7 @@ class Location extends Model
         }
 
         $currentTime = now()->format('H:i');
-        
+
         return $currentTime >= $openTime && $currentTime <= $closeTime;
     }
 
