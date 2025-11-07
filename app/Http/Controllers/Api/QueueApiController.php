@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GuestToken;
 use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Services\QueueService;
@@ -66,6 +67,23 @@ class QueueApiController extends Controller
         
         $isAuthenticated = (bool) $user;
 
+        // Check if customer already has an active queue entry
+        if ($isAuthenticated && $user) {
+            $existingEntry = QueueEntry::where('customer_id', $user->id)
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->first();
+            
+            if ($existingEntry) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You already have an active queue entry. Please complete or cancel your existing queue entry before joining a new one.',
+                    'data' => [
+                        'existing_queue_entry_id' => $existingEntry->id,
+                    ],
+                ], 409);
+            }
+        }
+
         $rules = [
             'services' => ['required', 'array'],
             'barber_id' => ['nullable', 'integer'],
@@ -74,35 +92,99 @@ class QueueApiController extends Controller
         if ($isAuthenticated) {
             $rules['customer_name'] = ['nullable', 'string', 'max:255'];
             $rules['customer_phone'] = ['nullable', 'string', 'max:32'];
-            $rules['customer_email'] = ['nullable', 'email', 'max:255'];
         } else {
             $rules['customer_name'] = ['required', 'string', 'max:255'];
             $rules['customer_phone'] = ['required', 'string', 'max:32'];
-            $rules['customer_email'] = ['nullable', 'email', 'max:255'];
         }
 
         $validated = $request->validate($rules);
+
+        // For guest users, check by phone number after validation
+        if (! $isAuthenticated) {
+            $existingEntry = QueueEntry::where('customer_phone', $validated['customer_phone'])
+                ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+                ->first();
+            
+            if ($existingEntry) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You already have an active queue entry. Please complete or cancel your existing queue entry before joining a new one.',
+                    'data' => [
+                        'existing_queue_entry_id' => $existingEntry->id,
+                    ],
+                ], 409);
+            }
+        }
 
         $queueEntry = $this->queueService->addQueueEntry(array_merge($validated, [
             'location_id' => $location->id,
             'customer_id' => optional($request->user())->id,
         ]));
 
+        $responseData = [
+            'id' => $queueEntry->id,
+            'position' => $queueEntry->position,
+            'status' => $queueEntry->status,
+            'estimated_wait_time' => $queueEntry->estimated_wait_time,
+        ];
+
+        // Generate guest token for guests
+        if (! $isAuthenticated) {
+            $tokenData = GuestToken::generate(
+                $validated['customer_name'],
+                $validated['customer_phone'],
+            );
+            
+            $responseData['guest_token'] = $tokenData['plainToken'];
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Queue entry created',
-            'data' => [
-                'id' => $queueEntry->id,
-                'position' => $queueEntry->position,
-                'status' => $queueEntry->status,
-                'estimated_wait_time' => $queueEntry->estimated_wait_time,
-            ],
+            'data' => $responseData,
         ], 201);
     }
 
     public function show(Request $request, QueueEntry $queueEntry) : JsonResponse
     {
-        // No authorisation check,control visibility in mobile app
+        $user = $request->user();
+        
+        // If no user but token exists, authenticate manually
+        if (! $user && $request->bearerToken()) {
+            $token = PersonalAccessToken::findToken($request->bearerToken());
+            if ($token) {
+                $user = $token->tokenable;
+            }
+        }
+        
+        // Verify user owns the queue entry
+        if ($user) {
+            if ($queueEntry->customer_id !== $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You are not authorised to view this queue entry',
+                ], 403);
+            }
+        } else {
+            // Guest user: verify via guest token
+            $authorised = false;
+            
+            $guestToken = $request->header('X-Guest-Token');
+            if ($guestToken) {
+                $token = GuestToken::findValidToken($guestToken);
+                if ($token && $token->customer_phone === $queueEntry->customer_phone) {
+                    $token->updateLastUsed();
+                    $authorised = true;
+                }
+            }
+            
+            if (! $authorised) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid guest token',
+                ], 403);
+            }
+        }
         
         $queueEntry->load(['location', 'barber.user', 'customer']);
 
@@ -131,11 +213,51 @@ class QueueApiController extends Controller
 
     public function cancel(Request $request, QueueEntry $queueEntry) : JsonResponse
     {
-        // No authorisation check,control visibility in mobile app
+        $user = $request->user();
         
-        $validated = $request->validate([
-            'reason' => ['nullable', 'string', 'max:255'],
-        ]);
+        // If no user but token exists, authenticate manually
+        if (! $user && $request->bearerToken()) {
+            $token = PersonalAccessToken::findToken($request->bearerToken());
+            if ($token) {
+                $user = $token->tokenable;
+            }
+        }
+        
+        // Validate request
+        $rules = ['reason' => ['nullable', 'string', 'max:255']];
+        if (! $user) {
+            $rules['guest_token'] = ['nullable', 'string'];
+        }
+        $validated = $request->validate($rules);
+        
+        // Verify user owns the queue entry
+        if ($user) {
+            if ($queueEntry->customer_id !== $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You are not authorised to cancel this queue entry',
+                ], 403);
+            }
+        } else {
+            // Guest user: verify via guest token
+            $authorised = false;
+            
+            $guestToken = $request->header('X-Guest-Token');
+            if ($guestToken) {
+                $token = GuestToken::findValidToken($guestToken);
+                if ($token && $token->customer_phone === $queueEntry->customer_phone) {
+                    $token->updateLastUsed();
+                    $authorised = true;
+                }
+            }
+                    
+            if (! $authorised) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid guest token',
+                ], 403);
+            }
+        }
 
         $updated = $this->queueService->markAsCancelled($queueEntry->id, 'customer', $validated['reason'] ?? null);
 
