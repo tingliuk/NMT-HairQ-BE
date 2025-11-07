@@ -12,6 +12,28 @@ use Illuminate\Support\Facades\Hash;
 class ProfileApiController extends Controller
 {
     /**
+     * Get user profile by ID
+     */
+    public function show($user_id) : JsonResponse
+    {
+        $user = User::find($user_id);
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User not found',
+                'data' => null,
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Profile retrieved successfully',
+            'data' => $user,
+        ], 200);
+    }
+
+    /**
      * Update user profile
      */
     public function update(Request $request): JsonResponse
@@ -86,48 +108,6 @@ class ProfileApiController extends Controller
             'success' => true,
             'message' => 'Password updated successfully',
             'data' => null,
-        ], 200);
-    }
-
-    /**
-     * Get user's preferences
-     */
-    public function preferences(Request $request): JsonResponse
-    {
-        $user = $request->user();
-
-        if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthenticated.',
-                'data' => null,
-            ], 401);
-        }
-
-        $customer = $user->customer;
-
-        if (! $customer) {
-            return response()->json([
-                'success' => true,
-                'message' => 'No preferences found',
-                'data' => [
-                    'preferred_locations' => [],
-                    'preferred_barbers' => [],
-                    'preferred_services' => [],
-                    'haircut_notes' => null,
-                ],
-            ], 200);
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Preferences retrieved successfully',
-            'data' => [
-                'preferred_locations' => $customer->preferred_locations ?? [],
-                'preferred_barbers' => $customer->preferred_barbers ?? [],
-                'preferred_services' => $customer->preferred_services ?? [],
-                'haircut_notes' => $customer->haircut_notes,
-            ],
         ], 200);
     }
 

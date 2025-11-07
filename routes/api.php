@@ -21,14 +21,11 @@ Route::prefix('auth')->group(function () {
 
 // Profile endpoints (Protected)
 Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
+    Route::get('/{user_id}', [ProfileApiController::class, 'show']);
     Route::patch('/', [ProfileApiController::class, 'update']);
     Route::patch('/password', [ProfileApiController::class, 'updatePassword']);
-    Route::get('/preferences', [ProfileApiController::class, 'preferences']);
     Route::delete('/', [ProfileApiController::class, 'delete']);
 });
-
-// User endpoints
-Route::get('/users/{user_id}', [UserApiController::class, 'show']);
 
 // Location endpoints
 Route::get('/locations', [LocationApiController::class, 'index']);
