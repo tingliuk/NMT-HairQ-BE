@@ -20,10 +20,10 @@ class NotificationApiController extends Controller
 
     /**
      * Handle push notification response from mobile app
-     * 
+     *
      * This endpoint handles responses from the mobile app when users
      * confirm or cancel their queue entry via push notification.
-     * 
+     *
      * @param Request $request
      * @return JsonResponse
      */
@@ -102,4 +102,3 @@ class NotificationApiController extends Controller
         }
     }
 }
-
