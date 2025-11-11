@@ -2,6 +2,7 @@
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BarberApiController;
 use App\Http\Controllers\Api\LocationApiController;
+use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\Api\QueueApiController;
 use App\Http\Controllers\Api\ServiceApiController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,14 @@ Route::prefix('auth')->group(function () {
         Route::get('/me', [AuthApiController::class, 'me']);
         Route::get('/me/last-visit', [AuthApiController::class, 'lastVisit']);
     });
+});
+
+// Profile endpoints (Protected)
+Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
+    Route::get('/{user_id}', [ProfileApiController::class, 'show']);
+    Route::patch('/', [ProfileApiController::class, 'update']);
+    Route::patch('/password', [ProfileApiController::class, 'updatePassword']);
+    Route::delete('/', [ProfileApiController::class, 'delete']);
 });
 
 // Location endpoints
