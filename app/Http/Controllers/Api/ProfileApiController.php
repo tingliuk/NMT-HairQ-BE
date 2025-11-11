@@ -109,6 +109,7 @@ class ProfileApiController extends Controller
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
             'new_password' => ['required', 'string', 'min:8', 'confirmed'],
+            'new_password_confirmation' => ['required', 'string', 'min:8'],
         ]);
 
         if (! Hash::check($validated['current_password'], $user->password)) {
