@@ -30,12 +30,18 @@ class NotificationController extends Controller
 
         $queueEntry = QueueEntry::findOrFail($validated['queue_entry_id']);
         
-        // Verify the FCM token matches (optional security check)
-        if ($queueEntry->customer && $queueEntry->customer->fcm_token !== $validated['fcm_token']) {
+        // Verify the FCM token is valid and associated with this queue entry
+        // Get all active FCM tokens for this queue entry
+        $activeTokens = $queueEntry->getActiveFcmTokens();
+        
+        // Check if the provided token exists in the active tokens for this queue entry
+        $isValidToken = $activeTokens->contains('device_token', $validated['fcm_token']);
+        
+        if (! $isValidToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid FCM token',
-            ], 400);
+                'message' => 'Invalid FCM token or token not associated with this queue entry',
+            ], 403);
         }
 
         try {

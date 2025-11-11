@@ -181,26 +181,25 @@ class FcmService
      */
     public function sendQueueNotification(int $queueEntryId, string $customerName, string $serviceName): bool
     {
-        $queueEntry = \App\Models\QueueEntry::with('customer')->find($queueEntryId);
+        $queueEntry = \App\Models\QueueEntry::find($queueEntryId);
         
-        if (! $queueEntry || ! $queueEntry->customer) {
-            Log::warning('Cannot send FCM notification: missing queue entry or customer', [
+        if (! $queueEntry) {
+            Log::warning('Cannot send FCM notification: missing queue entry', [
                 'queue_entry_id' => $queueEntryId,
             ]);
 
             return false;
         }
 
-        // Get FCM tokens for this customer
-        $fcmTokens = FcmDeviceToken::where('user_id', $queueEntry->customer->user_id)
-            ->where('is_active', true)
-            ->pluck('device_token')
-            ->toArray();
+        // Get active FCM tokens for this queue entry (handles both registered and anonymous users)
+        $activeFcmTokens = $queueEntry->getActiveFcmTokens();
+        $fcmTokens = $activeFcmTokens->pluck('device_token')->toArray();
 
         if (empty($fcmTokens)) {
-            Log::warning('Cannot send FCM notification: no active FCM tokens found for customer', [
+            Log::warning('Cannot send FCM notification: no active FCM tokens found for queue entry', [
                 'queue_entry_id' => $queueEntryId,
-                'customer_id' => $queueEntry->customer->id,
+                'customer_id' => $queueEntry->customer_id,
+                'customer_phone' => $queueEntry->customer_phone,
             ]);
 
             return false;

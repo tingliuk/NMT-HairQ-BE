@@ -196,22 +196,25 @@ class Location extends Model
             return false;
         }
 
-        $dayOfWeek = Carbon::now()->format('l');
+        $dayOfWeek = strtolower(Carbon::now()->format('l'));
 
         $hours = $this->opening_hours[$dayOfWeek] ?? null;
+
+        // Check if closed flag is set
+        if (! $hours || ($hours['closed'] ?? false)) {
+            return false;
+        }
 
         $openTime = $hours['open'] ?? null;
         $closeTime = $hours['close'] ?? null;
 
-        if (! $hours || ! $closeTime) {
+        if (! $openTime || ! $closeTime) {
             return false;
         }
 
-        if ($openTime && $closeTime) {
-            return now()->between($openTime, $closeTime);
-        }
+        $currentTime = now()->format('H:i');
 
-        return false;
+        return $currentTime >= $openTime && $currentTime <= $closeTime;
     }
 
     /**

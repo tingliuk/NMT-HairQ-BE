@@ -8,6 +8,7 @@ use App\Models\Barber;
 use App\Models\Location;
 use App\Models\QueueEntry;
 use App\Models\Service;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -104,12 +105,30 @@ class QueueService
                 throw new \Exception('This location is not currently accepting appointments.');
             }
 
+            // Extract service IDs for barber assignment
+            $serviceIds = [];
+            if (isset($data['services']) && is_array($data['services'])) {
+                foreach ($data['services'] as $service) {
+                    if (is_array($service) && isset($service['id'])) {
+                        $serviceIds[] = $service['id'];
+                    } elseif (is_numeric($service)) {
+                        $serviceIds[] = $service;
+                    }
+                }
+            } elseif (isset($data['service_id'])) {
+                $serviceIds[] = $data['service_id'];
+            }
+
             // Handle barber assignment for both scenarios
             $assignedBarberId = $data['barber_id'] ?? null;
 
             if (! $assignedBarberId) {
-                // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue
-                $assignedBarberId = $this->autoAssignBarber($data['location_id']);
+                // ANY BARBER SCENARIO: Auto-assign to barber with shortest queue who can perform services
+                $assignedBarberId = $this->autoAssignBarber($data['location_id'], ! empty($serviceIds) ? $serviceIds : null);
+                
+                if (! $assignedBarberId) {
+                    throw new \Exception('No available barber found who can perform the selected services.');
+                }
             }
 
             $position = $this->getNextAvailablePosition($data['location_id'], $assignedBarberId);
@@ -153,14 +172,30 @@ class QueueService
                 }
             }
 
+            // For authenticated users, get customer info from user profile if not provided
+            $customerId = $data['customer_id'] ?? null;
+            $customerName = $data['customer_name'] ?? null;
+            $customerPhone = $data['customer_phone'] ?? null;
+            $customerEmail = $data['customer_email'] ?? null;
+            
+            // If user is authenticated but customer details not provided, use user profile
+            if ($customerId && (! $customerName || ! $customerPhone)) {
+                $user = User::find($customerId);
+                if ($user) {
+                    $customerName = $customerName ?? $user->name;
+                    $customerPhone = $customerPhone ?? $user->phone;
+                    $customerEmail = $customerEmail ?? $user->email;
+                }
+            }
+            
             $queueEntry = QueueEntry::create([
                 'location_id' => $data['location_id'],
-                'customer_id' => $data['customer_id'] ?? null,
+                'customer_id' => $customerId,
                 'barber_id' => $assignedBarberId,
                 'services' => $services,
-                'customer_name' => $data['customer_name'],
-                'customer_phone' => $data['customer_phone'],
-                'customer_email' => $data['customer_email'] ?? null,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'customer_email' => $customerEmail,
                 'position' => $position,
                 'type' => $data['type'] ?? 'walk_in',
                 'status' => 'waiting',
@@ -191,7 +226,7 @@ class QueueService
             // SPECIFIC BARBER SCENARIO: Get next position in this barber's queue
             return $this->getNextPositionForBarber($locationId, $barberId);
         } else {
-            // ANY BARBER SCENARIO: Use auto-assign logic
+            // ANY BARBER SCENARIO: Use auto-assign logic (no service filtering needed here as position calculation is independent)
             $assignedBarberId = $this->autoAssignBarber($locationId);
 
             return $assignedBarberId ? $this->getNextPositionForBarber($locationId, $assignedBarberId) : 1;
@@ -200,35 +235,55 @@ class QueueService
 
     /**
      * Auto-assign barber to customer based on shortest queue strategy.
+     * Optionally filters by barbers who can perform the specified services.
+     *
+     * @param int $locationId
+     * @param array|null $serviceIds Optional array of service IDs to filter barbers by
+     * @return int|null
      */
-    public function autoAssignBarber(int $locationId): ?int
+    public function autoAssignBarber(int $locationId, ?array $serviceIds = null): ?int
     {
-        // Get barber with shortest queue using single query
-        $barberWithShortestQueue = QueueEntry::where('location_id', $locationId)
-            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
-            ->whereHas('barber', function ($query) use ($locationId) {
-                $query->whereHas('user.locations', function ($q) use ($locationId) {
-                    $q->where('location_id', $locationId);
-                })->where('availability', BarberAvailability::AVAILABLE);
-            })
-            ->selectRaw('barber_id, COUNT(*) as queue_length')
-            ->groupBy('barber_id')
-            ->orderBy('queue_length')
-            ->first();
-
-        if ($barberWithShortestQueue) {
-            return $barberWithShortestQueue->barber_id;
-        }
-
-        // If no barbers have queues, get any available barber
-        $availableBarber = Barber::whereHas('user.locations', function ($q) use ($locationId) {
+        // Get all barbers at the location
+        $eligibleBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
             $q->where('location_id', $locationId);
         })
         ->where('availability', BarberAvailability::AVAILABLE)
-        ->orderBy('id')
-        ->first();
+        ->with('services:id')
+        ->get();
 
-        return $availableBarber ? $availableBarber->id : null;
+        // Filter barbers by services if service IDs provided
+        // Ensure barber has all requested services
+        if ($serviceIds && ! empty($serviceIds)) {
+            $eligibleBarbers = $eligibleBarbers->filter(function ($barber) use ($serviceIds) {
+                $barberServiceIds = $barber->services->pluck('id')->toArray();
+
+                // Check if barber has all requested services
+                return count(array_intersect($serviceIds, $barberServiceIds)) === count($serviceIds);
+            });
+        }
+
+        if ($eligibleBarbers->isEmpty()) {
+            return null;
+        }
+
+        $eligibleBarberIds = $eligibleBarbers->pluck('id')->toArray();
+
+        // Get barbers with their queue lengths, from eligible barbers only
+        $barbersWithQueues = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->whereIn('barber_id', $eligibleBarberIds)
+            ->selectRaw('barber_id, COUNT(*) as queue_length')
+            ->groupBy('barber_id')
+            ->orderBy('queue_length')
+            ->get();
+
+        // If barbers with queues exist, return the one with shortest queue
+        if ($barbersWithQueues->isNotEmpty()) {
+            return $barbersWithQueues->first()->barber_id;
+        }
+
+        // If no barbers have queues, get any eligible barber (first one)
+        return $eligibleBarbers->first()->id;
     }
 
     /**
@@ -694,7 +749,7 @@ class QueueService
      */
     public function getQueueEntryStatus(int $queueEntryId): array
     {
-        $queueEntry = QueueEntry::with(['location', 'service', 'barber.user', 'customer'])
+        $queueEntry = QueueEntry::with(['location', 'barber.user', 'customer'])
             ->findOrFail($queueEntryId);
 
         $location = $queueEntry->location;
@@ -729,7 +784,7 @@ class QueueService
     public function getQueueEntriesByLocation(int $locationId, array $filters = []): Collection
     {
         $query = QueueEntry::where('location_id', $locationId)
-            ->with(['service', 'barber.user', 'customer']);
+            ->with(['barber.user', 'customer']);
 
         if (isset($filters['status'])) {
             $query->whereIn('status', (array) $filters['status']);
@@ -753,7 +808,7 @@ class QueueService
     {
         return QueueEntry::where('barber_id', $barberId)
             ->whereIn('status', ['notified', 'confirmed', 'in_progress'])
-            ->with(['service', 'customer', 'location'])
+            ->with(['customer', 'location'])
             ->orderBy('position')
             ->get();
     }
