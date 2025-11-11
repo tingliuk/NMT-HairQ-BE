@@ -44,7 +44,7 @@ return new class extends Migration {
                         }
                     } elseif (is_array($service)) {
                         // Already a service object - check if it has all required fields
-                        if (!isset($service['id']) || !isset($service['name']) || !isset($service['duration_minutes'])) {
+                        if (! isset($service['id']) || ! isset($service['name']) || ! isset($service['duration_minutes'])) {
                             // Incomplete service object - try to fetch from database
                             if (isset($service['id'])) {
                                 $serviceModel = DB::table('services')->where('id', $service['id'])->first();
@@ -79,7 +79,7 @@ return new class extends Migration {
                     ];
                     
                     // Only update total_duration if the column exists
-                    // (Note: total_duration is now calculated via accessor in the model, 
+                    // (Note: total_duration is now calculated via accessor in the model,
                     // so this update is only for historical data consistency)
                     if ($hasTotalDurationColumn) {
                         $updateData['total_duration'] = $totalDuration;

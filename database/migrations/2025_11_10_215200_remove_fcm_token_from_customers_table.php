@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     /**
      * Run the migrations.
-     * 
+     *
      * Removes the fcm_token column from customers table as we're now using
      * the fcm_device_tokens table exclusively for FCM token management.
      */
