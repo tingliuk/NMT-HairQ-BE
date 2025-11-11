@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
 use App\Models\QueueEntry;
 use App\Services\QueueMqttService;
 use App\Services\QueueService;
@@ -9,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
-class NotificationController extends Controller
+class NotificationApiController extends Controller
 {
     public function __construct(
         private QueueService $queueService,
@@ -19,8 +20,14 @@ class NotificationController extends Controller
 
     /**
      * Handle push notification response from mobile app
+     * 
+     * This endpoint handles responses from the mobile app when users
+     * confirm or cancel their queue entry via push notification.
+     * 
+     * @param Request $request
+     * @return JsonResponse
      */
-    public function handleNotificationResponse(Request $request): JsonResponse
+    public function handleResponse(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'queue_entry_id' => 'required|exists:queue_entries,id',
@@ -95,3 +102,4 @@ class NotificationController extends Controller
         }
     }
 }
+

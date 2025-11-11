@@ -549,11 +549,4 @@ class MqttClient {
 // Export to global scope for use in other scripts
 window.MqttClient = MqttClient;
 
-// Don't auto-create client - let schedule-interactions.js handle it with proper location ID
-// document.addEventListener('DOMContentLoaded', () => {
-//     if (!window.mqttClient) {
-//         window.mqttClient = new MqttClient();
-//     }
-// });
-
 export default MqttClient;
