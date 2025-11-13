@@ -2,6 +2,7 @@
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BarberApiController;
 use App\Http\Controllers\Api\LocationApiController;
+use App\Http\Controllers\Api\NotificationApiController;
 use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\Api\QueueApiController;
 use App\Http\Controllers\Api\ServiceApiController;
@@ -18,6 +19,10 @@ Route::prefix('auth')->group(function () {
         Route::get('/me/last-visit', [AuthApiController::class, 'lastVisit']);
     });
 });
+
+// Notification endpoints
+Route::post('/notification/response', [NotificationApiController::class, 'handleResponse'])
+    ->name('notification.response');
 
 // Profile endpoints (Protected)
 Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
@@ -38,8 +43,8 @@ Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiControl
 Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
 
 // Barbers
-Route::get('/locations/{location}/barbers', [BarberApiController::class, 'index'])->name('barbers.index');
-Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class, 'show'])->name('barbers.show');
+Route::get('/locations/{location}/barbers', [BarberApiController::class, 'index']);
+Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class, 'show']);
 
 // Services
 Route::get('/locations/{location}/services', [ServiceApiController::class, 'index'])->name('services.index');
