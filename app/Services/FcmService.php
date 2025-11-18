@@ -210,7 +210,9 @@ class FcmService
         
         $data = [
             'queue_entry_id' => (string) $queueEntryId,
+            'queueId' => (string) $queueEntryId,//matching Flutter app expectation
             'customer_name' => $customerName,
+            'customerName' => $customerName,
             'service_name' => $serviceName,
             'action' => 'queue_notification',
             'actions' => json_encode([
@@ -224,7 +226,13 @@ class FcmService
                 ],
             ]),
         ];
-
+        //Add FCM token to data if available (for validation)
+        $firstToken = $fcmToken[0] ?? null;
+        if ($firstToken) {
+            $data['fcm_token'] = $firstToken;
+            $data['fcmToken'] = $firstToken;
+        }
+            
         $success = $this->sendNotifications($fcmTokens, $title, $body, $data);
 
         if ($success) {

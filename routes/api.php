@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\NotificationApiController;
 use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\Api\QueueApiController;
 use App\Http\Controllers\Api\ServiceApiController;
+use App\Http\Controllers\FcmController;
 use Illuminate\Support\Facades\Route;
 
 // Auth endpoints
@@ -23,6 +24,32 @@ Route::prefix('auth')->group(function () {
 // Notification endpoints
 Route::post('/notification/response', [NotificationApiController::class, 'handleResponse'])
     ->name('notification.response');
+
+// FCM endpoints (for mobile app)
+
+
+
+Route::prefix('fcm')->group(function () {
+
+    // Register anonymous device token (no auth required)
+
+    Route::post('/register', [FcmController::class, 'registerAnonymous'])
+
+    ->name('fcm.register');
+
+    // Get FCM status for anonymous users (requires phone)
+
+    Route::post('/status', [FcmController::class, 'status'])
+
+    ->name('fcm.status');
+
+    // Unregister device token
+
+    Route::post('/unregister', [FcmController::class, 'unregister'])
+
+    ->name('fcm.unregister');
+
+});
 
 // Profile endpoints (Protected)
 Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
