@@ -6,7 +6,7 @@ use App\Enums\BarberAvailability;
 use App\Enums\BarberTitles;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use illuminate\Support\Arr;
+use Illuminate\Support\Arr;
 
 /**
  * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Barber>

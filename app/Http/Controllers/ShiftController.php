@@ -79,7 +79,7 @@ class ShiftController extends Controller
      * Show the create-shift form.
      *
      * Requires ability: ShiftPolicy@create (typically `manage_schedules`).
-     * Prefills the time inputs to the next 15-minute slot and default
+     * Prefills the time inputs to the next 10-minute slot and default
      * duration of 8 hours, unless `starts_at`/`ends_at` are provided.
      *
      * @param  Request  $request The incoming request (may include starts_at/ends_at).
@@ -102,7 +102,7 @@ class ShiftController extends Controller
 
         $tz = config('app.timezone', 'Australia/Perth');
         $now = Carbon::now($tz);
-        $base = $now->copy()->minute(intdiv($now->minute, 15) * 15)->second(0);
+        $base = $now->copy()->minute(intdiv($now->minute, 10) * 10)->second(0);
 
         $start = $request->filled('starts_at') ? Carbon::parse($request->input('starts_at'), $tz) : $base;
         $end = $request->filled('ends_at') ? Carbon::parse($request->input('ends_at'), $tz) : $start->copy()->addHours(8);

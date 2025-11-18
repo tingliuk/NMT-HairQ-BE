@@ -376,14 +376,18 @@ class QueueService
                 ];
             });
 
-        // Get all available barbers to ensure we include barbers with no queue
-        $allBarbers = Barber::whereHas('user.locations', function ($q) use ($locationId) {
-            $q->where('location_id', $locationId);
-        })
-        ->where('availability', BarberAvailability::AVAILABLE)
-        ->with('user')
-        ->orderBy('id')
-        ->get();
+        // Get only barbers with shifts today to ensure we include barbers with no queue
+        $today = now()->format('Y-m-d');
+        $barberIdsWithShifts = \App\Models\Shift::where('location_id', $locationId)
+            ->whereDate('starts_at', $today)
+            ->pluck('barber_id')
+            ->unique();
+            
+        $allBarbers = Barber::whereIn('id', $barberIdsWithShifts)
+            ->where('availability', BarberAvailability::AVAILABLE)
+            ->with('user')
+            ->orderBy('id')
+            ->get();
 
         $stats = [];
         foreach ($allBarbers as $barber) {
@@ -556,7 +560,7 @@ class QueueService
     /**
      * Call next queue entry in queue and assign barber if provided.
      */
-    public function callNextQueueEntry(int $locationId, ?int $barberId = null): QueueEntry
+    public function callNextQueueEntry(int $locationId, ?int $barberId = null): ?QueueEntry
     {
         $queueEntry = QueueEntry::where('location_id', $locationId)
             ->where('status', 'waiting')
@@ -567,7 +571,7 @@ class QueueService
             return null;
         }
 
-        $queueEntry->markAsCalled();
+        $queueEntry->updateAsNotified();
 
         // Assign barber if provided.
         if ($barberId) {
@@ -583,6 +587,12 @@ class QueueService
     public function markAsCompleted(int $queueEntryId): QueueEntry
     {
         Log::info("Im in markasCompleted #{$queueEntryId}");
+        
+        // Notify next customer BEFORE updating positions
+        $queueEntryForNotification = QueueEntry::findOrFail($queueEntryId);
+        $this->notifyNextCustomerInQueue($queueEntryForNotification);
+        
+        // Now update the status and positions
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCompleted');
         $this->mqttService->handleCustomerLeft($queueEntry, 'completed');
         Log::info("markasCompleted is done #{$queueEntryId}");
@@ -595,6 +605,11 @@ class QueueService
      */
     public function markAsCancelled(int $queueEntryId, string $cancelledBy, ?string $reason = null): QueueEntry
     {
+        // Notify next customer BEFORE updating positions
+        $queueEntryForNotification = QueueEntry::findOrFail($queueEntryId);
+        $this->notifyNextCustomerInQueue($queueEntryForNotification);
+        
+        // Now update the status and positions
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsCancelled', true, [$cancelledBy, $reason]);
         $this->mqttService->handleCustomerLeft($queueEntry, 'cancelled');
 
@@ -606,6 +621,11 @@ class QueueService
      */
     public function markAsNoShow(int $queueEntryId): QueueEntry
     {
+        // Notify next customer BEFORE updating positions
+        $queueEntryForNotification = QueueEntry::findOrFail($queueEntryId);
+        $this->notifyNextCustomerInQueue($queueEntryForNotification);
+        
+        // Now update the status and positions
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsNoShow');
         $this->mqttService->handleCustomerLeft($queueEntry, 'no_show');
 
@@ -628,6 +648,11 @@ class QueueService
      */
     public function markAsInProgress(int $queueEntryId): QueueEntry
     {
+        // Notify next customer BEFORE updating positions
+        $queueEntryForNotification = QueueEntry::findOrFail($queueEntryId);
+        $this->notifyNextCustomerInQueue($queueEntryForNotification);
+        
+        // Now update the status and positions
         $queueEntry = $this->updateQueueEntryStatus($queueEntryId, 'updateAsInProgress', false);
         $this->mqttService->handleCustomerStatusChanged($queueEntry, 'in_progress');
 
@@ -635,7 +660,7 @@ class QueueService
     }
 
     /**
-     * Mark customer as called (without calling next).
+     * Mark customer as notified.
      */
     public function markAsNotified(int $queueEntryId): QueueEntry
     {
@@ -817,5 +842,80 @@ class QueueService
             ->first();
 
         return $lastEntry ? $lastEntry->position + 1 : 1;
+    }
+
+    /**
+     * Clean up queue entries at the end of the day
+     */
+    public function cleanupEndOfDayQueue(int $locationId): array
+    {
+        $results = [
+            'total' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
+            'no_show' => 0,
+        ];
+
+        // Get all active queue entries for the location
+        $activeEntries = QueueEntry::where('location_id', $locationId)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
+            ->get();
+
+        foreach ($activeEntries as $entry) {
+            // Mark as no-show if they haven't been called yet
+            if (in_array($entry->status, ['waiting', 'notified'])) {
+                $entry->update([
+                    'status' => 'no_show',
+                    'actual_end_time' => now(),
+                ]);
+                $results['no_show']++;
+            } else {
+                // Mark as cancelled if they were confirmed/in_progress
+                $entry->update([
+                    'status' => 'cancelled',
+                    'cancelled_by' => 'system',
+                    'cancellation_reason' => 'End of day cleanup',
+                    'cancelled_at' => now(),
+                ]);
+                $results['cancelled']++;
+            }
+            
+            $results['total']++;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Notify the next customer in queue when someone completes/cancels/no-shows.
+     */
+    private function notifyNextCustomerInQueue(QueueEntry $currentQueueEntry): void
+    {
+        // Find the next customer in the same barber's queue
+        $nextCustomer = QueueEntry::where('location_id', $currentQueueEntry->location_id)
+            ->where('barber_id', $currentQueueEntry->barber_id)
+            ->where('status', 'waiting')
+            ->where('position', '>', $currentQueueEntry->position)
+            ->orderBy('position')
+            ->first();
+
+        if ($nextCustomer) {
+            // Change status from 'waiting' to 'notified' and send notification
+            $nextCustomer->update([
+                'status' => 'notified',
+                'notified_at' => now(),
+            ]);
+            
+            $this->mqttService->handleCustomerStatusChanged($nextCustomer, 'notified');
+            
+            // Send push notification to customer's mobile app
+            $fcmService = app(\App\Services\FcmService::class);
+            $serviceName = $nextCustomer->service_names_string ?? 'Service';
+            $fcmService->sendQueueNotification(
+                $nextCustomer->id,
+                $nextCustomer->customer_name,
+                $serviceName
+            );
+        }
     }
 }

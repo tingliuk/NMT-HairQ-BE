@@ -142,12 +142,39 @@ class QueueMqttService
     {
         $queueService = app(QueueService::class);
         
+        // Get active queue entries for sidebar (waiting, notified, confirmed)
+        $activeQueues = QueueEntry::query()
+            ->where('location_id', $location->id)
+            ->whereIn('status', ['waiting', 'notified', 'confirmed'])
+            ->with('barber', 'customer')
+            ->orderBy('barber_id', 'asc')
+            ->orderBy('position', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        // Format sidebar data
+        $queuesForSidebar = $activeQueues->groupBy('barber_id')->map(function ($barberQueues) {
+            return $barberQueues->map(function ($entry) {
+                return [
+                    'id' => $entry->id,
+                    'customer_name' => $entry->customer_name,
+                    'customer_phone' => $entry->customer_phone,
+                    'status' => $entry->status,
+                    'service_names_string' => $entry->service_names_string,
+                    'total_duration' => $entry->total_duration,
+                    'position' => $entry->position,
+                    'created_at' => $entry->created_at,
+                ];
+            })->values()->toArray();
+        });
+        
         return array_merge([
             'location_id' => $location->id,
             'location_name' => $location->name,
             'current_queue_length' => $location->activeQueueEntries()->count(),
             'estimated_wait_time' => $location->getCurrentEstimatedWaitTime(),
             'barber_snapshots' => $queueService->getPerBarberQueueStats($location->id),
+            'queues_for_sidebar' => $queuesForSidebar,
             'updated_at' => now(),
             'event_type' => 'queue.updated',
             'timestamp' => now()->toISOString(),

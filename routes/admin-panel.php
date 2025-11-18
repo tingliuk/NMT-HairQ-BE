@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BarberController;
+use App\Http\Controllers\BarberQueueController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CategoryServiceController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\QueueScheduleController;
 use App\Http\Controllers\ServiceController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,5 +43,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:manage_customers')->group(function () {
         Route::resource('customers', CustomerController::class);
         Route::get('/customers/{customer}/delete', [CustomerController::class, 'delete'])->name('customers.delete');
+    });
+
+    // Queue and Schedule Management Routes (Admin, Super Admin & Barber)
+    Route::get('/queue-and-schedule', [QueueScheduleController::class, 'index'])->name('queue-and-schedule');
+
+    // Barber Queue API (AJAX endpoints for real-time UI)
+    Route::prefix('queue')->name('queue.')->group(function () {
+        Route::patch('/entries/{queueEntry}/status', [BarberQueueController::class, 'updateStatus'])->name('entries.update-status');
+        Route::post('/cleanup-end-of-day', [BarberQueueController::class, 'cleanupEndOfDay'])->name('cleanup-end-of-day');
+        Route::get('/available-barbers', [BarberQueueController::class, 'availableBarbers'])->name('available-barbers');
+        Route::get('/no-shows', [BarberQueueController::class, 'getNoShows'])->name('no-shows');
     });
 });

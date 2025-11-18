@@ -14,6 +14,9 @@ class MqttClient {
         this.config = {
             ...MQTT_CONFIG.connection,
             ...config,
+            clientId:
+                config.clientId ||
+                `mqttjs_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).substr(2, 5)}`, // Unique client ID
         };
 
         // Connection state
@@ -30,6 +33,7 @@ class MqttClient {
         this.currentLocationId = this.getCurrentLocationId();
         this.currentCustomerId = this.getCurrentCustomerId();
         this.notificationPermission = null;
+        this.hasSubscribedToTopics = false; // Track if topics have been subscribed
 
         // Hook system
         this.hooks = {
@@ -198,7 +202,8 @@ class MqttClient {
      * Subscribe to all relevant topics for current location and customer
      */
     subscribeToTopics() {
-        if (!this.isConnected) {
+        // Check if we've already subscribed to avoid duplicates
+        if (this.hasSubscribedToTopics) {
             return;
         }
 
@@ -222,7 +227,7 @@ class MqttClient {
         // Subscribe to all topics at once
         if (topics.length > 0) {
             this.subscribeMultiple(topics);
-            // Subscribed to topics
+            this.hasSubscribedToTopics = true; // Mark as subscribed to prevent duplicates
         }
     }
 
@@ -541,9 +546,7 @@ class MqttClient {
     }
 }
 
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-    window.mqttClient = new MqttClient();
-});
+// Export to global scope for use in other scripts
+window.MqttClient = MqttClient;
 
 export default MqttClient;

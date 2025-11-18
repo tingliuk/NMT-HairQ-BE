@@ -24,7 +24,7 @@
  *
  * External helpers (from ./calendar-helpers.js):
  *  - esc, injectCalendarFilters, isBarberFilterView, prepareQuickAddModal,
- *    roundToNext15, toLocalInput, toggleBarberFilterByView
+ *    roundToNext10, toLocalInput, toggleBarberFilterByView
  *
  * @typedef {import('@fullcalendar/core').Calendar} FullCalendar
  * @typedef {import('@fullcalendar/core').EventInput} EventInput
@@ -44,7 +44,7 @@ import {
     injectCalendarFilters,
     isBarberFilterView,
     prepareQuickAddModal,
-    roundToNext15,
+    roundToNext10,
     toLocalInput,
     toggleBarberFilterByView,
 } from './calendar-helpers.js';
@@ -291,7 +291,7 @@ function initSchedulesCalendar() {
                 const dlg = document.getElementById('quickAddModal');
                 if (dlg?.showModal) {
                     e.preventDefault();
-                    const start = roundToNext15(new Date());
+                    const start = roundToNext10(new Date());
                     const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
 
                     document.getElementById('qa_start').value = toLocalInput(start);
@@ -304,7 +304,7 @@ function initSchedulesCalendar() {
                     dlg.showModal();
                 } else {
                     const href = newBtn.getAttribute('href') || '/schedules/create';
-                    const start = roundToNext15(new Date());
+                    const start = roundToNext10(new Date());
                     const end = new Date(start.getTime() + 8 * 60 * 60 * 1000);
                     const params = new URLSearchParams({
                         starts_at: start.toISOString(),
