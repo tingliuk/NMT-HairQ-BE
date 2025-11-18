@@ -175,4 +175,75 @@ class FcmService
             return false;
         }
     }
+
+    /**
+     * Send notification to next customer in queue with action buttons
+     */
+    public function sendQueueNotification(int $queueEntryId, string $customerName, string $serviceName): bool
+    {
+        $queueEntry = \App\Models\QueueEntry::find($queueEntryId);
+        
+        if (! $queueEntry) {
+            Log::warning('Cannot send FCM notification: missing queue entry', [
+                'queue_entry_id' => $queueEntryId,
+            ]);
+
+            return false;
+        }
+
+        // Get active FCM tokens for this queue entry (handles both registered and anonymous users)
+        $activeFcmTokens = $queueEntry->getActiveFcmTokens();
+        $fcmTokens = $activeFcmTokens->pluck('device_token')->toArray();
+
+        if (empty($fcmTokens)) {
+            Log::warning('Cannot send FCM notification: no active FCM tokens found for queue entry', [
+                'queue_entry_id' => $queueEntryId,
+                'customer_id' => $queueEntry->customer_id,
+                'customer_phone' => $queueEntry->customer_phone,
+            ]);
+
+            return false;
+        }
+
+        $title = "You're Next! ";
+        $body = "Hi {$customerName}, you're next for {$serviceName}! Please confirm you're coming.";
+        
+        $data = [
+            'queue_entry_id' => (string) $queueEntryId,
+            'customer_name' => $customerName,
+            'service_name' => $serviceName,
+            'action' => 'queue_notification',
+            'actions' => json_encode([
+                [
+                    'action' => 'confirm',
+                    'title' => 'Confirm Coming',
+                ],
+                [
+                    'action' => 'cancel',
+                    'title' => 'Cancel',
+                ],
+            ]),
+        ];
+
+        $success = $this->sendNotifications($fcmTokens, $title, $body, $data);
+
+        if ($success) {
+            Log::info('Queue notification sent successfully', [
+                'queue_entry_id' => $queueEntryId,
+                'customer_name' => $customerName,
+                'service_name' => $serviceName,
+                'tokens_sent' => count($fcmTokens),
+            ]);
+        }
+
+        return $success;
+    }
+
+    /**
+     * Send notification to a single device token
+     */
+    public function sendToSingleDevice(string $deviceToken, string $title, string $body, array $data = []): bool
+    {
+        return $this->sendNotifications([$deviceToken], $title, $body, $data);
+    }
 }

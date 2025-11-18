@@ -44,6 +44,6 @@
         "@fullcalendar/resource-common": "^5.11.5",
         "chart.js": "^4.5.0",
         "firebase": "^12.2.1",
-        "mqtt": "^5.3.4"
+        "mqtt": "^5.14.1"
     }
 }

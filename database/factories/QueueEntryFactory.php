@@ -111,8 +111,6 @@ class QueueEntryFactory extends Factory
             'cancelled_by' => in_array($status, ['cancelled', 'no_show']) ? fake()->randomElement(['customer', 'barber', 'admin', 'system']) : null,
             'cancellation_reason' => in_array($status, ['cancelled', 'no_show']) ? fake()->randomElement(['Customer cancelled', 'No show', 'Barber unavailable', 'Emergency']) : null,
             'confirmation_sent_at' => $notifiedAt ? (clone $notifiedAt)->modify('+1 minute') : null,
-            'reminder_sent_at' => null,
-            'reminder_status' => 'pending',
             'created_at' => $createdAt,
             'updated_at' => $cancelledAt ?? $actualEndTime ?? $confirmedAt ?? $notifiedAt ?? $createdAt,
         ];
@@ -125,7 +123,6 @@ class QueueEntryFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => 'waiting',
-            'barber_id' => null,
             'notified_at' => null,
             'confirmed_at' => null,
             'actual_start_time' => null,
