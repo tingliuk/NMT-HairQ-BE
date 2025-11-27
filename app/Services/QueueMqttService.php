@@ -27,6 +27,10 @@ class QueueMqttService
         if ($queueEntry->customer_id) {
             $this->publishToCustomerMqtt('customer.added', $eventData, $queueEntry->customer_id);
         }
+        
+        // Also publish queue.updated to refresh the entire queue list for web clients
+        $location = $queueEntry->location;
+        $this->handleQueueStatusUpdated($location);
     }
 
     /**
@@ -43,6 +47,10 @@ class QueueMqttService
         if ($queueEntry->customer_id) {
             $this->publishToCustomerMqtt('customer.status_changed', $eventData, $queueEntry->customer_id);
         }
+        
+        // Also publish queue.updated to refresh the entire queue list for web clients
+        $location = $queueEntry->location;
+        $this->handleQueueStatusUpdated($location);
     }
 
     /**
@@ -59,6 +67,10 @@ class QueueMqttService
         if ($queueEntry->customer_id) {
             $this->publishToCustomerMqtt('customer.left', $eventData, $queueEntry->customer_id);
         }
+        
+        // Also publish queue.updated to refresh the entire queue list for web clients
+        $location = $queueEntry->location;
+        $this->handleQueueStatusUpdated($location);
     }
 
     /**

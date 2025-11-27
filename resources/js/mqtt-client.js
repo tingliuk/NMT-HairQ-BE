@@ -105,6 +105,14 @@ class MqttClient {
                     this.triggerHooks('error', [this, error]);
                     reject(error);
                 });
+
+                this.client.on('close', () => {
+                    this.isConnected = false;
+                });
+
+                this.client.on('offline', () => {
+                    this.isConnected = false;
+                });
             });
         } catch (error) {
             this.triggerHooks('error', [this, error]);

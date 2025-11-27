@@ -31,10 +31,10 @@ Route::middleware('auth:sanctum')->prefix('profile')->group(function () {
     Route::patch('/password', [ProfileApiController::class, 'updatePassword']);
     Route::delete('/', [ProfileApiController::class, 'delete']);
 });
-Route::get('/locations/{locationId}/barbers', [BarberController::class, 'index'])->name('barbers.index');
-Route::get('/locations/{locationId}/services', [ServiceController::class, 'index'])->name('services.index');
 
-
+// Location endpoints
+Route::get('/locations', [LocationApiController::class, 'index']);
+Route::get('/locations/{location}', [LocationApiController::class, 'show']);
 
 // Queue endpoints by location
 Route::scopeBindings()->group(function () {

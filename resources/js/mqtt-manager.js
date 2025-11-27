@@ -59,6 +59,15 @@ class MqttManager {
     setupMqttConnection() {
         // Wait for mqttClient to be available
         const checkMqttClient = () => {
+            // Try to create mqttClient if MqttClient class is available but client doesn't exist
+            if (!window.mqttClient && window.MqttClient && this.options.locationId) {
+                try {
+                    window.mqttClient = new window.MqttClient(this.options.locationId);
+                } catch (error) {
+                    console.error('MqttManager: Failed to create mqttClient:', error);
+                }
+            }
+
             if (window.mqttClient) {
                 // Using MqttClient system
                 this.setupMQTT();

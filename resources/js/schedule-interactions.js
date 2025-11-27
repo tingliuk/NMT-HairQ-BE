@@ -15,6 +15,7 @@ class ScheduleInteractions {
         // Initialize MQTT
         this.mqttClient = null;
         this.mqttManager = null;
+        this.mqttInitialized = false;
 
         this.init();
     }
@@ -29,7 +30,11 @@ class ScheduleInteractions {
     init() {
         // Wait for DOM to be ready
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => this.setupEventListeners());
+            document.addEventListener('DOMContentLoaded', () => {
+                this.setupEventListeners();
+                this.initializeMqtt();
+                this.initializeQueueStatistics();
+            });
         } else {
             this.setupEventListeners();
         }

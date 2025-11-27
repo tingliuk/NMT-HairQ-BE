@@ -13,7 +13,6 @@ trait PublishesToMqtt
     {
         try {
             $mqttService = app(MqttService::class);
-            
             $topicMapping = [
                 'customer.added' => 'queue.add',
                 'customer.left' => 'queue.leave',
@@ -22,15 +21,21 @@ trait PublishesToMqtt
 
             $topicKey = $topicMapping[$eventType] ?? 'queue.status';
             
+            // Publish all events to the status topic so all clients receive updates
+            // This ensures mobile and web clients subscribed to {location_id}/queue/status
+            // receive all queue-related events
+            // $topicKey = 'queue.status';
+            $topic = $mqttService->getGeneralQueueTopic($topicKey, $locationId);
+            
             // Add event type and timestamp to data
             $mqttData = array_merge($data, [
                 'event_type' => $eventType,
                 'timestamp' => now()->toISOString(),
             ]);
 
-            // Publish to MQTT
+            // Publish to MQTT status topic (all clients listen to this)
             $mqttService->publish(
-                $mqttService->getGeneralQueueTopic($topicKey, $locationId),
+                $topic,
                 $mqttData,
                 $this->getMqttQos($eventType)
             );
