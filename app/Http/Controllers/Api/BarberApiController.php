@@ -23,7 +23,7 @@ class BarberApiController extends Controller
         $barbers = [];
         foreach ($location->barbers as $barber) {
             $barbers[] = [
-                'id' => $barber->id,
+                'id' => $barber->barber->id,
                 'name' => $barber->name,
                 'status' => $barber->status,
             ];
@@ -44,11 +44,11 @@ class BarberApiController extends Controller
      * @param User $barber
      * @return JsonResponse
      */
-    public function show(Location $location, User $barber): JsonResponse
+    public function show(Location $location, Barber $barber): JsonResponse
     {
         $barbers = $location->barbers;
 
-        if (! $barbers->contains('id', $barber->id)) {
+        if (! $barbers->contains('id', $barber->user_id)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Barber not found at this location.',
@@ -57,7 +57,7 @@ class BarberApiController extends Controller
         }
 
         $services = [];
-        foreach ($barber->barber->services as $service) {
+        foreach ($barber->services as $service) {
             $services[] = [
                 'id' => $service->id,
                 'name' => $service->name,
@@ -72,8 +72,8 @@ class BarberApiController extends Controller
             'success' => true,
             'message' => 'Barber retrieved successfully.',
             'data' => [
-                'id' => $barber->barber->id,
-                'barber_name' => $barber->name,
+                'id' => $barber->id,
+                'barber_name' => $barber->user->name,
                 'services' => $services,
             ],
         ]);

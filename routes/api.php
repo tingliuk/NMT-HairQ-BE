@@ -37,10 +37,12 @@ Route::get('/locations/{locationId}/services', [ServiceController::class, 'index
 
 
 // Queue endpoints by location
-Route::get('/locations/{location}/queues', [QueueApiController::class, 'index']);
-Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']);
-Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
-Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
+Route::scopeBindings()->group(function () {
+    Route::get('/locations/{location}/queues', [QueueApiController::class, 'index']);
+    Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']);
+    Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
+    Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
+});
 
 // Barbers
 Route::get('/locations/{location}/barbers', [BarberApiController::class, 'index']);
