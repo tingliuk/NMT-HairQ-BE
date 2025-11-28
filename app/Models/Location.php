@@ -196,9 +196,12 @@ class Location extends Model
             return false;
         }
 
-        $dayOfWeek = strtolower(Carbon::now()->format('l'));
+        $dayOfWeek = Carbon::now()->format('l'); 
 
-        $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        $hours = null;
+        if ($this->opening_hours) {
+            $hours = $this->opening_hours[$dayOfWeek] ?? null;
+        }
 
         // Check if closed flag is set
         if (! $hours || ($hours['closed'] ?? false)) {

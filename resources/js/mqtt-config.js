@@ -9,7 +9,7 @@ export const MQTT_CONFIG = {
     // Connection settings
     connection: {
         // update this to your host address
-        host: 'your host address',
+        host: '192.168.1.106',
         port: 9002, // WebSocket port for frontend (non-TLS)
         protocol: 'ws', // WebSocket for frontend (non-TLS)
         clean: true,
