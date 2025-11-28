@@ -17,6 +17,7 @@ trait PublishesToMqtt
                 'customer.added' => 'queue.add',
                 'customer.left' => 'queue.leave',
                 'queue.updated' => 'queue.status',
+                'customer.wait_time_notification' => 'queue.status', // Publish to status topic
             ];
 
             $topicKey = $topicMapping[$eventType] ?? 'queue.status';

@@ -51,3 +51,16 @@ Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class
 // Services
 Route::get('/locations/{location}/services', [ServiceApiController::class, 'index'])->name('services.index');
 Route::get('/locations/{location}/services/{service}', [ServiceApiController::class, 'show'])->name('services.show');
+
+// FCM Token endpoints
+// Anonymous FCM registration (no auth required)
+Route::prefix('fcm')->group(function () {
+    Route::post('/register', [\App\Http\Controllers\FcmController::class, 'registerAnonymous']);
+    Route::post('/unregister', [\App\Http\Controllers\FcmController::class, 'unregister']);
+});
+
+// Authenticated FCM registration
+Route::middleware('auth:sanctum')->prefix('fcm')->group(function () {
+    Route::post('/register', [\App\Http\Controllers\FcmController::class, 'register']);
+    Route::post('/unregister', [\App\Http\Controllers\FcmController::class, 'unregister']);
+});

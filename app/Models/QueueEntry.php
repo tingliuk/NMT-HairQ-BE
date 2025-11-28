@@ -192,6 +192,7 @@ class QueueEntry extends Model
             ->where('barber_id', $this->barber_id)
             ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
             ->where('position', '<', $this->position)
+            ->whereDate('created_at', '=', now()->toDateString())
             ->get();
 
         $totalWaitTime = 0;

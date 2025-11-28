@@ -211,6 +211,45 @@ class QueueService
                 'estimated_end_time' => $estimatedEndTime,
             ]);
 
+            // Register FCM token if provided
+            if (! empty($data['device_token'])) {
+                try {
+                    $fcmService = app(FcmService::class);
+                    $deviceType = $data['device_type'] ?? 'android'; // Default to android if not provided
+                    
+                    if ($customerId) {
+                        // Authenticated user
+                        $user = User::find($customerId);
+                        if ($user) {
+                            $fcmService->registerTokenForRegisteredUser(
+                                $user,
+                                $data['device_token'],
+                                $deviceType,
+                                $data['device_id'] ?? null,
+                                $data['app_version'] ?? null,
+                                $customerPhone
+                            );
+                        }
+                    } else {
+                        // Anonymous user
+                        $fcmService->registerTokenForAnonymousUser(
+                            $data['device_token'],
+                            $data['location_id'],
+                            $deviceType,
+                            $data['device_id'] ?? null,
+                            $data['app_version'] ?? null,
+                            $customerPhone
+                        );
+                    }
+                } catch (\Exception $e) {
+                    // Don't fail queue creation if FCM registration fails
+                    Log::warning('Failed to register FCM token during queue entry creation', [
+                        'queue_entry_id' => $queueEntry->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
             $this->mqttService->handleCustomerAdded($queueEntry);
 
             return $queueEntry;
@@ -497,7 +536,9 @@ class QueueService
     {
         $location = Location::findOrFail($locationId);
 
-        return $location->status === 'active' && ! $this->isQueueAtCapacity($locationId) && $location->isCurrentlyOpen();
+        return true;
+
+        // return $location->status === 'active' && ! $this->isQueueAtCapacity($locationId) && $location->isCurrentlyOpen();
     }
 
     /**

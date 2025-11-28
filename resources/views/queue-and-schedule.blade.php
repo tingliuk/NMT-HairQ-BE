@@ -22,7 +22,6 @@ $barberCount = $displayBarbers->count();
                 box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
                 padding: 4px 0;
                 /* let utility classes control placement; avoid clipping by parents */
-                top: auto; left: auto; right: auto; bottom: auto; margin: 0;
                 overflow: visible;
             }
             
@@ -144,7 +143,7 @@ $barberCount = $displayBarbers->count();
                                                             data-entry-id="{{ $entry->id }}">
                                                         ⋮
                                                     </button>
-                                                    <div class="dropdown-menu absolute right-full mr-2 bottom-full mb-1 w-44 bg-white border rounded shadow-lg z-50 whitespace-nowrap hidden">
+                                                    <div class="dropdown-menu absolute right-0 top-full mt-1 w-44 bg-white border rounded shadow-lg z-50 whitespace-nowrap hidden">
                                                         <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
                                                                 data-entry-id="{{ $entry->id }}" 
                                                                 data-status="cancelled">

@@ -17,7 +17,7 @@ docker-compose exec php composer install
 ## Laravel Setup
 
 ```bash
-# Generate application key 
+# Generate application key
 docker-compose exec php php artisan key:generate
 
 # Run migrations with seeding
@@ -25,6 +25,7 @@ docker-compose exec php php artisan migrate --seed
 
 # Clear and cache config
 docker-compose exec php php artisan config:clear
+docker-compose exec php php artisan cache:clear
 docker-compose exec php php artisan config:cache
 ```
 
@@ -58,6 +59,7 @@ docker-compose exec mysql mysql -u root -p
 ### Database Connection Issues
 
 Ensure your `.env` file has:
+
 - `DB_HOST=mysql` (not `127.0.0.1` or `localhost`)
 - `DB_PORT=3306`
 - Database credentials match `MYSQL_DATABASE` and `MYSQL_ROOT_PASSWORD` in docker-compose.yml
@@ -68,8 +70,6 @@ If port 80 is already in use, you can change it in docker-compose.yml:
 
 ```yaml
 nginx:
-  ports:
-    - "8080:80"  # Change 80 to 8080 or another port
+    ports:
+        - '8080:80' # Change 80 to 8080 or another port
 ```
-
-

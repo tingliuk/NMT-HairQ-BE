@@ -13,3 +13,8 @@ Schedule::command('shifts:auto-complete-shifts')
     ->everyMinute()
     ->timezone('Australia/Perth')
     ->withoutOverlapping();
+
+Schedule::command('queue:check-wait-times')
+    ->everyMinute()
+    ->timezone('Australia/Perth')
+    ->withoutOverlapping();

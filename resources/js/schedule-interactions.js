@@ -172,6 +172,38 @@ class ScheduleInteractions {
                         e.target.textContent = '✓';
                         e.target.disabled = true;
 
+                        // Remove from active queue display (same as status change handler)
+                        const queueEntry = document.querySelector(`[data-queue-entry-id="${id}"]`);
+                        if (queueEntry) {
+                            const barberContainer = queueEntry.closest('[data-barber-id]');
+                            queueEntry.remove();
+
+                            if (barberContainer) {
+                                const countEl =
+                                    barberContainer.querySelector('[data-queue-length]');
+                                if (countEl) {
+                                    const current = parseInt(countEl.textContent || '0', 10);
+                                    if (!Number.isNaN(current) && current > 0) {
+                                        countEl.textContent = String(current - 1);
+                                    }
+                                }
+                            }
+
+                            // Decrement global queue length display
+                            const globalCountEl = document.querySelector(
+                                '[data-queue-length]:not([data-barber-id])'
+                            );
+                            if (globalCountEl) {
+                                const globalCurrent = parseInt(
+                                    globalCountEl.textContent || '0',
+                                    10
+                                );
+                                if (!Number.isNaN(globalCurrent) && globalCurrent > 0) {
+                                    globalCountEl.textContent = String(globalCurrent - 1);
+                                }
+                            }
+                        }
+
                         // Refresh the schedule grid to show updated status
                         setTimeout(() => {
                             this.refreshScheduleGrid();
@@ -595,29 +627,37 @@ class ScheduleInteractions {
                 if (window.mqttClient && !window.mqttClient.isConnected) {
                     window.mqttClient.disconnect();
                 }
-                window.mqttClient = new window.MqttClient(parseInt(locationId, 10));
+                // Create unique client ID for this window instance
+                const uniqueClientId = `schedule_${locationId}_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+                window.mqttClient = new window.MqttClient({
+                    locationId: parseInt(locationId, 10),
+                    clientId: uniqueClientId,
+                });
             }
 
             this.mqttClient = window.mqttClient;
 
-            // Initialize MQTT manager with UI update handlers (only if not already created)
-            if (!window.mqttManager) {
-                this.mqttManager = new window.MqttManager({
-                    locationId: parseInt(locationId, 10),
-                    autoUpdateUI: true,
-                    onCustomerAdded: (data) => this.handleCustomerAdded(data),
-                    onCustomerLeft: (data) => this.handleCustomerLeft(data),
-                    onCustomerStatusChanged: (data) => this.handleCustomerStatusChanged(data),
-                    onQueueStatusUpdated: (data) => this.handleQueueStatusUpdated(data),
-                });
-                window.mqttManager = this.mqttManager; // Store globally
-            } else {
-                this.mqttManager = window.mqttManager;
-            }
-
             // Connect to MQTT broker if not already connected
             if (!this.mqttClient.isConnected) {
                 await this.mqttClient.connect();
+            }
+
+            // Create a new MQTT manager for this window instance AFTER client is connected
+            // Each window needs its own manager to handle UI updates independently
+            this.mqttManager = new window.MqttManager({
+                locationId: parseInt(locationId, 10),
+                autoUpdateUI: true,
+                onCustomerAdded: (data) => this.handleCustomerAdded(data),
+                onCustomerLeft: (data) => this.handleCustomerLeft(data),
+                onCustomerStatusChanged: (data) => this.handleCustomerStatusChanged(data),
+                onQueueStatusUpdated: (data) => this.handleQueueStatusUpdated(data),
+            });
+
+            // Ensure the manager sets up its hooks after client is connected
+            if (this.mqttClient.isConnected && this.mqttManager && this.mqttManager.setupMQTT) {
+                // Reset the flag to allow setup for this instance
+                this.mqttManager.messageHandlerRegistered = false;
+                this.mqttManager.setupMQTT();
             }
 
             // Mark as initialized
@@ -631,6 +671,10 @@ class ScheduleInteractions {
      * Handle customer added event
      */
     handleCustomerAdded(data) {
+        // Note: customer.added doesn't include queues_for_sidebar
+        // The backend will send queue.updated separately with the full list
+        // So we just update queue length here, and wait for queue.updated for the list
+
         // Update queue length and wait time
         this.updateQueueDisplay(data);
 
@@ -681,52 +725,135 @@ class ScheduleInteractions {
      * Update queue customer list for a specific barber
      */
     updateQueueCustomerList(barberId, customerList) {
-        // Find the barber's customer list container
-        const barberContainer = document.querySelector(
-            `[data-barber-id="${barberId}"] .qs-customers`
-        );
-        if (!barberContainer) return;
+        // Find the barber's container
+        const barberContainer = document.querySelector(`[data-barber-id="${barberId}"]`);
+        if (!barberContainer) {
+            console.warn('Barber container not found for barber ID:', barberId, {
+                availableBarbers: Array.from(document.querySelectorAll('[data-barber-id]')).map(
+                    (el) => el.getAttribute('data-barber-id')
+                ),
+            });
+            return;
+        }
 
-        // Clear existing customers
-        barberContainer.innerHTML = '';
+        // Find or create the list container (ul with data-queue-list)
+        let listContainer = barberContainer.querySelector('[data-queue-list="1"]');
+        const emptyMessage = barberContainer.querySelector('[data-empty="1"]');
 
-        // Add customers from the list
-        if (Array.isArray(customerList)) {
-            customerList.forEach((customer) => {
-                const customerElement = document.createElement('div');
-                customerElement.className =
-                    'qs-customer-item flex items-center justify-between p-2 bg-white border rounded mb-1';
-                const statusDisplay = ['waiting', 'notified', 'confirmed'].includes(customer.status)
-                    ? `<span class="text-xs text-blue-600 status-badge" data-status="${customer.status}">${customer.status}</span>`
-                    : `<span class="status-badge text-xs px-2 py-1 rounded bg-white border text-gray-700" data-status="${customer.status}">${customer.status}</span>`;
+        // Filter out completed, cancelled, and no_show entries
+        const activeCustomers = Array.isArray(customerList)
+            ? customerList.filter(
+                  (customer) => !['completed', 'cancelled', 'no_show'].includes(customer.status)
+              )
+            : [];
 
-                customerElement.innerHTML = `
-                    <div class="flex items-center space-x-2">
-                        <span class="font-medium text-sm">${customer.customer_name}</span>
-                        ${statusDisplay}
-                        <span class="text-xs text-gray-500">${customer.service_names_string || ''}</span>
+        if (activeCustomers.length === 0) {
+            // No active customers - show empty message, hide list
+            if (listContainer) {
+                listContainer.remove();
+            }
+            if (!emptyMessage) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'text-xs text-gray-500';
+                emptyDiv.setAttribute('data-empty', '1');
+                emptyDiv.textContent = 'No one waiting';
+                barberContainer.appendChild(emptyDiv);
+            }
+            return;
+        }
+
+        // Has customers - hide empty message, show/create list
+        if (emptyMessage) {
+            emptyMessage.remove();
+        }
+
+        // Create list if it doesn't exist
+        if (!listContainer) {
+            listContainer = document.createElement('ul');
+            listContainer.className = 'text-sm mt-1 space-y-2';
+            listContainer.setAttribute('data-queue-list', '1');
+            barberContainer.appendChild(listContainer);
+        }
+
+        // Clear existing list items
+        listContainer.innerHTML = '';
+
+        // Add customers as list items (matching blade template structure)
+        activeCustomers.forEach((customer) => {
+            const listItem = document.createElement('li');
+            listItem.className = 'flex items-center justify-between';
+            listItem.setAttribute('data-queue-entry-id', customer.id);
+
+            const statusDisplay = ['waiting', 'notified', 'confirmed'].includes(customer.status)
+                ? `<span class="text-xs text-blue-600 status-badge" data-status="${customer.status}">${this.formatStatus(customer.status)}</span>`
+                : `<span class="text-xs px-2 py-1 rounded bg-white border text-gray-700 status-badge" data-status="${customer.status}">${this.formatStatus(customer.status)}</span>`;
+
+            const serviceText = customer.service_names_string || customer.service_name || '';
+            const waitTime = customer.estimated_wait_time || customer.wait_time || 0;
+
+            listItem.innerHTML = `
+                <div class="flex-1 text-sm">
+                    <span class="font-medium">${this.escapeHtml(customer.customer_name)}</span>
+                    <span class="text-gray-500"> - ${this.escapeHtml(serviceText)}</span>
+                    <span class="text-gray-400" data-customer-wait-time="${waitTime}"> - ${waitTime} mins wait</span>
                     </div>
-                    <div class="flex items-center space-x-1">
-                        ${
-                            ['waiting', 'notified', 'confirmed'].includes(customer.status)
-                                ? `<button class="start-service-btn bg-green-500 text-white text-xs px-2 py-1 rounded hover:bg-green-600" 
+                <div class="ml-2 flex items-center gap-1">
+                    ${
+                        ['waiting', 'notified', 'confirmed'].includes(customer.status)
+                            ? `
+                        ${statusDisplay}
+                        <button class="text-xs px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 transition-colors start-service-btn" 
                                      data-entry-id="${customer.id}" 
-                                     data-customer-name="${customer.customer_name}" 
-                                     data-service="${customer.service_names_string || ''}">Start</button>`
-                                : ''
-                        }
-                        ${
-                            ['waiting', 'notified', 'confirmed'].includes(customer.status)
-                                ? `<button class="no-show-btn bg-red-500 text-white text-xs px-2 py-1 rounded hover:bg-red-600" 
+                                data-customer-name="${this.escapeHtml(customer.customer_name)}"
+                                data-service="${this.escapeHtml(serviceText)}">
+                            Start
+                        </button>
+                        <div class="relative dropdown-trigger">
+                            <button class="text-xs px-2 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 transition-colors" 
+                                    data-entry-id="${customer.id}">
+                                ⋮
+                            </button>
+                            <div class="dropdown-menu absolute right-0 top-full mt-1 w-44 bg-white border rounded shadow-lg z-50 whitespace-nowrap hidden">
+                                <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
                                      data-entry-id="${customer.id}" 
-                                     data-customer-name="${customer.customer_name}">No Show</button>`
-                                : ''
-                        }
+                                        data-status="cancelled">
+                                    Mark as Cancelled
+                                </button>
+                                <button class="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 status-change-btn" 
+                                        data-entry-id="${customer.id}" 
+                                        data-status="no_show">
+                                    Mark as No Show
+                                </button>
+                            </div>
+                        </div>
+                    `
+                            : statusDisplay
+                    }
                     </div>
                 `;
-                barberContainer.appendChild(customerElement);
-            });
-        }
+            listContainer.appendChild(listItem);
+        });
+    }
+
+    /**
+     * Format status text (capitalize and replace underscores)
+     */
+    formatStatus(status) {
+        return status
+            ? status
+                  .split('_')
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(' ')
+            : '';
+    }
+
+    /**
+     * Escape HTML to prevent XSS
+     */
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     /**
@@ -735,19 +862,19 @@ class ScheduleInteractions {
     updateQueueDisplay(data) {
         // Return early if no data provided
         if (!data) {
+            console.warn('ScheduleInteractions: updateQueueDisplay called with no data');
             return;
         }
 
-        // Update global queue length (only if not already set or if explicitly provided)
+        // Update global queue length (always update if provided)
         if (typeof data.current_queue_length === 'number') {
             const globalQueueElement = document.querySelector(
                 '[data-queue-length]:not([data-barber-id])'
             );
-            if (
-                globalQueueElement &&
-                (globalQueueElement.textContent === '0' || data.current_queue_length > 0)
-            ) {
+            if (globalQueueElement) {
                 globalQueueElement.textContent = data.current_queue_length;
+            } else {
+                console.warn('ScheduleInteractions: Global queue length element not found');
             }
         }
 
@@ -790,7 +917,36 @@ class ScheduleInteractions {
         // Update sidebar customer list if provided
         if (data.queues_for_sidebar && typeof data.queues_for_sidebar === 'object') {
             Object.entries(data.queues_for_sidebar).forEach(([barberId, customerList]) => {
-                this.updateQueueCustomerList(parseInt(barberId), customerList);
+                // Handle null barber_id (customers without assigned barber)
+                // Backend uses 'null' as string key for customers without barber
+                let barberIdNum;
+                if (barberId === 'null' || barberId === null || barberId === '') {
+                    // Customers without barber - we need to find a way to display these
+                    // For now, skip them or assign to first available barber
+                    console.warn(
+                        'ScheduleInteractions: Customer without barber_id found, skipping',
+                        customerList
+                    );
+                    return;
+                }
+
+                barberIdNum = parseInt(barberId, 10);
+                if (!isNaN(barberIdNum) && Array.isArray(customerList)) {
+                    this.updateQueueCustomerList(barberIdNum, customerList);
+                } else {
+                    console.warn(`ScheduleInteractions: Invalid barber ID or customer list`, {
+                        barberId,
+                        customerList,
+                        parsed: barberIdNum,
+                    });
+                }
+            });
+        } else {
+            console.warn('ScheduleInteractions: No queues_for_sidebar in data', {
+                hasQueuesForSidebar: !!data.queues_for_sidebar,
+                type: typeof data.queues_for_sidebar,
+                dataKeys: Object.keys(data || {}),
+                fullData: data,
             });
         }
     }

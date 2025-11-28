@@ -86,11 +86,7 @@ class MqttManager {
     setupMQTT() {
         const mqttClient = window.mqttClient;
 
-        // Prevent multiple message handlers from being registered globally
-        if (window.mqttMessageHandlerRegistered) {
-            return;
-        }
-
+        // Prevent multiple message handlers from being registered for this instance
         if (this.messageHandlerRegistered) {
             return;
         }
@@ -138,9 +134,8 @@ class MqttManager {
             }
         });
 
-        // Mark message handler as registered to prevent duplicates
+        // Mark message handler as registered to prevent duplicates for this instance
         this.messageHandlerRegistered = true;
-        window.mqttMessageHandlerRegistered = true; // Global flag
 
         // Ensure subscriptions reflect current location
         try {

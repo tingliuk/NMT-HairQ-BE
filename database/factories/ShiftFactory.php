@@ -2,6 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Models\Barber;
+use App\Models\Location;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -16,8 +19,16 @@ class ShiftFactory extends Factory
      */
     public function definition(): array
     {
+        $start = Carbon::today()->setTime(9, 0);
+        $end = Carbon::today()->setTime(18, 0);
+
         return [
-            //
+            'barber_id' => Barber::factory(),
+            'location_id' => Location::factory(),
+            'starts_at' => $start,
+            'ends_at' => $end,
+            'status' => 'scheduled',
+            'note' => null,
         ];
     }
 }

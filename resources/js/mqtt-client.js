@@ -16,7 +16,7 @@ class MqttClient {
             ...config,
             clientId:
                 config.clientId ||
-                `mqttjs_${Date.now()}_${Math.random().toString(36).substr(2, 9)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).substr(2, 5)}`, // Unique client ID
+                `mqttjs_${Date.now()}_${Math.random().toString(36).slice(2, 11)}_${Math.floor(Math.random() * 10000)}_${Math.random().toString(36).slice(2, 7)}`, // Unique client ID
         };
 
         // Connection state
@@ -30,7 +30,8 @@ class MqttClient {
         this.isReconnecting = false;
 
         // Business logic properties
-        this.currentLocationId = this.getCurrentLocationId();
+        // Use locationId from config if provided, otherwise get from DOM/URL
+        this.currentLocationId = config.locationId || this.getCurrentLocationId();
         this.currentCustomerId = this.getCurrentCustomerId();
         this.notificationPermission = null;
         this.hasSubscribedToTopics = false; // Track if topics have been subscribed
@@ -68,7 +69,18 @@ class MqttClient {
      */
     async requestNotificationPermission() {
         if ('Notification' in window) {
-            this.notificationPermission = await Notification.requestPermission();
+            try {
+                // Check current permission first
+                if (Notification.permission === 'default') {
+                    this.notificationPermission = await Notification.requestPermission();
+                } else {
+                    this.notificationPermission = Notification.permission;
+                }
+            } catch (error) {
+                // Permission request failed (user blocked, etc.) - don't block connection
+                console.warn('Notification permission request failed:', error);
+                this.notificationPermission = Notification.permission || 'denied';
+            }
         }
     }
 
@@ -80,7 +92,6 @@ class MqttClient {
     async connect() {
         try {
             // Connecting to MQTT broker
-
             this.client = mqtt.connect(this.config);
             this.setupEventHandlers();
 
@@ -102,6 +113,14 @@ class MqttClient {
 
                 this.client.on('error', (error) => {
                     clearTimeout(timeout);
+                    console.error('MqttClient: Connection error', error, {
+                        host: this.config.host,
+                        port: this.config.port,
+                        protocol: this.config.protocol,
+                        clientId: this.config.clientId,
+                        errorMessage: error?.message,
+                        errorCode: error?.code,
+                    });
                     this.triggerHooks('error', [this, error]);
                     reject(error);
                 });
@@ -236,6 +255,11 @@ class MqttClient {
         if (topics.length > 0) {
             this.subscribeMultiple(topics);
             this.hasSubscribedToTopics = true; // Mark as subscribed to prevent duplicates
+        } else {
+            console.warn(
+                'MqttClient: No topics to subscribe to for location',
+                this.currentLocationId
+            );
         }
     }
 
@@ -274,7 +298,6 @@ class MqttClient {
      */
     subscribe(topic, options = {}) {
         if (!this.client || !this.isConnected) {
-            console.warn('MQTT client not connected, queuing subscription:', topic);
             this.messageQueue.push({ type: 'subscribe', topic, options });
             return false;
         }

@@ -87,6 +87,10 @@ class QueueApiController extends Controller
         $rules = [
             'services' => ['required', 'array'],
             'barber_id' => ['nullable', 'integer'],
+            'device_token' => ['nullable', 'string', 'min:100', 'max:500', 'regex:/^[A-Za-z0-9_:\-.]+$/'],
+            'device_type' => ['nullable', 'string', 'in:web,android,ios'],
+            'device_id' => ['nullable', 'string', 'max:255'],
+            'app_version' => ['nullable', 'string', 'max:50'],
         ];
 
         if ($isAuthenticated) {
@@ -119,6 +123,7 @@ class QueueApiController extends Controller
         $queueEntry = $this->queueService->addQueueEntry(array_merge($validated, [
             'location_id' => $location->id,
             'customer_id' => optional($request->user())->id,
+            'device_token' => $validated['device_token'] ?? null,
         ]));
 
         $responseData = [

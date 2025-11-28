@@ -44,10 +44,24 @@ class NotificationApiController extends Controller
         // Check if the provided token exists in the active tokens for this queue entry
         $isValidToken = $activeTokens->contains('device_token', $validated['fcm_token']);
         
+        // For wait time notifications (in-app via MQTT), if no FCM tokens are registered,
+        // we allow the action since the user is already authenticated in the app
+        // This handles cases where users receive in-app notifications but haven't registered FCM tokens
+        if (! $isValidToken && $activeTokens->isEmpty() && $queueEntry->status === 'notified') {
+            // Log for debugging but allow the action
+            Log::info('Notification response for wait time notification without FCM token registration', [
+                'queue_entry_id' => $queueEntry->id,
+                'customer_id' => $queueEntry->customer_id,
+                'customer_phone' => $queueEntry->customer_phone,
+                'status' => $queueEntry->status,
+            ]);
+            $isValidToken = true; // Allow action for wait time notifications
+        }
+        
         if (! $isValidToken) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid FCM token or token not associated with this queue entry',
+                'message' => 'Invalid FCM token or token not associated with this queue entry. Please ensure your device token is registered.',
             ], 403);
         }
 
