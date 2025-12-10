@@ -99,6 +99,7 @@ class AuthApiController extends Controller
             ->where('status', 'completed')
             ->with(['barber.user', 'location'])
             ->orderBy('actual_end_time', 'desc')
+            ->orderBy('updated_at', 'desc') // Fallback order for entries without actual_end_time
             ->first();
 
         if (! $lastVisit) {
@@ -110,7 +111,8 @@ class AuthApiController extends Controller
         }
 
         // Format the visit time as xxx ago (e.g. 3 weeks ago)
-        $visitTime = $lastVisit->actual_end_time;
+        // Fallback to updated_at if actual_end_time is not set
+        $visitTime = $lastVisit->actual_end_time ?? $lastVisit->updated_at;
         $timeAgo = $visitTime ? $visitTime->diffForHumans() : 'Unknown';
 
         return response()->json([
@@ -120,6 +122,8 @@ class AuthApiController extends Controller
                 'lastVisitTime' => $timeAgo,
                 'barberName' => optional($lastVisit->barber?->user)->name ?? 'Unknown',
                 'services' => $lastVisit->service_names ?? [],
+                'locationId' => $lastVisit->location_id,
+                'locationName' => optional($lastVisit->location)->name ?? 'Unknown',
             ],
         ], 200);
     }

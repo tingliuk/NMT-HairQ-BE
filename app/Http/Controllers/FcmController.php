@@ -36,7 +36,8 @@ class FcmController extends Controller
                 $deviceToken,
                 $deviceType,
                 $deviceId,
-                $appVersion
+                $appVersion,
+                $phone
             );
 
             return response()->json([

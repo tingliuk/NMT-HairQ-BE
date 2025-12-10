@@ -62,14 +62,32 @@ class MqttService
     {
         try {
             if (! $this->isConnected) {
+                $host = config('mqtt.host');
+                $port = config('mqtt.port');
+                
+                Log::info("Connecting to MQTT broker", [
+                    'host' => $host,
+                    'port' => $port,
+                ]);
+                
                 $this->client->connect($this->connectionSettings);
                 $this->isConnected = true;
+                
+                Log::info("MQTT connected successfully", [
+                    'host' => $host,
+                    'port' => $port,
+                ]);
             }
 
             return true;
         } catch (Exception $e) {
             $this->isConnected = false;
-            Log::error('MQTT connection error: ' . $e->getMessage());
+            Log::error('MQTT connection error', [
+                'error' => $e->getMessage(),
+                'host' => config('mqtt.host'),
+                'port' => config('mqtt.port'),
+                'trace' => $e->getTraceAsString(),
+            ]);
 
             return false;
         }
@@ -100,6 +118,10 @@ class MqttService
     {
         try {
             if (! $this->connect()) {
+                Log::warning("MQTT publish failed - not connected", [
+                    'topic' => $topic,
+                ]);
+
                 return false;
             }
 
@@ -110,12 +132,20 @@ class MqttService
             // Send immediately with 100ms timeout (non-blocking)
             $this->client->loop(false, true, 0.1);
             
+            Log::info("MQTT message published", [
+                'topic' => $topic,
+                'qos' => $qos,
+                'message_size' => strlen($message),
+                'event_type' => $payload['event_type'] ?? 'unknown',
+            ]);
+            
             return true;
         } catch (Exception $e) {
             Log::error("MQTT publish exception", [
                 'topic' => $topic,
                 'error' => $e->getMessage(),
                 'connected' => $this->isConnected,
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return false;

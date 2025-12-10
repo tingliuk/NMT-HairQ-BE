@@ -55,8 +55,12 @@ class FcmService
     /**
      * Register a new device token for a registered user.
      */
-    public function registerTokenForRegisteredUser(User $user, string $deviceToken, string $deviceType = 'web', string $deviceId = null, string $appVersion = null): FcmDeviceToken
+    public function registerTokenForRegisteredUser(User $user, string $deviceToken, string $deviceType = 'web', string $deviceId = null, string $appVersion = null, string $phone = null): FcmDeviceToken
     {
+        // Use provided phone or fall back to user's phone
+        // If still null, use empty string (database requires a value)
+        $phone = $phone ?? $user->phone ?? '';
+        
         $token = FcmDeviceToken::updateOrCreate(
             [
                 'user_id' => $user->id,
@@ -66,6 +70,7 @@ class FcmService
                 'device_type' => $deviceType,
                 'device_id' => $deviceId,
                 'app_version' => $appVersion,
+                'phone' => $phone,
                 'is_active' => true,
                 'last_used_at' => now(),
             ]

@@ -1,23 +1,68 @@
 version: '3.8'
 
 services:
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hairq-php
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - ./storage:/var/www/html/storage
+    networks:
+      - hairq-network
+    depends_on:
+      - mysql
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${MYSQL_DATABASE:-HairQ}
+      - DB_USERNAME=${DB_USERNAME:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-${MYSQL_ROOT_PASSWORD}}
+
+  nginx:
+    image: nginx:alpine
+    container_name: hairq-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - .:/var/www/html
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./storage:/var/www/html/storage
+    networks:
+      - hairq-network
+    depends_on:
+      - php
+
   mysql:
     image: mysql:latest
     container_name: hairq-mysql
     ports:
       - "3306:3306"
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-HairQ}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     volumes:
       - hairq-data:/var/lib/mysql
 #      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - hairq-network
+    restart: unless-stopped
+
   mailpit:
     image: axllent/mailpit:latest
     container_name: hairq-mailpit
     ports:
       - "8025:8025"  # Web UI
       - "1025:1025"  # SMTP server
+    networks:
+      - hairq-network
 
   mqtt:
     image: eclipse-mosquitto:latest
@@ -36,6 +81,37 @@ services:
       - TZ=Australia/Perth
     restart: unless-stopped
     user: "1883:1883"
+    networks:
+      - hairq-network
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hairq-queue
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - ./storage:/var/www/html/storage
+    networks:
+      - hairq-network
+    depends_on:
+      - mysql
+      - php
+    command: php artisan queue:work --tries=3 --timeout=90
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${MYSQL_DATABASE:-HairQ}
+      - DB_USERNAME=${DB_USERNAME:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-${MYSQL_ROOT_PASSWORD}}
 
 volumes:
   hairq-data:
+
+networks:
+  hairq-network:
+    driver: bridge

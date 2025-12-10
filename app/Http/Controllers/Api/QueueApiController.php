@@ -54,7 +54,7 @@ class QueueApiController extends Controller
     {
         // Check if user is authenticated
         $user = $request->user();
-        
+
         // If no user but token exists, authenticate manually
         if (! $user && $request->bearerToken()) {
             $token = PersonalAccessToken::findToken($request->bearerToken());
@@ -64,7 +64,7 @@ class QueueApiController extends Controller
                 $request->setUserResolver(fn () => $user);
             }
         }
-        
+
         $isAuthenticated = (bool) $user;
 
         // Check if customer already has an active queue entry
@@ -72,7 +72,7 @@ class QueueApiController extends Controller
             $existingEntry = QueueEntry::where('customer_id', $user->id)
                 ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
                 ->first();
-            
+
             if ($existingEntry) {
                 return response()->json([
                     'success' => false,
@@ -87,6 +87,10 @@ class QueueApiController extends Controller
         $rules = [
             'services' => ['required', 'array'],
             'barber_id' => ['nullable', 'integer'],
+            'device_token' => ['nullable', 'string', 'min:100', 'max:500', 'regex:/^[A-Za-z0-9_:\-.]+$/'],
+            'device_type' => ['nullable', 'string', 'in:web,android,ios'],
+            'device_id' => ['nullable', 'string', 'max:255'],
+            'app_version' => ['nullable', 'string', 'max:50'],
         ];
 
         if ($isAuthenticated) {
@@ -104,7 +108,7 @@ class QueueApiController extends Controller
             $existingEntry = QueueEntry::where('customer_phone', $validated['customer_phone'])
                 ->whereIn('status', ['waiting', 'notified', 'confirmed', 'in_progress'])
                 ->first();
-            
+
             if ($existingEntry) {
                 return response()->json([
                     'success' => false,
@@ -119,6 +123,7 @@ class QueueApiController extends Controller
         $queueEntry = $this->queueService->addQueueEntry(array_merge($validated, [
             'location_id' => $location->id,
             'customer_id' => optional($request->user())->id,
+            'device_token' => $validated['device_token'] ?? null,
         ]));
 
         $responseData = [
@@ -134,7 +139,7 @@ class QueueApiController extends Controller
                 $validated['customer_name'],
                 $validated['customer_phone'],
             );
-            
+
             $responseData['guest_token'] = $tokenData['plainToken'];
         }
 
@@ -145,10 +150,10 @@ class QueueApiController extends Controller
         ], 201);
     }
 
-    public function show(Request $request, QueueEntry $queueEntry) : JsonResponse
+    public function show(Request $request, Location $location, QueueEntry $queueEntry) : JsonResponse
     {
         $user = $request->user();
-        
+
         // If no user but token exists, authenticate manually
         if (! $user && $request->bearerToken()) {
             $token = PersonalAccessToken::findToken($request->bearerToken());
@@ -156,7 +161,7 @@ class QueueApiController extends Controller
                 $user = $token->tokenable;
             }
         }
-        
+
         // Verify user owns the queue entry
         if ($user) {
             if ($queueEntry->customer_id !== $user->id) {
@@ -168,7 +173,7 @@ class QueueApiController extends Controller
         } else {
             // Guest user: verify via guest token
             $authorised = false;
-            
+
             $guestToken = $request->header('X-Guest-Token');
             if ($guestToken) {
                 $token = GuestToken::findValidToken($guestToken);
@@ -177,7 +182,7 @@ class QueueApiController extends Controller
                     $authorised = true;
                 }
             }
-            
+
             if (! $authorised) {
                 return response()->json([
                     'success' => false,
@@ -185,7 +190,7 @@ class QueueApiController extends Controller
                 ], 403);
             }
         }
-        
+
         $queueEntry->load(['location', 'barber.user', 'customer']);
 
         return response()->json([
@@ -211,10 +216,10 @@ class QueueApiController extends Controller
         ], 200);
     }
 
-    public function cancel(Request $request, QueueEntry $queueEntry) : JsonResponse
+    public function cancel(Request $request, Location $location, QueueEntry $queueEntry) : JsonResponse
     {
         $user = $request->user();
-        
+
         // If no user but token exists, authenticate manually
         if (! $user && $request->bearerToken()) {
             $token = PersonalAccessToken::findToken($request->bearerToken());
@@ -222,14 +227,14 @@ class QueueApiController extends Controller
                 $user = $token->tokenable;
             }
         }
-        
+
         // Validate request
         $rules = ['reason' => ['nullable', 'string', 'max:255']];
         if (! $user) {
             $rules['guest_token'] = ['nullable', 'string'];
         }
         $validated = $request->validate($rules);
-        
+
         // Verify user owns the queue entry
         if ($user) {
             if ($queueEntry->customer_id !== $user->id) {
@@ -241,7 +246,7 @@ class QueueApiController extends Controller
         } else {
             // Guest user: verify via guest token
             $authorised = false;
-            
+
             $guestToken = $request->header('X-Guest-Token');
             if ($guestToken) {
                 $token = GuestToken::findValidToken($guestToken);
@@ -250,7 +255,7 @@ class QueueApiController extends Controller
                     $authorised = true;
                 }
             }
-                    
+
             if (! $authorised) {
                 return response()->json([
                     'success' => false,

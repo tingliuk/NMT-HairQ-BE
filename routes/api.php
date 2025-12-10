@@ -64,10 +64,12 @@ Route::get('/locations', [LocationApiController::class, 'index']);
 Route::get('/locations/{location}', [LocationApiController::class, 'show']);
 
 // Queue endpoints by location
-Route::get('/locations/{location}/queues', [QueueApiController::class, 'index']);
-Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']);
-Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
-Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
+Route::scopeBindings()->group(function () {
+    Route::get('/locations/{location}/queues', [QueueApiController::class, 'index']);
+    Route::post('/locations/{location}/queues', [QueueApiController::class, 'store']);
+    Route::post('/locations/{location}/queues/{queueEntry}/cancel', [QueueApiController::class, 'cancel']);
+    Route::get('/locations/{location}/queues/{queueEntry}', [QueueApiController::class, 'show']);
+});
 
 // Barbers
 Route::get('/locations/{location}/barbers', [BarberApiController::class, 'index']);
@@ -76,3 +78,16 @@ Route::get('/locations/{location}/barbers/{barber}', [BarberApiController::class
 // Services
 Route::get('/locations/{location}/services', [ServiceApiController::class, 'index'])->name('services.index');
 Route::get('/locations/{location}/services/{service}', [ServiceApiController::class, 'show'])->name('services.show');
+
+// FCM Token endpoints
+// Anonymous FCM registration (no auth required)
+Route::prefix('fcm')->group(function () {
+    Route::post('/register', [\App\Http\Controllers\FcmController::class, 'registerAnonymous']);
+    Route::post('/unregister', [\App\Http\Controllers\FcmController::class, 'unregister']);
+});
+
+// Authenticated FCM registration
+Route::middleware('auth:sanctum')->prefix('fcm')->group(function () {
+    Route::post('/register', [\App\Http\Controllers\FcmController::class, 'register']);
+    Route::post('/unregister', [\App\Http\Controllers\FcmController::class, 'unregister']);
+});

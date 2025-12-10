@@ -59,6 +59,15 @@ class MqttManager {
     setupMqttConnection() {
         // Wait for mqttClient to be available
         const checkMqttClient = () => {
+            // Try to create mqttClient if MqttClient class is available but client doesn't exist
+            if (!window.mqttClient && window.MqttClient && this.options.locationId) {
+                try {
+                    window.mqttClient = new window.MqttClient(this.options.locationId);
+                } catch (error) {
+                    console.error('MqttManager: Failed to create mqttClient:', error);
+                }
+            }
+
             if (window.mqttClient) {
                 // Using MqttClient system
                 this.setupMQTT();
@@ -77,11 +86,7 @@ class MqttManager {
     setupMQTT() {
         const mqttClient = window.mqttClient;
 
-        // Prevent multiple message handlers from being registered globally
-        if (window.mqttMessageHandlerRegistered) {
-            return;
-        }
-
+        // Prevent multiple message handlers from being registered for this instance
         if (this.messageHandlerRegistered) {
             return;
         }
@@ -129,9 +134,8 @@ class MqttManager {
             }
         });
 
-        // Mark message handler as registered to prevent duplicates
+        // Mark message handler as registered to prevent duplicates for this instance
         this.messageHandlerRegistered = true;
-        window.mqttMessageHandlerRegistered = true; // Global flag
 
         // Ensure subscriptions reflect current location
         try {

@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Location;
 use App\Models\Service;
+use App\Models\Shift;
 use App\Services\QueueService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -24,6 +26,10 @@ class CustomerBookingController extends Controller
      */
     public function index()
     {
+        $now = Carbon::now();
+        $todayStart = $now->copy()->startOfDay();
+        $todayEnd = $now->copy()->endOfDay();
+
         $locations = Location::select('id', 'name', 'address', 'phone', 'email')
             ->where('status', 'active') // Only show active locations to customers
             ->with(['users' => function ($q) {
@@ -33,19 +39,35 @@ class CustomerBookingController extends Controller
             }])
             ->orderBy('name')
             ->get()
-            ->map(function ($location) {
+            ->map(function ($location) use ($todayStart, $todayEnd) {
+                // Get barbers with active shifts for today at this location
+                $barberIdsWithShifts = Shift::query()
+                    ->where('location_id', $location->id)
+                    ->where('status', 'scheduled') // Only scheduled shifts (not completed/cancelled)
+                    ->where('starts_at', '<=', $todayEnd->toDateTimeString())
+                    ->where('ends_at', '>=', $todayStart->toDateTimeString())
+                    ->pluck('barber_id')
+                    ->unique()
+                    ->toArray();
+
                 // Map users to barbers with their barber_id from the barbers table
-                $location->barbers = $location->users->map(function ($user) use ($location) {
+                // Only include barbers who are available today
+                $location->barbers = $location->users->map(function ($user) use ($location, $barberIdsWithShifts) {
                     // Get the barber record for this user
                     $barber = \App\Models\Barber::where('user_id', $user->id)->first();
                     
-                    return [
-                        'id' => $barber ? $barber->id : null, // Barber ID from barbers table
-                        'name' => $user->name,
-                        'location_id' => $location->id,
-                        'locations' => [['id' => $location->id, 'name' => $location->name]],
-                    ];
-                })->filter(fn ($barber) => $barber['id'] !== null); // Remove any users without barber records
+                    // Only include if barber exists and has an active shift today
+                    if ($barber && in_array($barber->id, $barberIdsWithShifts)) {
+                        return [
+                            'id' => $barber->id, // Barber ID from barbers table
+                            'name' => $user->name,
+                            'location_id' => $location->id,
+                            'locations' => [['id' => $location->id, 'name' => $location->name]],
+                        ];
+                    }
+                    
+                    return null;
+                })->filter(fn ($barber) => $barber !== null); // Remove null entries
                 
                 unset($location->users);
 
@@ -74,7 +96,7 @@ class CustomerBookingController extends Controller
         $validated = $request->validate([
             'location_id' => 'required|exists:locations,id',
             'service_id' => 'required|exists:services,id',
-            'barber_id' => 'nullable|exists:users,id',
+            'barber_id' => 'nullable|exists:barbers,id',
             'guest_name' => $isAuthenticated ? 'nullable' : 'required|string|max:255',
             'guest_phone' => $isAuthenticated ? 'nullable' : ['required', 'string', 'regex:/^(?:\+?61|0)[2-478](?:[ -]?[0-9]){8}$/'],
         ]);
@@ -91,6 +113,28 @@ class CustomerBookingController extends Controller
                     'success' => false,
                     'message' => 'This location is currently not accepting bookings.',
                 ], 400);
+            }
+
+            // If barber is specified, verify they have an active shift today
+            if ($validated['barber_id'] ?? null) {
+                $now = Carbon::now();
+                $todayStart = $now->copy()->startOfDay();
+                $todayEnd = $now->copy()->endOfDay();
+                
+                $hasActiveShift = Shift::query()
+                    ->where('location_id', $validated['location_id'])
+                    ->where('barber_id', $validated['barber_id'])
+                    ->where('status', 'scheduled')
+                    ->where('starts_at', '<=', $todayEnd->toDateTimeString())
+                    ->where('ends_at', '>=', $todayStart->toDateTimeString())
+                    ->exists();
+                
+                if (! $hasActiveShift) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'The selected barber is not working at this location today.',
+                    ], 400);
+                }
             }
 
             // Prevent duplicate queue entries: cancel existing entry before creating new one

@@ -25,7 +25,7 @@ class FcmTokenRequest extends FormRequest
                 'string',
                 'min:100',
                 'max:500',
-                'regex:/^[A-Za-z0-9_-]+$/',
+                'regex:/^[A-Za-z0-9_:\-.]+$/',
             ],
             'device_type' => [
                 'sometimes',

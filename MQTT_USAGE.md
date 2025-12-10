@@ -85,3 +85,5 @@ MQTT_TLS_VERIFY_PEER=false
 MQTT_TLS_VERIFY_PEER_NAME=false
 MQTT_TLS_ALLOW_SELF_SIGNED=true
 ```
+
+## **Update host address in resources/js/mqtt-config.js**
